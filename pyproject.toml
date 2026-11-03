@@ -1,0 +1,27 @@
+[project]
+name = "nano-har"
+version = "0.1.0"
+description = "NanoHAR: a human activity recognition model smaller than LITEWAY-Light, built on CNN-HAR's structure"
+readme = "README.md"
+authors = [
+    { name = "maxbrzr", email = "maximilian.burzer@kit.edu" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "torch>=2.2",
+]
+
+[project.scripts]
+nano-har-cost = "nano_har.cost:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
