@@ -95,6 +95,26 @@ variant = NanoHAR(9, 12, NanoHARConfig(rank=8), n_mix=2)   # config + keyword ov
 
 Channels must be z-scored with training-set statistics, since all sensors share the encoder filters.
 
+## Training
+
+`nano-har-train` trains one model on HAPT (6 channels, 12 classes, 50 Hz) with the har-benchmarking
+protocol: 10 subject-independent folds, normalization from each fold's training set, AdamW (lr 1e-3,
+weight decay 1e-4), cosine annealing, class-weighted cross-entropy, batch 64, up to 100 epochs, and
+early stopping on validation macro-F1 (patience 10) with the best weights restored.
+
+```bash
+uv run nano-har-train --model nano-har
+```
+
+```bash
+uv run nano-har-train --model liteway-light --splits 0-2 --window-time 2 --device cpu
+```
+
+`--model` is `cnn-har`, `liteway-light` or `nano-har`. HAPT is downloaded to `--datasets-dir` (default
+`datasets/`) on first use. Each run writes `result.json` and one checkpoint per fold to
+`runs/<model>_<dataset>_seed<seed>_window<seconds>s/`. Re-running the same command skips finished folds;
+`--override` starts fresh. See `nano-har-train --help` for all options.
+
 ## Configuration and planned ablations
 
 | Field | Default | Ablation question |

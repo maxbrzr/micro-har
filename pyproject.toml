@@ -9,10 +9,13 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "torch>=2.2",
+    "tqdm>=4.67",
+    "whar-datasets[torch]",
 ]
 
 [project.scripts]
 nano-har-cost = "nano_har.cost:main"
+nano-har-train = "nano_har.cli:main"
 
 [dependency-groups]
 dev = [
@@ -21,6 +24,9 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.uv.sources]
+whar-datasets = { git = "https://github.com/teco-kit/whar-datasets.git" }
 
 [build-system]
 requires = ["hatchling"]
