@@ -25,6 +25,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--weight-decay", type=float, default=1e-4)
     ap.add_argument("--patience", type=int, default=10, help="early-stopping patience in epochs")
     ap.add_argument("--no-class-weights", action="store_true", help="use unweighted cross-entropy")
+    ap.add_argument("--val-subjects", type=int, default=0,
+                    help="validate on N whole training subjects instead of windows of the training subjects")
     ap.add_argument("--device", default="auto", help="auto (MPS, then CUDA, then CPU), cpu, mps, cuda or cuda:N")
     ap.add_argument("--override", action="store_true", help="start fresh instead of resuming finished folds")
     return ap
@@ -41,9 +43,10 @@ def main(argv: list[str] | None = None) -> int:
         model=args.model, dataset=args.dataset, window_time=args.window_time, seed=args.seed,
         num_folds=args.num_folds, epochs=args.epochs, batch_size=args.batch_size, lr=args.lr,
         weight_decay=args.weight_decay, patience=args.patience, class_weights=not args.no_class_weights,
+        val_subjects=args.val_subjects,
     )
     seed_everything(cfg.seed)
-    data = WharData(cfg.dataset, args.datasets_dir, cfg.window_time, cfg.seed, cfg.num_folds)
+    data = WharData(cfg.dataset, args.datasets_dir, cfg.window_time, cfg.seed, cfg.num_folds, cfg.val_subjects)
     run_dir = run_experiment(cfg, data, args.output_dir, resolve_device(args.device), args.splits, args.override)
     result = json.loads((run_dir / "result.json").read_text())
     if result["completed"]:

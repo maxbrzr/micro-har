@@ -35,11 +35,11 @@ def test_macro_f1_is_correct():
         def forward(self, x):
             return x
 
-    # Class 0: 1 TP, 1 FN -> 2/3. Class 1: 1 TP, 1 FP -> 2/3. Class 2 absent -> 0.
+    # Class 0: 1 TP, 1 FN -> 2/3. Class 1: 1 TP, 1 FP -> 2/3. Class 2 absent -> left out.
     logits = torch.tensor([[1.0, 0, 0], [0, 1.0, 0], [0, 1.0, 0]])
     loader = [(torch.tensor([0, 0, 1]), logits)]
     result = evaluate(Fixed(), loader, 3, torch.device("cpu"))
-    assert result["f1"] == pytest.approx(4 / 9)
+    assert result["f1"] == pytest.approx(2 / 3)
     assert result["accuracy"] == pytest.approx(2 / 3)
 
 
@@ -51,6 +51,9 @@ class FakeData:
 
     def __init__(self):
         self.calls = 0
+
+    def test_subjects(self, split):
+        return [i % 4 for i in range(64)]
 
     def fold(self, split, batch_size):
         self.calls += 1
@@ -70,6 +73,8 @@ def test_run_learns_writes_results_and_resumes(tmp_path, name):
     assert result["completed"] == 1 and result["n_splits"] == 2
     assert result["test_f1_mean"] > 0.9
     assert (run_dir / "model_split_0.pt").exists()
+    by_subject = result["splits"][0]["test_confusion_by_subject"]
+    assert len(by_subject) == 4 and sum(sum(map(sum, cm)) for cm in by_subject.values()) == 64
 
     run_experiment(cfg, data, tmp_path, device)  # fold 0 is skipped, fold 1 runs
     assert data.calls == 2

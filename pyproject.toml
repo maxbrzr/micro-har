@@ -16,6 +16,7 @@ dependencies = [
 [project.scripts]
 nano-har-cost = "nano_har.cost:main"
 nano-har-train = "nano_har.cli:main"
+nano-har-eval = "nano_har.evaluate:main"
 
 [dependency-groups]
 dev = [
