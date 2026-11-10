@@ -6,23 +6,33 @@ nn = torch.nn
 
 from nano_har import NanoHAR, NanoHARConfig, count_parameters  # noqa: E402
 from nano_har.cost import BENCHMARK_SHAPES, nano_har  # noqa: E402
+from nano_har.layers import AttentionPool, SensorDropout, SeparableFusion, SensorFusion  # noqa: E402
 
 VARIANTS = [
     {},
-    {"rank": 8},
-    {"full_stem": False},
-    {"antialias": True},
-    {"dw_act": True},
     {"n_mix": 2},
-    {"gate": False},
+    {"residual": False},
+    {"virtual_sensors": 1},
+    {"virtual_sensors": 3},
     {"width": 12, "stem_width": 6},
+    {"attention_pool": True},
+    {"dropout": 0.0},
+    {"separable_fusion": True},
+    {"map_mixing": True},
+    {"map_mixing": True, "n_mix": 2, "dropout": 0.0},
+    {"mean_pool": True},
+    {"sensor_dropout": 0.1},
+    {"mean_pool": True, "sensor_dropout": 0.1, "dropout": 0.0},
+    {"separable_fusion": True, "attention_pool": True, "n_mix": 2},
+    {"n_strides": 4},
+    {"n_strides": 3, "virtual_sensors": 2},
 ]
 
 
 @pytest.mark.parametrize("overrides", VARIANTS)
 @pytest.mark.parametrize("name,T,D,C", BENCHMARK_SHAPES + [("odd length", 101, 7, 5)])
 def test_output_shape_and_cost_model_agree(name, T, D, C, overrides):
-    model = NanoHAR(D, C, **overrides).eval()
+    model = NanoHAR(D, C, T, **overrides).eval()
     with torch.no_grad():
         out = model(torch.randn(3, T, D))
     assert out.shape == (3, C)
@@ -30,7 +40,7 @@ def test_output_shape_and_cost_model_agree(name, T, D, C, overrides):
 
 
 def test_accepts_4d_input_and_rejects_wrong_channel_count():
-    model = NanoHAR(9, 12).eval()
+    model = NanoHAR(9, 12, 150).eval()
     with torch.no_grad():
         assert model(torch.randn(2, 1, 150, 9)).shape == (2, 12)
     with pytest.raises(ValueError):
@@ -38,7 +48,7 @@ def test_accepts_4d_input_and_rejects_wrong_channel_count():
 
 
 def test_trains_one_step():
-    model = NanoHAR(9, 12)
+    model = NanoHAR(9, 12, 150)
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
     x, y = torch.randn(16, 150, 9), torch.randint(0, 12, (16,))
     loss = nn.functional.cross_entropy(model(x), y)
@@ -49,10 +59,199 @@ def test_trains_one_step():
 
 def test_only_int8_friendly_activations():
     banned = (nn.LeakyReLU, nn.ELU, nn.GELU, nn.SiLU, nn.Hardswish)
-    model = NanoHAR(9, 12, NanoHARConfig(dw_act=True, antialias=True, n_mix=2))
-    assert not any(isinstance(m, banned) for m in model.modules())
+    assert not any(isinstance(m, banned) for m in NanoHAR(9, 12, 150, n_mix=2).modules())
 
 
 def test_config_object_and_overrides_combine():
-    model = NanoHAR(9, 12, NanoHARConfig(rank=8), unify=32)
-    assert model.config.rank == 8 and model.config.unify == 32
+    model = NanoHAR(9, 12, 150, NanoHARConfig(n_mix=2), width=8)
+    assert model.config.n_mix == 2 and model.config.width == 8
+
+
+def test_fusion_happens_before_time_is_collapsed():
+    model = NanoHAR(6, 12, 150).eval()
+    h = torch.randn(2, 8, 19, 6)
+    assert model.fusion(h).shape == (2, 24, 19, 1)
+
+
+def test_fusion_sees_relative_timing_between_sensors():
+    # Same per-sensor content; only the alignment between two channels differs.
+    model = NanoHAR(6, 12, 150).eval()
+    x = torch.randn(2, 150, 6)
+    shifted = x.clone()
+    shifted[:, :, 3] = shifted[:, :, 3].roll(40, dims=1)
+    with torch.no_grad():
+        assert not torch.allclose(model(x), model(shifted))
+
+
+def test_virtual_sensors_cannot_exceed_channels():
+    with pytest.raises(ValueError):
+        NanoHAR(2, 5, 150, virtual_sensors=3)
+
+
+def test_attention_pool_is_off_by_default_and_adds_only_its_scorer():
+    plain, attentive = NanoHAR(6, 12, 150), NanoHAR(6, 12, 150, attention_pool=True)
+    assert not hasattr(plain, "attention") and count_parameters(plain) == 656
+    assert set(attentive.state_dict()) - set(plain.state_dict()) == {"attention.score.weight"}
+    assert count_parameters(attentive) == 656 + 24
+    assert attentive.eval()(torch.randn(2, 150, 6)).shape == (2, 12)
+
+
+def test_attention_pool_averages_over_time_with_one_weighting():
+    pool = AttentionPool(4)
+    h = torch.ones(2, 4, 19, 1) * 3.0
+    assert torch.allclose(pool(h), torch.ones(2, 4, 1) * 3.0)
+
+
+@pytest.mark.parametrize("T,D,strides,sensors", [(150, 6, 3, 3), (300, 52, 4, 10), (75, 45, 3, 9), (90, 77, 3, 12), (1000, 200, 4, 15)])
+def test_architecture_follows_the_input_shape(T, D, strides, sensors):
+    model = NanoHAR(D, 8, T)
+    assert (model.config.n_strides, model.config.virtual_sensors) == (strides, sensors)
+    assert model.eval()(torch.randn(2, T, D)).shape == (2, 8)
+
+
+def test_explicit_values_override_the_automatic_ones():
+    cfg = NanoHAR(52, 13, 300, n_strides=3, virtual_sensors=2).config
+    assert (cfg.n_strides, cfg.virtual_sensors) == (3, 2)
+
+
+def test_dropout_is_on_by_default_and_only_active_in_training():
+    assert isinstance(NanoHAR(6, 12, 150, dropout=0).dropout, nn.Identity)
+    model = NanoHAR(6, 12, 150)
+    assert model.dropout.p == 0.3
+    assert set(model.state_dict()) == set(NanoHAR(6, 12, 150, dropout=0).state_dict())
+    assert count_parameters(model) == 656
+    x = torch.randn(4, 150, 6)
+    model.train()
+    assert not torch.equal(model(x), model(x))
+    model.eval()
+    with torch.no_grad():
+        assert torch.equal(model(x), model(x))
+
+
+@pytest.mark.parametrize("bad", [-0.1, 1.0])
+def test_invalid_dropout_is_rejected(bad):
+    with pytest.raises(ValueError):
+        NanoHARConfig(dropout=bad)
+
+
+@pytest.mark.parametrize("width,D,sensors", [(8, 6, 3), (12, 6, 2), (8, 52, 10), (12, 52, 7), (4, 6, 7)])
+def test_virtual_sensors_keep_the_fused_features_as_width_changes(width, D, sensors):
+    stem = max(1, width // 2)
+    assert NanoHAR(D, 8, 150, width=width, stem_width=stem).config.virtual_sensors == min(sensors, D)
+
+
+def test_fused_features_are_capped():
+    cfg = NanoHAR(400, 8, 150).config
+    assert cfg.width * cfg.virtual_sensors <= 120
+
+
+def test_separable_fusion_is_off_by_default():
+    assert isinstance(NanoHAR(6, 12, 150).fusion, SensorFusion)
+    assert isinstance(NanoHAR(6, 12, 150, separable_fusion=True).fusion, SeparableFusion)
+
+
+def test_separable_fusion_shares_sensor_weights_and_keeps_the_output_shape():
+    fusion = SeparableFusion(8, 6, 3)
+    assert fusion.sensors.weight.numel() == 18 and fusion.maps.weight.numel() == 64
+    h = torch.randn(4, 8, 19, 6)
+    assert fusion(h).shape == (4, 24, 19, 1)
+    with torch.no_grad():
+        fusion.eval()
+        fusion.maps.weight.copy_(torch.eye(8).reshape(8, 8, 1, 1))
+        y = fusion(h)
+        virtual = h @ fusion.sensors.weight.squeeze().t()   # same matrix for all maps, (B, c, T', r)
+        expected = fusion.bn(virtual.permute(0, 1, 3, 2).flatten(1, 2).unsqueeze(-1))
+        assert torch.allclose(expected, y)
+
+
+def test_separable_fusion_mixes_maps_across_time_aligned_features():
+    fusion = SeparableFusion(8, 6, 3).eval()
+    h = torch.randn(1, 8, 19, 6)
+    altered = h.clone()
+    altered[:, 2] += 1.0
+    with torch.no_grad():
+        changed = (fusion(altered) - fusion(h)).abs().flatten(2).sum(-1).squeeze(0)
+    assert (changed > 0).sum() > 3  # one map's change reaches outputs of other maps
+
+
+def test_mean_pool_and_sensor_dropout_are_off_by_default():
+    model = NanoHAR(6, 12, 150)
+    assert count_parameters(model) == 656 and isinstance(model.sensor_dropout, nn.Identity)
+    assert model.classifier.in_features == 24
+
+
+def test_mean_pool_doubles_only_the_classifier_input():
+    assert count_parameters(NanoHAR(6, 12, 150, mean_pool=True)) == 944
+    assert NanoHAR(6, 12, 150, mean_pool=True).classifier.in_features == 48
+
+
+def test_mean_pool_uses_sustained_level_not_only_the_peak():
+    model = NanoHAR(6, 12, 150, mean_pool=True).eval()
+    fused = torch.zeros(1, 24, 19, 1)
+    fused[:, :, 3] = 2.0                                     # a brief peak
+    sustained = torch.ones(1, 24, 19, 1) * 2.0               # the same peak, held
+    model.encoder, model.fusion = nn.Identity(), nn.Identity()
+    model.dropout = nn.Identity()
+    model.n_channels = 1
+    a, b = model.features(fused), model.features(sustained)
+    assert torch.allclose(a[:, :24], b[:, :24])              # max cannot tell them apart
+    assert not torch.allclose(a[:, 24:], b[:, 24:])          # mean can
+
+
+def test_sensor_dropout_removes_whole_sensors_only_in_training():
+    drop = SensorDropout(0.5)
+    h = torch.ones(32, 8, 19, 6)
+    drop.train()
+    out = drop(h)
+    per_sensor = (out != 0).reshape(32, -1, 6).float().mean(1)
+    assert set(per_sensor.unique().tolist()) <= {0.0, 1.0} and per_sensor.sum() < 32 * 6
+    drop.eval()
+    assert torch.equal(drop(h), h)
+
+
+def test_attention_and_mean_pool_cannot_be_combined():
+    with pytest.raises(ValueError):
+        NanoHARConfig(attention_pool=True, mean_pool=True)
+    with pytest.raises(ValueError):
+        NanoHARConfig(sensor_dropout=1.0)
+
+
+def test_map_mixing_is_off_by_default_and_keeps_the_checkpoint_keys():
+    plain = NanoHAR(6, 12, 150)
+    assert not plain.config.map_mixing and not hasattr(plain.fusion, "mix")
+    mixed = NanoHAR(6, 12, 150, map_mixing=True)
+    assert set(mixed.state_dict()) - set(plain.state_dict()) == {"fusion.mix.weight"}
+
+
+def test_map_mixing_has_one_matrix_per_virtual_sensor():
+    assert count_parameters(NanoHAR(6, 12, 150, map_mixing=True)) == 848
+    assert SensorFusion(8, 6, 3, map_mixing=True).mix.weight.numel() == 8 * 8 * 3
+
+
+def test_map_mixing_with_identity_equals_the_plain_fusion_reordered():
+    mixed, plain = SensorFusion(8, 6, 3, map_mixing=True).eval(), SensorFusion(8, 6, 3).eval()
+    plain.conv.weight.data.copy_(mixed.conv.weight.data)
+    mixed.mix.weight.data.zero_()
+    for slot in range(3):
+        mixed.mix.weight.data[slot * 8:(slot + 1) * 8, :, 0, 0] = torch.eye(8)
+    h = torch.randn(2, 8, 19, 6)
+    with torch.no_grad():
+        by_map = plain.conv(h)
+        ordered = by_map.squeeze(-1).view(2, 8, 3, 19).permute(0, 2, 1, 3).flatten(1, 2).unsqueeze(-1)
+        assert torch.allclose(mixed.bn(mixed.mix(ordered)), mixed(h))
+        assert torch.allclose(mixed.mix(ordered), ordered)
+
+
+def test_map_mixing_lets_one_map_affect_other_maps_outputs():
+    fusion = SensorFusion(8, 6, 3, map_mixing=True).eval()
+    h = torch.randn(1, 8, 19, 6)
+    altered = h.clone()
+    altered[:, 2] += 1.0
+    with torch.no_grad():
+        changed = (fusion(altered) - fusion(h)).abs().flatten(2).sum(-1).squeeze(0)
+    assert (changed > 0).sum() == 24      # every output sees map 2
+
+
+def test_map_mixing_and_separable_fusion_cannot_be_combined():
+    with pytest.raises(ValueError):
+        NanoHARConfig(map_mixing=True, separable_fusion=True)

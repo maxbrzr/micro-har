@@ -1,8 +1,8 @@
-"""Training protocol of har-benchmarking / HARena.
+"""Training protocol: one model per subject-independent fold, identical for every architecture.
 
-AdamW + cosine annealing, class-weighted cross-entropy, early stopping on validation macro-F1 with the
-best weights restored, one model per subject-independent fold. Each finished fold is written to
-`result.json`, so an interrupted run resumes where it stopped.
+AdamW with class-weighted cross-entropy. Validation uses the held-out sessions of the training subjects: the
+learning rate halves and training stops based on validation loss, and the weights with the lowest validation
+loss are restored. Each finished fold is written to `result.json`, so an interrupted run resumes.
 """
 
 from __future__ import annotations
@@ -10,7 +10,9 @@ from __future__ import annotations
 import json
 import random
 import statistics
+import traceback
 from dataclasses import asdict, dataclass
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +20,7 @@ import torch
 import torch.nn as nn
 from tqdm.auto import tqdm
 
+from .metrics import macro_f1, per_class_f1
 from .model import count_parameters
 from .registry import build_model
 
@@ -29,15 +32,29 @@ class TrainConfig:
     window_time: float = 3.0
     seed: int = 0
     num_folds: int = 10
-    epochs: int = 100
+    epochs: int = 150          # upper limit; validation loss normally stops the run earlier
     batch_size: int = 64
     lr: float = 1e-3
     weight_decay: float = 1e-4
-    patience: int = 10
+    patience: int = 15         # epochs without improvement before stopping
+    lr_patience: int = 5       # the learning rate is multiplied by lr_factor every this many such epochs
+    lr_factor: float = 0.5
+    min_delta: float = 1e-3    # relative drop in validation loss that counts as an improvement
+    val_fraction: float = 0.15 # share of each activity's non-test windows used for validation
     class_weights: bool = True
-    val_subjects: int = (
-        0  # >0: validate on whole held-out training subjects, not on their windows
-    )
+
+
+class RunLog:
+    """Appends timestamped lines to a file, so resumed runs extend the same log."""
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+
+    def __call__(self, message: str, echo: bool = True) -> None:
+        if echo:
+            tqdm.write(message)
+        with self.path.open("a") as f:
+            f.write(f"{datetime.now().isoformat(timespec='seconds')} {message}\n")
 
 
 def resolve_device(name: str = "auto") -> torch.device:
@@ -123,9 +140,14 @@ def confusion_by_subject(
 
 
 def train_fold(
-    model, loaders, cfg: TrainConfig, n_classes, weights, device
-) -> tuple[int, int]:
-    """Train with early stopping, leave the best weights in `model`; returns (best_epoch, epochs_run)."""
+    model, loaders, cfg: TrainConfig, n_classes, weights, device, log=None
+) -> tuple[int, int, list[dict]]:
+    """Train until validation loss stops improving and leave the best weights in `model`.
+
+    Returns (best_epoch, epochs_run, history), with one history entry per epoch. Incomplete training batches
+    are skipped: a batch of a few windows would take a full optimizer step and skew BatchNorm's statistics.
+    Shuffling means different windows are left out each epoch.
+    """
     model.to(device)
     weight = None
     if cfg.class_weights:
@@ -137,16 +159,17 @@ def train_fold(
     optimizer = torch.optim.AdamW(
         model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay
     )
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
-        optimizer, T_max=max(cfg.epochs, 1)
-    )
-
-    best_f1, best_epoch, best_state, stale, epochs_run = float("-inf"), -1, None, 0, 0
+    best_loss, best_epoch, best_state, stale, epochs_run = float("inf"), -1, None, 0, 0
+    history: list[dict] = []
     pbar = tqdm(total=len(loaders["train"]) * cfg.epochs, desc="Training", unit="step")
     for epoch in range(cfg.epochs):
         model.train()
         total, count = 0.0, 0
+        lr = optimizer.param_groups[0]["lr"]
         for labels, inputs in loaders["train"]:
+            pbar.update(1)
+            if len(labels) < cfg.batch_size:
+                continue
             labels, inputs = labels.to(device), inputs.to(device)
             loss = criterion(model(inputs), labels)
             optimizer.zero_grad()
@@ -154,32 +177,52 @@ def train_fold(
             optimizer.step()
             total += loss.item() * len(labels)
             count += len(labels)
-            pbar.update(1)
-        scheduler.step()
         epochs_run = epoch + 1
 
-        val = evaluate(model, loaders["val"], n_classes, device)
+        val = evaluate(model, loaders["val"], n_classes, device, criterion)
+        history.append(
+            {
+                "epoch": epochs_run,
+                "lr": lr,
+                "train_loss": total / max(count, 1),
+                "val_loss": val["loss"],
+                "val_f1": val["f1"],
+                "val_accuracy": val["accuracy"],
+            }
+        )
         pbar.set_postfix(
             {
                 "epoch": str(epochs_run),
                 "loss": f"{total / max(count, 1):.4f}",
-                "val_f1": f"{val['f1']:.4f}",
+                "val_loss": f"{val['loss']:.4f}",
             }
         )
-        if val["f1"] > best_f1:
-            best_f1, best_epoch, stale = val["f1"], epoch, 0
+        improved = val["loss"] < best_loss * (1 - cfg.min_delta)
+        if log is not None:
+            log(
+                f"epoch {epochs_run} lr {lr:.2e} train_loss {history[-1]['train_loss']:.4f} "
+                f"val_loss {val['loss']:.4f} val_f1 {val['f1']:.4f} val_acc {val['accuracy']:.4f}"
+                f"{' best' if improved else ''}",
+                echo=False,
+            )
+        if improved:
+            best_loss, best_epoch, stale = val["loss"], epoch, 0
             best_state = {
                 k: v.detach().cpu().clone() for k, v in model.state_dict().items()
             }
         else:
             stale += 1
             if stale >= cfg.patience:
-                tqdm.write(f"  early stop, best epoch {best_epoch + 1}")
+                message = f"early stop, best epoch {best_epoch + 1}"
+                log(message) if log is not None else tqdm.write(f"  {message}")
                 break
+            if stale % cfg.lr_patience == 0:
+                for group in optimizer.param_groups:
+                    group["lr"] *= cfg.lr_factor
     pbar.close()
     if best_state is not None:
         model.load_state_dict(best_state)
-    return best_epoch, epochs_run
+    return best_epoch, epochs_run, history
 
 
 def _load_previous(path: Path, cfg: TrainConfig, override: bool) -> dict[int, dict]:
@@ -198,10 +241,18 @@ def _write_result(
     path: Path, cfg: TrainConfig, done: dict[int, dict], n_splits: int
 ) -> None:
     f1s = [r["test"]["f1"] for r in done.values()]
+    # Primary score: one confusion matrix over every finished fold, then per-class F1, then the average.
+    pooled_cm = None
+    if done and all("test_confusion_by_subject" in r for r in done.values()):
+        pooled_cm = sum(
+            np.asarray(cm) for r in done.values() for cm in r["test_confusion_by_subject"].values()
+        )
     payload = {
         "config": asdict(cfg),
         "n_splits": n_splits,
         "completed": len(done),
+        "test_f1_pooled": macro_f1(pooled_cm) if pooled_cm is not None else None,
+        "test_per_class_f1_pooled": per_class_f1(pooled_cm).tolist() if pooled_cm is not None else None,
         "test_f1_mean": statistics.fmean(f1s) if f1s else None,
         "test_f1_std": statistics.stdev(f1s) if len(f1s) > 1 else 0.0,
         "splits": [done[i] for i in sorted(done)],
@@ -211,11 +262,8 @@ def _write_result(
     tmp.replace(path)  # never leave a half-written result behind
 
 
-def run_name(
-    model: str, dataset: str, seed: int, window_time: float, val_subjects: int = 0
-) -> str:
-    suffix = f"_valsubj{val_subjects}" if val_subjects else ""
-    return f"{model}_{dataset}_seed{seed}_window{window_time:g}s{suffix}"
+def run_name(model: str, dataset: str, seed: int, window_time: float) -> str:
+    return f"{model}_{dataset}_seed{seed}_window{window_time:g}s"
 
 
 def run_experiment(
@@ -227,16 +275,35 @@ def run_experiment(
     override: bool = False,
 ) -> Path:
     """Train cfg.model on the selected folds of `data`; returns the run folder."""
-    run_dir = Path(output_dir) / run_name(
-        cfg.model, cfg.dataset, cfg.seed, cfg.window_time, cfg.val_subjects
-    )
+    run_dir = Path(output_dir) / run_name(cfg.model, cfg.dataset, cfg.seed, cfg.window_time)
     run_dir.mkdir(parents=True, exist_ok=True)
+    log = RunLog(run_dir / "train.log")
+    log(f"start device={device} splits={splits or 'all'} override={override} config={json.dumps(asdict(cfg))}", echo=False)
+    try:
+        _run_folds(cfg, data, run_dir, device, splits, override, log)
+    except BaseException:
+        log(traceback.format_exc().rstrip(), echo=False)
+        raise
+    log("run finished", echo=False)
+    return run_dir
+
+
+def _run_folds(cfg: TrainConfig, data, run_dir: Path, device, splits, override, log: RunLog) -> None:
     result_path = run_dir / "result.json"
     done = _load_previous(result_path, cfg, override)
+    if done:  # same name and settings can still mean a different architecture for this input shape
+        loaders, _ = data.fold(data.splits[min(done)], cfg.batch_size)
+        _, sample = next(iter(loaders["train"]))
+        current = count_parameters(build_model(cfg.model, sample.shape[1], sample.shape[2], data.n_classes))
+        if current != done[min(done)]["params"]:
+            raise SystemExit(
+                f"{run_dir} holds a {done[min(done)]['params']}-parameter model, but {cfg.model} now has "
+                f"{current} parameters here; move that folder away or pass --override"
+            )
 
     for index in parse_splits(splits, len(data.splits)):
         if index in done:
-            print(f"fold {index}: already complete, skipping", flush=True)
+            log(f"fold {index}: already complete, skipping")
             continue
         split = data.splits[index]
         loaders, weights = data.fold(split, cfg.batch_size)
@@ -248,20 +315,15 @@ def run_experiment(
         seed_everything(cfg.seed)  # same init whichever folds are selected
         model = build_model(cfg.model, T, D, data.n_classes)
         params = count_parameters(model)
-        print(
-            f"fold {index}: {cfg.model}, T={T}, D={D}, C={data.n_classes}, {params} params, {device}",
-            flush=True,
-        )
-        best_epoch, epochs_run = train_fold(
-            model, loaders, cfg, data.n_classes, weights, device
+        log(f"fold {index}: {cfg.model}, T={T}, D={D}, C={data.n_classes}, {params} params, {device}")
+        best_epoch, epochs_run, history = train_fold(
+            model, loaders, cfg, data.n_classes, weights, device,
+            lambda message, echo=True, i=index: log(f"fold {i}: {message}", echo=echo),
         )
 
         val = evaluate(model, loaders["val"], data.n_classes, device)
         test = evaluate(model, loaders["test"], data.n_classes, device)
-        print(
-            f"fold {index}: test F1 {test['f1']:.4f}  accuracy {test['accuracy']:.4f}",
-            flush=True,
-        )
+        log(f"fold {index}: test F1 {test['f1']:.4f}  accuracy {test['accuracy']:.4f}")
         torch.save(
             {k: v.cpu() for k, v in model.state_dict().items()},
             run_dir / f"model_split_{index}.pt",
@@ -271,6 +333,7 @@ def run_experiment(
             "params": params,
             "best_epoch": best_epoch,
             "epochs_run": epochs_run,
+            "history": history,
             "val": val,
             "test": test,
             "test_confusion_by_subject": confusion_by_subject(
@@ -284,4 +347,7 @@ def run_experiment(
         }
         # Written after the checkpoint, so a fold never counts as complete without its weights.
         _write_result(result_path, cfg, done, len(data.splits))
-    return run_dir
+    if done:
+        result = json.loads(result_path.read_text())
+        log(f"{result['completed']}/{result['n_splits']} folds, pooled test macro-F1 {result['test_f1_pooled']}, "
+            f"per-fold mean {result['test_f1_mean']:.4f}", echo=False)

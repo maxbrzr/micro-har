@@ -1,29 +1,61 @@
 """NanoHAR hyperparameters (no PyTorch dependency, shared by the model and the cost model)."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, replace
+
+TARGET_STEPS = 19      # time steps left after downsampling (3 strides of a 150-step window)
+MIN_STRIDES = 3        # a third stride halves the cost of everything after it without shrinking the receptive field
+MAX_STRIDES = 4        # one extra block; a fifth would no longer stay below LITEWAY-Light on few channels
+FUSED_FEATURES_PER_ROOT_CHANNEL = 11  # fused features = this * sqrt(channels)
+MAX_FUSED_FEATURES = 120  # keeps fusion well below LITEWAY-Light's cost per channel
 
 
 @dataclass(frozen=True)
 class NanoHARConfig:
-    stem_width: int = 4        # c1: maps after stem 1
-    width: int = 8             # c2: maps from stem 2 on
-    kernel: int = 5            # temporal kernel of the strided blocks
-    gate_kernel: int = 3       # temporal kernel of the tied-gate block
-    n_mix: int = 1             # mixing blocks; the first is strided, extra ones are not
-    rank: int = 4              # per-sensor features kept before unification
-    unify: int = 16            # hidden units of the unification layer
-    dropout: float = 0.2
-    full_stem: bool = True     # stem 1 as ordinary conv (False: depthwise-separable, as LITEWAY)
-    antialias: bool = False    # average before striding in the residual shortcuts
-    dw_act: bool = False       # BN + ReLU between depthwise and pointwise convs
-    gate: bool = True          # include the tied-gate temporal block
+    stem_width: int = 4        # maps after stem 1
+    width: int = 8             # maps from stem 2 on
+    kernel: int = 5            # temporal kernel of every conv
+    n_mix: int = 1             # >1 adds this many minus one unstrided mixing blocks
+    n_strides: int = 0         # halvings of the time axis, at least 3 (0: set from the window length)
+    virtual_sensors: int = 0   # learned combinations of the sensors, per map (0: set from the channel count)
+    residual: bool = True      # shortcuts in the two stem blocks
+    attention_pool: bool = False  # ablation: one attention weighting over time instead of global max
+    dropout: float = 0.3       # dropout on the encoder's output, going into sensor fusion
+    separable_fusion: bool = False  # ablation: one sensor matrix shared by all maps, then one map-mixing matrix
+    map_mixing: bool = False   # ablation: after per-map fusion, mix the maps within each virtual sensor
+    mean_pool: bool = False    # ablation: concatenate the mean over time to the global max
+    sensor_dropout: float = 0.0  # ablation: randomly remove whole sensors going into fusion, during training
 
     def __post_init__(self) -> None:
-        if self.kernel % 2 == 0 or self.gate_kernel % 2 == 0:
-            raise ValueError("kernels must be odd so strided convs and shortcuts stay aligned")
+        if self.kernel % 2 == 0:
+            raise ValueError("kernel must be odd so strided convs and shortcuts stay aligned")
         if self.n_mix < 1:
             raise ValueError("n_mix must be >= 1 (the first mixing block does the third stride)")
-        for name in ("stem_width", "width", "rank", "unify"):
+        if self.n_strides != 0 and self.n_strides < MIN_STRIDES:
+            raise ValueError(f"n_strides must be 0 (automatic) or >= {MIN_STRIDES}")
+        for name in ("dropout", "sensor_dropout"):
+            if not 0.0 <= getattr(self, name) < 1.0:
+                raise ValueError(f"{name} must be in [0, 1)")
+        if self.map_mixing and self.separable_fusion:
+            raise ValueError("separable_fusion already mixes maps, so it cannot be combined with map_mixing")
+        if self.mean_pool and self.attention_pool:
+            raise ValueError("mean_pool adds to the global max, so it cannot be combined with attention_pool")
+        if self.virtual_sensors < 0:
+            raise ValueError("virtual_sensors must be >= 0 (0: automatic)")
+        for name in ("stem_width", "width"):
             if getattr(self, name) < 1:
                 raise ValueError(f"{name} must be >= 1")
+
+    def resolve(self, n_timesteps: int, n_channels: int) -> NanoHARConfig:
+        """Fill in the automatic values for one input shape.
+
+        n_strides keeps the time axis near TARGET_STEPS, so the receptive field stays a similar share of
+        the window. The number of fused features grows with sqrt(n_channels): more sensors need more fused
+        signals, but channels are largely redundant, so they need far fewer than one each. virtual_sensors
+        follows from that total and the width, so changing the width leaves fusion the same size.
+        """
+        strides = self.n_strides or min(MAX_STRIDES, max(MIN_STRIDES, round(math.log2(n_timesteps / TARGET_STEPS))))
+        fused = min(MAX_FUSED_FEATURES, FUSED_FEATURES_PER_ROOT_CHANNEL * math.sqrt(n_channels))
+        sensors = self.virtual_sensors or min(n_channels, max(2, round(fused / self.width)))
+        return replace(self, n_strides=strides, virtual_sensors=sensors)

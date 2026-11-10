@@ -32,28 +32,30 @@ def _out_len(t: int, k: int, stride: int) -> int:
 
 
 def nano_har(T: int, D: int, C: int, config: NanoHARConfig | None = None, **overrides) -> Cost:
-    """Parameters (BN excluded) and MACs of `nano_har.NanoHAR` for one window."""
-    cfg = replace(config or NanoHARConfig(), **overrides)
-    c1, c2, k, gk = cfg.stem_width, cfg.width, cfg.kernel, cfg.gate_kernel
+    """Parameters (BN excluded) and MACs of `nano_har.NanoHAR` for one window (max pooling is free)."""
+    cfg = replace(config or NanoHARConfig(), **overrides).resolve(T, D)
+    c1, c2, k, r = cfg.stem_width, cfg.width, cfg.kernel, cfg.virtual_sensors
+    shortcut = 1 if cfg.residual else 0
     p = m = 0
 
     t = _out_len(T, k, 2)                                   # 1 stem 1
-    if cfg.full_stem:
-        p += k * c1 + c1;           m += (k * c1 + c1) * t * D
-    else:
-        p += k + 2 * c1;            m += (k + 2 * c1) * t * D
+    p += k * c1 + shortcut * c1;    m += (k * c1 + shortcut * c1) * t * D
     t = _out_len(t, k, 2)                                   # 2 stem 2
-    p += k * c1 + 2 * c1 * c2;      m += (k * c1 + 2 * c1 * c2) * t * D
-    t = _out_len(t, k, 2)                                   # 3 mixing block(s)
-    p += cfg.n_mix * (k * c2 + c2 * c2)
-    m += cfg.n_mix * (k * c2 + c2 * c2) * t * D
-    if cfg.gate:                                            # 4 tied-gate highway
-        p += gk * c2 + c2 * c2 + c2; m += (gk * c2 + c2 * c2) * t * D
-    p += c2;                        m += 2 * c2 * t * D    # 5 sensor pooling
-    p += 2 * c2 * cfg.rank;         m += 2 * c2 * cfg.rank * D   # 6 squeeze
-    p += cfg.rank * D * cfg.unify + cfg.unify               # 7 unification
-    m += cfg.rank * D * cfg.unify
-    p += cfg.unify * C + C;         m += cfg.unify * C     # 8 classifier
+    cost = k * c1 + (1 + shortcut) * c1 * c2
+    p += cost;                      m += cost * t * D
+    block = k * c2 + c2 * c2                                # 3 mixing block(s)
+    for stride in [2] * (cfg.n_strides - 2) + [1] * (cfg.n_mix - 1):
+        t = _out_len(t, k, stride)
+        p += block;                 m += block * t * D
+    if cfg.separable_fusion:                                # 4 sensor fusion, every time step
+        p += r * D + c2 * c2;       m += (c2 * r * D + c2 * c2 * r) * t
+    else:
+        cost = c2 * r * D + (c2 * c2 * r if cfg.map_mixing else 0)
+        p += cost;                  m += cost * t
+    if cfg.attention_pool:                                  # 5 optional attention instead of global max
+        p += c2 * r;                m += 2 * c2 * r * t
+    pooled = c2 * r * (2 if cfg.mean_pool else 1)
+    p += pooled * C + C;            m += pooled * C         # 6 classifier
     return Cost(p, m)
 
 
@@ -75,13 +77,13 @@ def liteway_light(T: int, D: int, C: int, F: int = 4, H: int = 16) -> Cost:
 
 
 def cnn_har(T: int, D: int, C: int) -> Cost:
-    """CNN-HAR: 50/40/20-map valid convs with 2x pooling, pooled to one step, 400-unit unification."""
+    """CNN-HAR: 50/40/20-map valid convs, overlapping max pools, 400-map fusion at every time step."""
     p = m = 0
-    t = T - 4;          p += 5 * 50 + 50;       m += 5 * 50 * t * D
-    t = t // 2 - 4;     p += 50 * 40 * 5 + 40;  m += 50 * 40 * 5 * t * D
-    t = t // 2 - 2;     p += 40 * 20 * 3 + 20;  m += 40 * 20 * 3 * t * D
-    p += 20 * D * 400 + 400;                    m += 20 * D * 400
-    p += 400 * C + C;                           m += 400 * C
+    t = T - 4;                  p += 5 * 50 + 50;       m += 5 * 50 * t * D
+    t = (t - 4) // 2 + 1 - 4;   p += 50 * 40 * 5 + 40;  m += 50 * 40 * 5 * t * D
+    t = (t - 4) // 2 + 1 - 2;   p += 40 * 20 * 3 + 20;  m += 40 * 20 * 3 * t * D
+    p += 20 * D * 400 + 400;                            m += 20 * D * 400 * t
+    p += 400 * C + C;                                   m += 400 * C
     return Cost(p, m)
 
 
@@ -116,11 +118,16 @@ def main() -> None:
     ap.add_argument("-T", type=int, help="time steps per window")
     ap.add_argument("-D", type=int, help="sensor channels")
     ap.add_argument("-C", type=int, help="classes")
-    ap.add_argument("--rank", type=int, default=NanoHARConfig.rank)
     ap.add_argument("--width", type=int, default=NanoHARConfig.width)
     ap.add_argument("--n-mix", type=int, default=NanoHARConfig.n_mix)
+    ap.add_argument("--virtual-sensors", type=int, default=NanoHARConfig.virtual_sensors, help="0: automatic")
+    ap.add_argument("--n-strides", type=int, default=NanoHARConfig.n_strides, help="0: automatic")
+    ap.add_argument("--stem-width", type=int, default=NanoHARConfig.stem_width)
+    ap.add_argument("--no-residual", action="store_true")
     args = ap.parse_args()
-    cfg = NanoHARConfig(rank=args.rank, width=args.width, n_mix=args.n_mix)
+    cfg = NanoHARConfig(width=args.width, stem_width=args.stem_width, n_mix=args.n_mix,
+                        virtual_sensors=args.virtual_sensors, n_strides=args.n_strides,
+                        residual=not args.no_residual)
     shapes = BENCHMARK_SHAPES
     if args.T and args.D and args.C:
         shapes = [(f"{args.D} ch, {args.T} steps", args.T, args.D, args.C)]

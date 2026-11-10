@@ -23,26 +23,33 @@ def _window_subjects(indices, window_df: pd.DataFrame, session_df: pd.DataFrame)
     return session_df.drop_duplicates("session_id").set_index("session_id")["subject_id"].loc[sessions].to_numpy()
 
 
-def subject_val_split(split, window_df, session_df, n: int, seed: int) -> Split:
-    """Move validation onto `n` whole training subjects; the test subjects stay as they are.
+def session_val_split(split, window_df: pd.DataFrame, session_df: pd.DataFrame, fraction: float, seed: int) -> Split:
+    """Hold out `fraction` of each activity's non-test windows for validation.
 
-    All non-test windows are reused, because no train/val overlap can occur across subjects. Subjects
-    covering the most activities are chosen (ties broken by `seed`), so validation macro-F1 sees as many
-    classes as possible.
+    For each activity, randomly ordered sessions go to validation whole until the target is reached. The last
+    session is cut so the target is exact: its first windows go to validation, and training windows that
+    overlap them are dropped. Windows of different sessions never overlap, so nothing else is discarded.
     """
-    test = set(split.test_indices)
-    pool = [i for i in window_df.index.tolist() if i not in test]
-    subjects = _window_subjects(pool, window_df, session_df)
-    ids = np.random.default_rng(seed).permutation(np.unique(subjects))
-    if n >= len(ids):
-        raise ValueError(f"cannot hold out {n} of {len(ids)} training subjects")
-    meta = session_df.drop_duplicates("session_id")
-    n_activities = meta.groupby("subject_id")["activity_id"].nunique()
-    chosen = set(sorted(ids.tolist(), key=lambda s: -n_activities[s])[:n])
+    pool = window_df.loc[sorted({*split.train_indices, *split.val_indices})]
+    activities = session_df.drop_duplicates("session_id").set_index("session_id")["activity_id"]
+    rng = np.random.default_rng(seed)
+    val: set[int] = set()
+    dropped: set[int] = set()
+    for _, windows in pool.groupby(pool["session_id"].map(activities)):
+        remaining = max(1, round(fraction * len(windows))) if len(windows) > 1 else 0
+        for session in rng.permutation(windows["session_id"].unique()):
+            if remaining == 0:
+                break
+            group = windows[windows["session_id"] == session].sort_values("start_index")
+            held = group.iloc[:remaining]
+            rest = group.iloc[remaining:]
+            val.update(held.index.tolist())
+            dropped.update(rest.index[rest["start_index"] < held["end_index"].max()].tolist())
+            remaining -= len(held)
     return Split(
-        identifier=f"{split.identifier}_valsubj{n}",
-        train_indices=[i for i, s in zip(pool, subjects) if s not in chosen],
-        val_indices=[i for i, s in zip(pool, subjects) if s in chosen],
+        identifier=f"{split.identifier}_sessionval{fraction:g}",
+        train_indices=[i for i in pool.index.tolist() if i not in val and i not in dropped],
+        val_indices=sorted(val),
         test_indices=list(split.test_indices),
     )
 
@@ -51,7 +58,7 @@ class WharData:
     """Leave-k-subjects-out folds of one dataset. Normalization statistics come from each fold's training set."""
 
     def __init__(self, dataset: str, datasets_dir: str | Path, window_time: float, seed: int, num_folds: int,
-                 val_subjects: int = 0):
+                 val_fraction: float = 0.15):
         cfg = get_dataset_cfg(WHARDatasetID(dataset))
         # Samples are cached by split hash, not window length, so each window gets its own root.
         cfg.datasets_dir = str(Path(datasets_dir) / dataset / f"window_{window_time:g}")
@@ -59,6 +66,7 @@ class WharData:
         cfg.normalization = NormType.STD_GLOBALLY
         cfg.seed = seed
         cfg.num_folds = num_folds
+        cfg.val_percentage = 0.0  # validation comes from session_val_split
         cfg.cache_each_split = True
         cfg.in_memory = True
         cfg.execution_backend = "process"
@@ -67,11 +75,10 @@ class WharData:
         self._pre = PreProcessingPipeline(cfg)
         self._activity_df, self._session_df, self._window_df = self._pre.run()
         self.splits = LKSOSplitter(cfg).get_splits(self._session_df, self._window_df)
-        if val_subjects:
-            self.splits = [
-                subject_val_split(s, self._window_df, self._session_df, val_subjects, seed + i)
-                for i, s in enumerate(self.splits)
-            ]
+        self.splits = [
+            session_val_split(s, self._window_df, self._session_df, val_fraction, seed + i)
+            for i, s in enumerate(self.splits)
+        ]
 
     def test_subjects(self, split) -> np.ndarray:
         """Subject id of each test window, in the order of the unshuffled test loader."""

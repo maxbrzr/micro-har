@@ -1,12 +1,16 @@
 # NanoHAR architecture, block by block
 
 The running example is one 3 s window at 50 Hz: T = 150 time steps, D = 9 sensor channels,
-C = 12 classes. Tensors are laid out as (batch, maps, time, sensors).
+C = 12 classes, which gives 3 strides and 4 virtual sensors (see "Scaling with the input"). Tensors are laid out as (batch, maps, time, sensors).
 
-Every kernel is (k × 1): it slides along time only, and **the same weights are applied to every sensor
-channel**. CNN-HAR and LITEWAY share this idea. It keeps the encoder's cost independent of the number of
-channels. It requires each channel to be z-scored with training-set statistics; otherwise the shared
-filters are dominated by whichever sensor has the largest units.
+NanoHAR follows CNN-HAR's layout: convolve each channel over time, fuse all sensors at every time step,
+take the global maximum over time, classify. The layers are cheaper versions of CNN-HAR's. A component stays
+only if removing it costs more than seed-to-seed noise in pooled macro-F1.
+
+Temporal kernels are (k × 1), so **the same weights are applied to every sensor channel** until fusion.
+This keeps the encoder's cost independent of the number of channels. Each channel must be z-scored with
+training-set statistics; otherwise the shared filters are dominated by whichever sensor has the largest
+units.
 
 Convolutions followed by BatchNorm have no bias. When exported, BN folds into the convolution before it,
 so the counts below exclude it.
@@ -17,133 +21,104 @@ so the counts below exclude it.
 
 `(B, 1, 150, 9) → (B, 4, 75, 9)` · 24 params · 16.2k MACs · `layers.ConvStem`
 
-- **Main path:** a 1 → 4 conv with kernel 5, stride 2 and padding 2, then BN and ReLU. Output step `t`
-  reads raw samples `2t−2 … 2t+2` (100 ms at 50 Hz). Length: ⌊(150 + 4 − 5) / 2⌋ + 1 = 75.
-- **Shortcut:** a strided 1×1 conv (1 → 4) plus BN. It takes every second raw sample and scales it 4 ways.
-  The two paths are added, with no activation after the sum.
+A 1 → 4 conv with kernel 5 and stride 2, then BN and ReLU, plus a strided 1×1 shortcut with BN.
 
-**Why stride here?** Halving the sequence at the first layer makes every later block run on half the
-data or less.
-
-**Why the shortcut?** It keeps the very narrow network easy to optimize. LITEWAY's ablation found
-shortcuts help only in early layers: shortcuts everywhere gave 80.0 F1 at 1.3M MACs, versus 80.8 at
-989k MACs for early-only.
-
-**Why an ordinary conv, unlike LITEWAY-Light?** LITEWAY-Light uses depthwise conv → 1×1 conv here, with
-no nonlinearity in between. With a single input map, that composes to
-
-  mapᵢ = aᵢ · (f ∗ x) + const
-
-so all 4 maps are scaled copies of *one* filtered signal (a rank-1 filter bank). The ordinary conv learns
-4 independent filters, for example a smoother, a slope detector and band-passes. It costs about 7k extra
-MACs here. Set `full_stem=False` to get the LITEWAY form for comparison.
-
-**Aliasing.** The strided shortcut takes every second sample unfiltered, so content above 12.5 Hz (at
-50 Hz) can fold into it. `antialias=True` averages pairs of samples before the 1×1 conv, at no parameter
-cost.
+- **Why stride, not pooling:** halving the sequence at the first layer makes every later block run on half
+  the data or less, and the conv doubles as the downsampler.
+- **Why an ordinary conv:** with one input map, a depthwise conv followed by a 1×1 conv produces scaled
+  copies of one filtered signal. The ordinary conv learns 4 independent filters.
+- **Why a shortcut:** LITEWAY's ablation found shortcuts help in early layers only. `residual=False`
+  removes both shortcuts for the ablation.
 
 ## 2. Stem 2: depthwise-separable, stride 2, residual
 
 `(B, 4, 75, 9) → (B, 8, 38, 9)` · 84 params · 28.7k MACs · `layers.DWSep(residual=True)`
 
-- Each of the 4 maps gets its own 5-tap filter (stride 2). A 1×1 conv then expands 4 → 8 maps, followed
-  by BN, ReLU and a strided 1×1 shortcut.
-- This is the most expensive block (about 35% of the MACs), because the time axis is still long.
-- What a feature now sees: 13 raw samples (0.26 s), with a new output step every 4 samples.
+A 5-tap filter per map with stride 2, a 1×1 conv from 4 to 8 maps, BN, ReLU and a strided shortcut. This
+is the most expensive block (about 42% of the MACs), because the time axis is still long.
 
-## 3. Mixing block: depthwise-separable with map mixing, stride 2
+## 3. Mixing block: depthwise-separable, stride 2
 
 `(B, 8, 38, 9) → (B, 8, 19, 9)` · 104 params · 17.8k MACs · `layers.DWSep`
 
-  outᵢ = ReLU( BN( Σⱼ Wᵢⱼ · (fⱼ ∗ mⱼ) ) )
+The same operation without a shortcut. The 8×8 conv combines maps, as CNN-HAR's full convs do. Each
+output feature now sees 29 raw samples (0.58 s at 50 Hz), matching CNN-HAR's 30. `n_mix=2` adds an
+unstrided block and extends this to 61 samples.
 
-- Every input map is filtered by its own 5-tap filter `fⱼ` (stride 2). An 8×8 matrix `W` then makes
-  each output a weighted combination of all 8 maps.
-- **This replaces LITEWAY-Light's four depthwise-only blocks** (192 params, about 55k MACs at T/4).
-  Those blocks filter each map on its own, so after stem 2 the maps never interact until sensor fusion.
-- The mixing block adds a second nonlinear stage that combines maps, as CNN-HAR does in every layer. For
-  example, `ReLU(rising + high − 1)` fires only when the signal rises while already high.
-- **Compared with a full conv:** a full 8 → 8 k5 conv costs 320 params and 320 MACs per position;
-  depthwise-separable costs 104. The restriction is that each input map gets the same temporal filter
-  whichever output it feeds.
-- What a feature now sees: 29 raw samples (0.58 s at 50 Hz, about one basic movement), with a new step
-  every 8 samples.
-- **No shortcut:** the stride would need a projection, and late shortcuts did not help in LITEWAY.
-- **On the MCU:** 62% of this block's MACs are a dense 1×1 conv. CMSIS-NN runs those far more efficiently
-  per MAC than depthwise kernels, so latency should be lower than the MAC share suggests. This still has
-  to be measured.
-- **Knobs:**
-  - `width`: the 1×1 cost grows quadratically.
-  - `n_mix`: extra unstrided mixing blocks.
-  - `dw_act`: BN + ReLU between the depthwise and 1×1 steps.
+## 4. Sensor fusion at every time step
 
-## 4. Tied-gate highway
+`(B, 8, 19, 9) → (B, 32, 19, 1)` · 288 params · 5.5k MACs · `layers.SensorFusion`
 
-`(B, 8, 19, 9) → (B, 8, 19, 9)` · 96 params · 15.0k MACs · `layers.TiedHighway`
+A (1 × D) conv with `groups=8`, then BN. Each of the 8 maps gets its own `virtual_sensors` = 4 weighted
+combinations of the D sensors.
 
-  z = W · BN(dw₃(x)) + b  g = σ(z)  out = g · tanh(z) + (1 − g) · x
+- **Before pooling, as in CNN-HAR.** The combinations are computed while time is still resolved, so
+  the model can use how channels relate at the same moment, such as the direction of gravity or the phase
+  between axes.
+- **This is where channel count costs parameters:** width × virtual sensors = 32 per channel here. CNN-HAR's
+  fusion is a full 20 → 400 map layer per channel, about 8,000 parameters per channel and 73% of its total
+  on HAPT.
+- **No ReLU after it:** the maps entering it are non-negative but the weights are signed, so the combination
+  can be negative, and a ReLU followed by a max would discard windows whose combination never rises above
+  zero.
 
-- A 3-tap per-map filter, then a 1×1 projection, gives z. The *same* z serves as both the candidate,
-  tanh(z), and the gate, σ(z). This is LITEWAY SCTM-Full's tied projection.
-- At every map, time step and sensor, the gate decides whether to transform the feature or pass it
-  through unchanged. The carry path is the identity, which is cheaper than SCTM's projected carry.
-- Unlike SCTM, it works **per sensor**. Sensors are combined later, once (blocks 6-7).
-- This adds temporal modeling without recurrence. LITEWAY's ablation lists temporal modeling as
-  essential, and HARena finds recurrent layers hurt on datasets with many channels.
-- What a feature now sees: 45 raw samples (0.9 s).
-- `gate=False` removes it for an ablation.
+Dropout (`dropout`, 0.3 by default) is applied to the encoder's output on its way into this block. It raised the
+worst-subject score on both HAPT and PAMAP2 in one seed, and improved PAMAP2 overall.
 
-## 5. Sensor pooling: attention + max over time
+**Map mixing option (`map_mixing=True`).** After per-map fusion, each virtual-sensor slot gets its own 8 → 8 matrix
+that combines the maps, adding 64 parameters per slot. The following max can then detect patterns from different maps
+occurring at the same moment. Its accuracy has not been measured yet.
 
-`(B, 8, 19, 9) → (B, 16, 9)` · 8 params · 2.7k MACs · `layers.SensorPool`
+**Separable option (`separable_fusion=True`).** One D → r matrix is shared by all maps, then one 8 → 8 matrix mixes
+maps on each virtual sensor. It costs r·D + 64 parameters instead of 8·r·D, each virtual sensor means the same thing
+for every map, and the map mixing lets the following max detect patterns that occur at the same moment. Maps lose
+their individual sensor weights. Its accuracy has not been measured yet.
 
-- **Attention:** a 1×1 conv scores every time step. A softmax over time, run separately for each sensor,
-  turns the scores into weights, and the features are averaged with them. This answers *when* the
-  informative part of the window is.
-- **Max:** the peak of each map over time, which answers *whether* a pattern occurred at all. CNN-HAR
-  uses max pooling.
-- The two are concatenated, giving 16 numbers per sensor.
-- **Time is gone from here on.** Fusion therefore runs once per window, instead of at every time step
-  as in LITEWAY-Light (38 steps here), where it takes about 45% of the MACs.
-- **Trade-off:** NanoHAR cannot model timing relationships *between* sensors, for example the wrist
-  moving just before the ankle. CNN-HAR has the same property and still ranks first in HARena.
+## 5. Global max over time
 
-## 6. Shared squeeze
+`(B, 32, 19, 1) → (B, 32)` · 0 params
 
-`(B, 16, 9) → (B, 36)` · 64 params · 0.6k MACs · `model.squeeze`
+Answers whether each pattern occurred anywhere in the window. CNN-HAR does the same.
 
-- One 16×4 matrix, the same for every sensor, compresses each sensor's summary to `rank` = 4 numbers.
-  The result is flattened to rank·D = 36 values.
-- This is the first factor of a low-rank version of CNN-HAR's unification layer.
+`mean_pool=True` concatenates the mean over time to this max, doubling the classifier's input. It's an ablation:
+max keeps brief events and the mean shows whether activity is sustained.
 
-## 7. Low-rank unification
+## 6. Classifier
 
-`(B, 36) → (B, 16)` · 592 params · 0.6k MACs · `model.unify`
+`(B, 32) → (B, 12)` · 396 params · 0.4k MACs · `model.classifier`
 
-- Dropout (0.2), then a 36 → 16 linear layer, then ReLU.
-- **This is the only place with sensor-specific weights:** it learns that channel 3 is, say, a wrist
-  gyroscope and which combinations of sensors matter.
-- CNN-HAR's equivalent is 20·D → 400, about 8,000 parameters per channel and the reason it often does not
-  fit an MCU with many channels. NanoHAR's factorization costs rank × unify = 64 per channel.
-- `rank=8` doubles the fusion capacity and is still smaller than LITEWAY-Light on every benchmark shape.
+A linear layer producing one logit per activity. `NanoHAR.features()` returns the embedding before it.
 
-## 8. Classifier
+---
 
-`(B, 16) → (B, 12)` · 204 params · 0.2k MACs · `model.classifier`
+## Scaling with the input
 
-- A linear layer producing one logit per activity. `NanoHAR.features()` returns the 16-dimensional
-  embedding before it, for example for distillation or per-user adaptation.
+Two values are set from the input shape, unless given explicitly (`NanoHARConfig.resolve`):
+
+- **`n_strides` follows T.** It keeps about 19 time steps after downsampling: `round(log2(T / 19))`, limited to
+  3-4. A fourth stride adds one more mixing block, so a 300-step window has a receptive field of 61 samples
+  rather than 29. In seconds, that keeps the field about the same when the sampling rate doubles. Three strides
+  is the minimum, because the third halves the cost of what follows without shrinking the receptive field.
+- **`virtual_sensors` follows D.** The number of fused features is `11 * sqrt(D)`, at most 120, and `virtual_sensors` is that divided by `width`, rounded, at least 2 and at most D. Changing `width` therefore leaves fusion about the same size. Fusion cost was already
+  linear in D, but its output width was fixed, so each channel got less capacity as D grew. The square root
+  reflects that channels in a dataset are largely redundant, so fused signals should grow more slowly than
+  channels.
+
+| Input | n_strides | virtual_sensors |
+|---|---|---|
+| 6 ch, 150 steps (HAPT) | 3 | 3 |
+| 52 ch, 300 steps (PAMAP2) | 4 | 10 |
+| 77 ch, 90 steps | 3 | 12 |
+
+These rules are design choices. Their accuracy effect still has to be measured.
 
 ---
 
 ## Deployment notes
 
-- **Activations:** ReLU, sigmoid and tanh only. All have int8 kernels in TFLite Micro with CMSIS-NN.
-  LITEWAY-Light's LeakyReLU and ELU stay float32 after quantization, so the int8 and float copies of
-  those tensors are both held in RAM (HARena, Appendix B.1).
-- **Largest activation:** stem 2's output (8 × 38 × 9 ≈ 2.7k values, about 2.7 KB in int8). Peak RAM is
-  roughly the input plus this tensor plus one intermediate.
-- **`antialias=True`:** uses average pooling with `ceil_mode=True`. Check that the export path maps it to
-  `AVERAGE_POOL_2D` with SAME padding.
+- **Activations:** ReLU only, with an int8 kernel in TFLite Micro with CMSIS-NN. LITEWAY-Light's LeakyReLU
+  and ELU stay float32 after quantization, so the int8 and float copies of those tensors are both held in
+  RAM (HARena, Appendix B.1).
+- **Largest activation:** stem 2's output (8 × 38 × 9 ≈ 2.7k values, about 2.7 KB in int8).
 - **Latency:** HARena found MCU energy per inference tracks latency almost exactly (ρ = 0.999), so
   measure latency on the target board, not MACs.
