@@ -52,6 +52,15 @@ def test_stays_below_liteway_light_on_every_shape(T, D, C):
     assert nano.macs < ref.macs
 
 
+@pytest.mark.parametrize("D", [2, 3, 6, 9, 18, 36, 52, 77, 100, 160])
+@pytest.mark.parametrize("T", [30, 50, 75, 150, 300, 600, 1000])
+@pytest.mark.parametrize("C", [2, 12, 19])
+def test_multi_scale_stays_below_liteway_light(T, D, C):
+    nano, ref = nano_har(T, D, C, n_mix=3, multi_scale=True), liteway_light(T, D, C)
+    assert nano.params < ref.params
+    assert nano.macs < ref.macs
+
+
 def test_map_mixing_size():
     assert nano_har(150, 6, 12, map_mixing=True).params == 848
     assert nano_har(300, 52, 13, map_mixing=True).params == 6169

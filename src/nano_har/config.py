@@ -17,6 +17,8 @@ class NanoHARConfig:
     width: int = 8             # maps from stem 2 on
     kernel: int = 5            # temporal kernel of every conv
     n_mix: int = 1             # >1 adds this many minus one unstrided mixing blocks
+    mix_residual: bool = False  # ablation: identity shortcut around each extra (unstrided) mixing block
+    multi_scale: bool = False  # ablation: pool the views before and after the extra blocks side by side
     n_strides: int = 0         # halvings of the time axis, at least 3 (0: set from the window length)
     virtual_sensors: int = 0   # learned combinations of the sensors, per map (0: set from the channel count)
     residual: bool = True      # shortcuts in the two stem blocks
@@ -38,7 +40,11 @@ class NanoHARConfig:
             if not 0.0 <= getattr(self, name) < 1.0:
                 raise ValueError(f"{name} must be in [0, 1)")
         if self.map_mixing and self.separable_fusion:
-            raise ValueError("separable_fusion already mixes maps, so it cannot be combined with map_mixing")
+            raise ValueError("separable_fusion already mixes maps, so it cannot be combined with map mixing")
+        if self.multi_scale and self.n_mix < 2:
+            raise ValueError("multi_scale needs n_mix >= 2, so there is a longer view to pool beside the short one")
+        if self.multi_scale and (self.mean_pool or self.attention_pool):
+            raise ValueError("multi_scale is only implemented with global max pooling")
         if self.mean_pool and self.attention_pool:
             raise ValueError("mean_pool adds to the global max, so it cannot be combined with attention_pool")
         if self.virtual_sensors < 0:

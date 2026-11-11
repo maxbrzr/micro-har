@@ -19,6 +19,9 @@ VARIANTS = [
     {"dropout": 0.0},
     {"separable_fusion": True},
     {"map_mixing": True},
+    {"n_mix": 3, "mix_residual": True},
+    {"n_mix": 3, "multi_scale": True},
+    {"n_mix": 2, "multi_scale": True, "map_mixing": True},
     {"map_mixing": True, "n_mix": 2, "dropout": 0.0},
     {"mean_pool": True},
     {"sensor_dropout": 0.1},
@@ -255,3 +258,69 @@ def test_map_mixing_lets_one_map_affect_other_maps_outputs():
 def test_map_mixing_and_separable_fusion_cannot_be_combined():
     with pytest.raises(ValueError):
         NanoHARConfig(map_mixing=True, separable_fusion=True)
+
+
+def test_mix_residual_adds_no_parameters_and_keeps_the_short_view():
+    plain, short = NanoHAR(6, 12, 150, n_mix=3), NanoHAR(6, 12, 150, n_mix=3, mix_residual=True)
+    assert count_parameters(plain) == count_parameters(short) == 864
+    assert set(plain.state_dict()) == set(short.state_dict())
+    assert NanoHAR(6, 12, 150).config.mix_residual is False
+    block = short.encoder[-1]
+    x = torch.randn(2, 8, 19, 6)
+    with torch.no_grad():
+        for p in block.parameters():
+            p.zero_()
+        block.eval()
+        assert torch.allclose(block(x), x)  # a block that learns nothing passes its input through
+
+
+def test_identity_shortcut_rejects_strided_blocks():
+    from nano_har.layers import DWSep
+    with pytest.raises(ValueError):
+        DWSep(8, 8, stride=2, identity=True)
+
+
+def test_multi_scale_is_off_by_default_and_only_grows_the_classifier():
+    plain, both = NanoHAR(6, 12, 150, n_mix=3), NanoHAR(6, 12, 150, n_mix=3, multi_scale=True)
+    assert {k.split(".")[0] for k in set(both.state_dict()) - set(plain.state_dict())} == {"long_bn"}
+    assert both.classifier.in_features == 2 * plain.classifier.in_features == 48
+    assert count_parameters(both) == count_parameters(plain) + 24 * 12
+
+
+def test_multi_scale_pools_the_short_view_from_before_the_extra_blocks():
+    model = NanoHAR(6, 12, 150, n_mix=3, multi_scale=True).eval()
+    x = torch.randn(2, 150, 6)
+    with torch.no_grad():
+        short = x.unsqueeze(1)
+        for block in list(model.encoder)[: model.n_short]:
+            short = block(short)
+        expected = model.fusion(short).amax(dim=2).flatten(1)
+        assert torch.allclose(model.features(x)[:, :24], expected, atol=1e-6)
+
+
+def test_multi_scale_needs_extra_blocks_and_max_pooling():
+    for bad in ({"multi_scale": True}, {"multi_scale": True, "n_mix": 2, "mean_pool": True}):
+        with pytest.raises(ValueError):
+            NanoHARConfig(**bad)
+
+
+@pytest.mark.parametrize("fusion", [{}, {"separable_fusion": True}, {"map_mixing": True}])
+def test_multi_scale_keeps_separate_batchnorm_statistics_per_view(fusion):
+    # The two views differ in scale; a shared running average fits neither at test time. With separate
+    # statistics, each view is still close to unit variance in eval mode, as it was in training.
+    torch.manual_seed(0)
+    model = NanoHAR(6, 12, 150, n_mix=3, multi_scale=True, dropout=0.0, **fusion)
+    model.train()
+    with torch.no_grad():
+        for _ in range(200):
+            model(torch.randn(64, 150, 6))
+    model.eval()
+    with torch.no_grad():
+        h = torch.randn(256, 150, 6).unsqueeze(1)
+        for i, block in enumerate(model.encoder):
+            h = block(h)
+            if i == model.n_short - 1:
+                short = h
+        views = {"short": model.fusion(short), "long": model.long_bn(model.fusion.project(h))}
+    for name, v in views.items():
+        assert 0.5 < v.var(dim=(0, 2, 3)).median() < 2.0, name

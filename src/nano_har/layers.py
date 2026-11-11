@@ -37,10 +37,18 @@ class ConvStem(nn.Module):
 
 
 class DWSep(nn.Module):
-    """Depthwise (k x 1) temporal conv per map -> 1x1 map mixing -> BN -> ReLU."""
+    """Depthwise (k x 1) temporal conv per map -> 1x1 map mixing -> BN -> ReLU.
 
-    def __init__(self, c_in: int, c_out: int, k: int = 5, stride: int = 1, residual: bool = False):
+    identity=True adds the input back unchanged (only when stride is 1 and the map count stays the same), so
+    the block extends what earlier layers computed instead of replacing it. It adds no parameters.
+    """
+
+    def __init__(self, c_in: int, c_out: int, k: int = 5, stride: int = 1, residual: bool = False,
+                 identity: bool = False):
         super().__init__()
+        if identity and (stride != 1 or c_in != c_out or residual):
+            raise ValueError("an identity shortcut needs stride 1, equal map counts and no projected shortcut")
+        self.identity = identity
         self.dw = nn.Conv2d(c_in, c_in, (k, 1), (stride, 1), (k // 2, 0), groups=c_in, bias=False)
         self.pw = nn.Conv2d(c_in, c_out, 1, bias=False)
         self.bn = nn.BatchNorm2d(c_out)
@@ -49,6 +57,8 @@ class DWSep(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         y = self.act(self.bn(self.pw(self.dw(x))))
+        if self.identity:
+            return y + x
         return y + self.shortcut(x) if self.shortcut is not None else y
 
 
@@ -82,13 +92,17 @@ class SensorFusion(nn.Module):
         self.map_mixing = map_mixing
         self.bn = nn.BatchNorm2d(c * r)
 
-    def forward(self, h: torch.Tensor) -> torch.Tensor:
+    def project(self, h: torch.Tensor) -> torch.Tensor:
+        """Fusion without its final BatchNorm, for callers that normalize separately."""
         y = self.conv(h)                                                  # (B, c*r, T', 1), ordered by map
         if self.map_mixing:
             B, _, T, _ = y.shape
             by_slot = y.squeeze(-1).view(B, self.c, self.r, T).permute(0, 2, 1, 3).flatten(1, 2)
             y = self.mix(by_slot.unsqueeze(-1))                           # one matrix per slot
-        return self.bn(y)
+        return y
+
+    def forward(self, h: torch.Tensor) -> torch.Tensor:
+        return self.bn(self.project(h))
 
 
 class SeparableFusion(nn.Module):
@@ -105,10 +119,13 @@ class SeparableFusion(nn.Module):
         self.maps = nn.Conv2d(c, c, 1, bias=False)
         self.bn = nn.BatchNorm2d(c * r)
 
-    def forward(self, h: torch.Tensor) -> torch.Tensor:
+    def project(self, h: torch.Tensor) -> torch.Tensor:
+        """Fusion without its final BatchNorm, for callers that normalize separately."""
         virtual = self.sensors(h.permute(0, 3, 2, 1)).permute(0, 3, 2, 1)   # (B, c, T', r)
-        mixed = self.maps(virtual).permute(0, 1, 3, 2).flatten(1, 2)        # (B, c*r, T')
-        return self.bn(mixed.unsqueeze(-1))
+        return self.maps(virtual).permute(0, 1, 3, 2).flatten(1, 2).unsqueeze(-1)  # (B, c*r, T', 1)
+
+    def forward(self, h: torch.Tensor) -> torch.Tensor:
+        return self.bn(self.project(h))
 
 
 class AttentionPool(nn.Module):

@@ -16,6 +16,7 @@ model adapts to its input: n_strides follows T and r follows D and the width (se
 `map_mixing=True` keeps block 4's per-map sensor weights and adds map mixing within each virtual sensor.
 Dropout (0.3 by default) is applied to the encoder's output on its way into block 4.
 `mean_pool=True` adds the mean over time to block 5, and `sensor_dropout` removes whole sensors during training.
+`multi_scale=True` (with n_mix >= 2) fuses and pools the views before and after the extra blocks, side by side.
 `attention_pool=True` replaces block 5 with attention over time, for the ablation.
 """
 from __future__ import annotations
@@ -43,11 +44,13 @@ class NanoHAR(nn.Module):
         self.n_classes = n_classes
         c1, c2, k = cfg.stem_width, cfg.width, cfg.kernel
 
-        mix_strides = [2] * (cfg.n_strides - 2) + [1] * (cfg.n_mix - 1)
+        strided = [DWSep(c2, c2, k=k, stride=2) for _ in range(cfg.n_strides - 2)]
+        extra = [DWSep(c2, c2, k=k, stride=1, identity=cfg.mix_residual) for _ in range(cfg.n_mix - 1)]
         self.encoder = nn.Sequential(
             ConvStem(c1, k=k, stride=2, residual=cfg.residual),
             DWSep(c1, c2, k=k, stride=2, residual=cfg.residual),
-            *[DWSep(c2, c2, k=k, stride=s) for s in mix_strides],
+            *strided,
+            *extra,
         )
         self.dropout = nn.Dropout(cfg.dropout) if cfg.dropout > 0 else nn.Identity()
         self.sensor_dropout = SensorDropout(cfg.sensor_dropout) if cfg.sensor_dropout > 0 else nn.Identity()
@@ -57,7 +60,12 @@ class NanoHAR(nn.Module):
             self.fusion = SensorFusion(c2, n_channels, cfg.virtual_sensors, cfg.map_mixing)
         if cfg.attention_pool:
             self.attention = AttentionPool(c2 * cfg.virtual_sensors)
-        n_pooled = c2 * cfg.virtual_sensors * (2 if cfg.mean_pool else 1)
+        self.n_short = 2 + len(strided)  # encoder blocks before the extra (unstrided) ones
+        if cfg.multi_scale:
+            # Fusion weights are shared by both views, but each view needs its own BatchNorm statistics:
+            # the views differ in scale, and one shared running average would fit neither at test time.
+            self.long_bn = nn.BatchNorm2d(c2 * cfg.virtual_sensors)
+        n_pooled = c2 * cfg.virtual_sensors * (2 if cfg.mean_pool or cfg.multi_scale else 1)
         self.classifier = nn.Linear(n_pooled, n_classes)
 
     def features(self, x: torch.Tensor) -> torch.Tensor:
@@ -66,6 +74,17 @@ class NanoHAR(nn.Module):
             x = x.unsqueeze(1)
         if x.shape[-1] != self.n_channels:
             raise ValueError(f"expected {self.n_channels} sensor channels, got {x.shape[-1]}")
+        if self.config.multi_scale:
+            # Same fusion weights for both views; the classifier sees the peaks of each side by side.
+            h = x
+            for i, block in enumerate(self.encoder):
+                h = block(h)
+                if i == self.n_short - 1:
+                    short = h
+            prepare = lambda v: self.sensor_dropout(self.dropout(v))  # noqa: E731
+            short_view = self.fusion(prepare(short)).amax(dim=2)
+            long_view = self.long_bn(self.fusion.project(prepare(h))).amax(dim=2)
+            return torch.cat([short_view, long_view], dim=1).flatten(1)
         fused = self.fusion(self.sensor_dropout(self.dropout(self.encoder(x))))
         pooled = self.attention(fused) if self.config.attention_pool else fused.amax(dim=2)
         if self.config.mean_pool:

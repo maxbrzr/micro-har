@@ -48,13 +48,14 @@ def nano_har(T: int, D: int, C: int, config: NanoHARConfig | None = None, **over
         t = _out_len(t, k, stride)
         p += block;                 m += block * t * D
     if cfg.separable_fusion:                                # 4 sensor fusion, every time step
-        p += r * D + c2 * c2;       m += (c2 * r * D + c2 * c2 * r) * t
+        fp, fm = r * D + c2 * c2, (c2 * r * D + c2 * c2 * r) * t
     else:
-        cost = c2 * r * D + (c2 * c2 * r if cfg.map_mixing else 0)
-        p += cost;                  m += cost * t
+        fp = c2 * r * D + (c2 * c2 * r if cfg.map_mixing else 0)
+        fm = fp * t
+    p += fp;                        m += fm * (2 if cfg.multi_scale else 1)   # shared weights, both views
     if cfg.attention_pool:                                  # 5 optional attention instead of global max
         p += c2 * r;                m += 2 * c2 * r * t
-    pooled = c2 * r * (2 if cfg.mean_pool else 1)
+    pooled = c2 * r * (2 if cfg.mean_pool or cfg.multi_scale else 1)
     p += pooled * C + C;            m += pooled * C         # 6 classifier
     return Cost(p, m)
 

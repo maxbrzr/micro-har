@@ -151,6 +151,8 @@ A component stays only if removing it costs more than seed-to-seed noise in pool
 |---|---|---|
 | `residual` | `True` | Do the two stem shortcuts earn their parameters? |
 | `n_strides` | auto (3-4, from window length) | Time steps left near 19; set it to compare other depths |
+| `multi_scale` | `False` | With `n_mix` ≥ 2: pools the short view (before the extra blocks) and the long view side by side, sharing fusion weights |
+| `mix_residual` | `False` | Identity shortcut around each extra mixing block, so longer context adds to the short view instead of replacing it |
 | `n_mix` | `1` | Does a longer receptive field help (+32 samples per extra block at 3 strides)? |
 | `map_mixing` | `False` | Keeps per-map sensor weights and adds map mixing within each virtual sensor |
 | `mean_pool` | `False` | Adds the mean over time to global max, so brief peaks and sustained activity are both visible |
