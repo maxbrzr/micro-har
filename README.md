@@ -4,8 +4,9 @@ NanoHAR is a sensor-based human activity recognition (HAR) model for microcontro
 **smaller than LITEWAY-Light** and **more accurate than it**. It gets there by spending a tiny
 budget the way CNN-HAR, the most accurate model in the HARena benchmark, spends a large one.
 
-> **Status:** this architecture has not been trained yet. "Smaller" holds by construction (see below);
-> "more accurate" is the hypothesis to test.
+> **Status:** on HAPT and UniMiB-SHAR (3 seeds each), NanoHAR beats LITEWAY-Light by 2.7 and 1.9 points of pooled
+> macro-F1 with about half its MACs. PAMAP2, MHEALTH and UMAFall have only been run with the earlier single-view
+> design (`nano-har+multi_scale=false,n_mix=1`). Latency and int8 accuracy have not been measured on an MCU.
 
 ## Motivation
 
@@ -32,20 +33,27 @@ and pooling, and a factorized fusion layer replaces the full one.
 
 Shapes and costs for one 3 s window at 50 Hz (T = 150) with D = 9 channels and C = 12 classes:
 
-| # | Block | Output (maps × time × sensors) | Params | MACs | Origin |
+| # | Block | Output (maps × time × sensors) | Params | MACs | Job |
 |---|---|---|---|---|---|
-| 1 | Stem 1: ordinary k5 conv, stride 2, residual | 4 × 75 × 9 | 24 | 16.2k | LITEWAY stem, made full-rank |
-| 2 | Stem 2: depthwise-separable k5, stride 2, residual | 8 × 38 × 9 | 84 | 28.7k | LITEWAY |
-| 3 | Mixing block: depthwise-separable k5, stride 2 | 8 × 19 × 9 | 104 | 17.8k | CNN-HAR map mixing |
-| 4 | Sensor fusion at every time step, 4 combinations per map | 32 × 19 × 1 | 288 | 5.5k | CNN-HAR, factorized |
-| 5 | Global max over time | 32 | 0 | 0 | CNN-HAR |
-| 6 | Classifier | 12 | 396 | 0.4k | |
-| | **Total** | | **896** | **68.6k** | |
+| 1 | Stem 1: ordinary k5 conv, stride 2, residual | 4 × 75 × 9 | 24 | 16.2k | First 4 filters on the raw signal |
+| 2 | Stem 2: depthwise-separable k5, stride 2, residual | 8 × 38 × 9 | 84 | 28.7k | Halves time, combines into 8 maps |
+| 3 | Mixing block: depthwise-separable k5, stride 2 | 8 × 19 × 9 | 104 | 17.8k | Short patterns (29 samples); **short view** |
+| 4 | Extra mixing block, no stride | 8 × 19 × 9 | 104 | 17.8k | Extends the view to 61 samples |
+| 5 | Extra mixing block, no stride | 8 × 19 × 9 | 104 | 17.8k | Extends the view to 93 samples; **long view** |
+| 6 | Sensor fusion at every time step, 4 combinations per map, shared by both views | 2 × (32 × 19) | 288 | 10.9k | Combines sensors; one BatchNorm per view |
+| 7 | Global max over time, per view | 2 × 32 | 0 | 0 | Peaks of brief and of sustained patterns |
+| 8 | Classifier on both views | 12 | 780 | 0.8k | |
+| | **Total** | | **1,488** | **110.0k** | |
 
-The model adapts to its input. A longer window adds one strided block, so the receptive field keeps pace with
-the sampling rate. More channels add fused features, about 11 times the square root of the channel count, and the number of virtual sensors follows from that and the width. Over the
-shapes in the tests (2-160 channels, 30-1000 time steps, 2-33 classes) it stays below LITEWAY-Light in parameters
-and MACs. These two rules are design choices and have not been validated on accuracy yet.
+The short view keeps brief events, such as postural transitions, and the long view keeps sustained motion, such as a
+walking cycle. Pooling both side by side gave the best results on HAPT and UniMiB-SHAR (3 seeds each). Shorter
+contexts lost on UniMiB-SHAR, and the long view alone lost HAPT's transition classes.
+
+The model adapts to its input. A longer window adds one strided block, so the views keep pace with the sampling
+rate. More channels add fused features, about 11 times the square root of the channel count, and the number of
+virtual sensors follows from that and the width. Over the shapes in the tests (2-160 channels, 30-1000 time steps) it
+stays below LITEWAY-Light in MACs everywhere, and in parameters up to 19 classes; at 33 classes the doubled classifier
+puts parameters 1-5% above it. These rules are design choices fitted on a handful of datasets.
 
 The only activation is ReLU, which has an int8 kernel in TFLite Micro / CMSIS-NN. In HARena,
 LITEWAY-Light's LeakyReLU and ELU stay in float32 after quantization, which raises its MCU RAM above the
@@ -62,16 +70,16 @@ work, not measured latency.
 |---|---|---|---|---|
 | 6 ch, 3 s @ 50 Hz | CNN-HAR | 63.6k | 6.24M | 41x / 47x |
 | | LITEWAY-Light | 1,533 | 132k | 1x / 1x |
-| | **NanoHAR** | **506** | **45k** | **0.33x / 0.34x** |
+| | **NanoHAR** | **858** | **71k** | **0.56x / 0.54x** |
 | 9 ch, 3 s @ 50 Hz | CNN-HAR | 90.0k | 9.35M | 40x / 48x |
 | | LITEWAY-Light | 2,235 | 196k | 1x / 1x |
-| | **NanoHAR** | **896** | **69k** | **0.40x / 0.35x** |
+| | **NanoHAR** | **1,488** | **110k** | **0.67x / 0.56x** |
 | 45 ch, 3 s @ 25 Hz | CNN-HAR | 381k | 19.92M | 45x / 41x |
 | | LITEWAY-Light | 8,514 | 486k | 1x / 1x |
-| | **NanoHAR** | **4,839** | **193k** | **0.57x / 0.40x** |
+| | **NanoHAR** | **6,415** | **321k** | **0.75x / 0.66x** |
 | 77 ch, 3 s @ 30 Hz | CNN-HAR | 636k | 43.74M | 46x / 44x |
 | | LITEWAY-Light | 13,857 | 1.00M | 1x / 1x |
-| | **NanoHAR** | **9,350** | **418k** | **0.67x / 0.42x** |
+| | **NanoHAR** | **11,286** | **701k** | **0.81x / 0.70x** |
 
 ## Usage
 
@@ -87,7 +95,7 @@ from nano_har import NanoHAR, NanoHARConfig, count_parameters
 
 model = NanoHAR(n_channels=9, n_classes=12, n_timesteps=150)        # input (B, T, D) or (B, 1, T, D)
 logits = model(torch.randn(32, 150, 9))           # (32, 12)
-print(count_parameters(model))                    # 896 (BN excluded; it folds at export)
+print(count_parameters(model))                    # 1488 (BN excluded; it folds at export)
 
 variant = NanoHAR(9, 12, 150, NanoHARConfig(width=12), n_mix=2)   # config + keyword overrides
 ```
@@ -151,9 +159,9 @@ A component stays only if removing it costs more than seed-to-seed noise in pool
 |---|---|---|
 | `residual` | `True` | Do the two stem shortcuts earn their parameters? |
 | `n_strides` | auto (3-4, from window length) | Time steps left near 19; set it to compare other depths |
-| `multi_scale` | `False` | With `n_mix` ≥ 2: pools the short view (before the extra blocks) and the long view side by side, sharing fusion weights |
+| `multi_scale` | `True` | Pools the short view (before the extra blocks) and the long view side by side, sharing fusion weights. Needs `n_mix` ≥ 2 |
 | `mix_residual` | `False` | Identity shortcut around each extra mixing block, so longer context adds to the short view instead of replacing it |
-| `n_mix` | `1` | Does a longer receptive field help (+32 samples per extra block at 3 strides)? |
+| `n_mix` | `3` | Mixing blocks after the strided ones; each extra one adds 32 samples of view at 3 strides. `n_mix=1,multi_scale=false` is the earlier single-view model |
 | `map_mixing` | `False` | Keeps per-map sensor weights and adds map mixing within each virtual sensor |
 | `mean_pool` | `False` | Adds the mean over time to global max, so brief peaks and sustained activity are both visible |
 | `sensor_dropout` | `0.0` | Removes whole sensors during training, to reduce reliance on specific channels |

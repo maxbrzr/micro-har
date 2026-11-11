@@ -16,9 +16,9 @@ class NanoHARConfig:
     stem_width: int = 4        # maps after stem 1
     width: int = 8             # maps from stem 2 on
     kernel: int = 5            # temporal kernel of every conv
-    n_mix: int = 1             # >1 adds this many minus one unstrided mixing blocks
+    n_mix: int = 3             # mixing blocks after the strided ones: extra unstrided blocks lengthen the view
     mix_residual: bool = False  # ablation: identity shortcut around each extra (unstrided) mixing block
-    multi_scale: bool = False  # ablation: pool the views before and after the extra blocks side by side
+    multi_scale: bool = True   # pool the views before and after the extra blocks side by side
     n_strides: int = 0         # halvings of the time axis, at least 3 (0: set from the window length)
     virtual_sensors: int = 0   # learned combinations of the sensors, per map (0: set from the channel count)
     residual: bool = True      # shortcuts in the two stem blocks

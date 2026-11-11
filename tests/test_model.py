@@ -8,6 +8,9 @@ from nano_har import NanoHAR, NanoHARConfig, count_parameters  # noqa: E402
 from nano_har.cost import BENCHMARK_SHAPES, nano_har  # noqa: E402
 from nano_har.layers import AttentionPool, SensorDropout, SeparableFusion, SensorFusion  # noqa: E402
 
+# The single-view model that was the default before multi_scale; ablations of that design are tested on it.
+BASE = {"n_mix": 1, "multi_scale": False}
+
 VARIANTS = [
     {},
     {"n_mix": 2},
@@ -15,7 +18,7 @@ VARIANTS = [
     {"virtual_sensors": 1},
     {"virtual_sensors": 3},
     {"width": 12, "stem_width": 6},
-    {"attention_pool": True},
+    {"attention_pool": True, "multi_scale": False},
     {"dropout": 0.0},
     {"separable_fusion": True},
     {"map_mixing": True},
@@ -23,10 +26,11 @@ VARIANTS = [
     {"n_mix": 3, "multi_scale": True},
     {"n_mix": 2, "multi_scale": True, "map_mixing": True},
     {"map_mixing": True, "n_mix": 2, "dropout": 0.0},
-    {"mean_pool": True},
+    {"mean_pool": True, "multi_scale": False},
     {"sensor_dropout": 0.1},
-    {"mean_pool": True, "sensor_dropout": 0.1, "dropout": 0.0},
-    {"separable_fusion": True, "attention_pool": True, "n_mix": 2},
+    {"mean_pool": True, "sensor_dropout": 0.1, "dropout": 0.0, "multi_scale": False},
+    {"separable_fusion": True, "attention_pool": True, "n_mix": 2, "multi_scale": False},
+    {**BASE},
     {"n_strides": 4},
     {"n_strides": 3, "virtual_sensors": 2},
 ]
@@ -92,7 +96,7 @@ def test_virtual_sensors_cannot_exceed_channels():
 
 
 def test_attention_pool_is_off_by_default_and_adds_only_its_scorer():
-    plain, attentive = NanoHAR(6, 12, 150), NanoHAR(6, 12, 150, attention_pool=True)
+    plain, attentive = NanoHAR(6, 12, 150, **BASE), NanoHAR(6, 12, 150, attention_pool=True, **BASE)
     assert not hasattr(plain, "attention") and count_parameters(plain) == 656
     assert set(attentive.state_dict()) - set(plain.state_dict()) == {"attention.score.weight"}
     assert count_parameters(attentive) == 656 + 24
@@ -119,9 +123,9 @@ def test_explicit_values_override_the_automatic_ones():
 
 def test_dropout_is_on_by_default_and_only_active_in_training():
     assert isinstance(NanoHAR(6, 12, 150, dropout=0).dropout, nn.Identity)
-    model = NanoHAR(6, 12, 150)
+    model = NanoHAR(6, 12, 150, **BASE)
     assert model.dropout.p == 0.3
-    assert set(model.state_dict()) == set(NanoHAR(6, 12, 150, dropout=0).state_dict())
+    assert set(model.state_dict()) == set(NanoHAR(6, 12, 150, dropout=0, **BASE).state_dict())
     assert count_parameters(model) == 656
     x = torch.randn(4, 150, 6)
     model.train()
@@ -178,18 +182,18 @@ def test_separable_fusion_mixes_maps_across_time_aligned_features():
 
 
 def test_mean_pool_and_sensor_dropout_are_off_by_default():
-    model = NanoHAR(6, 12, 150)
+    model = NanoHAR(6, 12, 150, **BASE)
     assert count_parameters(model) == 656 and isinstance(model.sensor_dropout, nn.Identity)
     assert model.classifier.in_features == 24
 
 
 def test_mean_pool_doubles_only_the_classifier_input():
-    assert count_parameters(NanoHAR(6, 12, 150, mean_pool=True)) == 944
-    assert NanoHAR(6, 12, 150, mean_pool=True).classifier.in_features == 48
+    assert count_parameters(NanoHAR(6, 12, 150, mean_pool=True, **BASE)) == 944
+    assert NanoHAR(6, 12, 150, mean_pool=True, **BASE).classifier.in_features == 48
 
 
 def test_mean_pool_uses_sustained_level_not_only_the_peak():
-    model = NanoHAR(6, 12, 150, mean_pool=True).eval()
+    model = NanoHAR(6, 12, 150, mean_pool=True, **BASE).eval()
     fused = torch.zeros(1, 24, 19, 1)
     fused[:, :, 3] = 2.0                                     # a brief peak
     sustained = torch.ones(1, 24, 19, 1) * 2.0               # the same peak, held
@@ -220,14 +224,14 @@ def test_attention_and_mean_pool_cannot_be_combined():
 
 
 def test_map_mixing_is_off_by_default_and_keeps_the_checkpoint_keys():
-    plain = NanoHAR(6, 12, 150)
+    plain = NanoHAR(6, 12, 150, **BASE)
     assert not plain.config.map_mixing and not hasattr(plain.fusion, "mix")
-    mixed = NanoHAR(6, 12, 150, map_mixing=True)
+    mixed = NanoHAR(6, 12, 150, map_mixing=True, **BASE)
     assert set(mixed.state_dict()) - set(plain.state_dict()) == {"fusion.mix.weight"}
 
 
 def test_map_mixing_has_one_matrix_per_virtual_sensor():
-    assert count_parameters(NanoHAR(6, 12, 150, map_mixing=True)) == 848
+    assert count_parameters(NanoHAR(6, 12, 150, map_mixing=True, **BASE)) == 848
     assert SensorFusion(8, 6, 3, map_mixing=True).mix.weight.numel() == 8 * 8 * 3
 
 
@@ -261,7 +265,8 @@ def test_map_mixing_and_separable_fusion_cannot_be_combined():
 
 
 def test_mix_residual_adds_no_parameters_and_keeps_the_short_view():
-    plain, short = NanoHAR(6, 12, 150, n_mix=3), NanoHAR(6, 12, 150, n_mix=3, mix_residual=True)
+    single = {"n_mix": 3, "multi_scale": False}
+    plain, short = NanoHAR(6, 12, 150, **single), NanoHAR(6, 12, 150, mix_residual=True, **single)
     assert count_parameters(plain) == count_parameters(short) == 864
     assert set(plain.state_dict()) == set(short.state_dict())
     assert NanoHAR(6, 12, 150).config.mix_residual is False
@@ -280,8 +285,9 @@ def test_identity_shortcut_rejects_strided_blocks():
         DWSep(8, 8, stride=2, identity=True)
 
 
-def test_multi_scale_is_off_by_default_and_only_grows_the_classifier():
-    plain, both = NanoHAR(6, 12, 150, n_mix=3), NanoHAR(6, 12, 150, n_mix=3, multi_scale=True)
+def test_multi_scale_is_on_by_default_and_only_grows_the_classifier():
+    plain, both = NanoHAR(6, 12, 150, n_mix=3, multi_scale=False), NanoHAR(6, 12, 150)
+    assert both.config.multi_scale and both.config.n_mix == 3
     assert {k.split(".")[0] for k in set(both.state_dict()) - set(plain.state_dict())} == {"long_bn"}
     assert both.classifier.in_features == 2 * plain.classifier.in_features == 48
     assert count_parameters(both) == count_parameters(plain) + 24 * 12
@@ -299,7 +305,7 @@ def test_multi_scale_pools_the_short_view_from_before_the_extra_blocks():
 
 
 def test_multi_scale_needs_extra_blocks_and_max_pooling():
-    for bad in ({"multi_scale": True}, {"multi_scale": True, "n_mix": 2, "mean_pool": True}):
+    for bad in ({"multi_scale": True, "n_mix": 1}, {"multi_scale": True, "n_mix": 2, "mean_pool": True}):
         with pytest.raises(ValueError):
             NanoHARConfig(**bad)
 

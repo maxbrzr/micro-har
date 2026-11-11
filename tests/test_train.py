@@ -141,7 +141,8 @@ def test_run_log_records_epochs_appends_on_resume_and_keeps_failures(tmp_path):
 def test_model_spec_parsing():
     assert parse_model_spec("nano-har+width=8,residual=false") == ("nano-har", {"width": 8, "residual": False})
     assert canonical_model("nano-har+n_mix=2,width=8") == canonical_model("nano-har+width=8,n_mix=2")
-    assert canonical_model("nano-har+n_mix=1") == "nano-har"
+    assert canonical_model("nano-har+n_mix=3,multi_scale=true") == "nano-har"
+    assert canonical_model("nano-har+n_mix=1,multi_scale=false") == "nano-har+multi_scale=false,n_mix=1"
     assert canonical_model("nano-har+dropout=0.3") == "nano-har"
     assert canonical_model("nano-har+dropout=0") == "nano-har+dropout=0.0"
     for bad in ("nano-har+nope=1", "nano-har+residual=1", "cnn-har+n_mix=2", "foo", "nano-har+width=0"):
