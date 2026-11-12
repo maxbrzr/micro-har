@@ -68,39 +68,52 @@ def main() -> int:
 
     failed: list[str] = []
     for ds in datasets:
-        todo = [(m, s) for s in SEEDS for m in MODELS if not complete(args.runs_dir, m, ds.id, s)]
-        if not todo:
-            print(f"{ds.id}: all runs complete, skipping")
-            continue
-        print(f"{ds.id}: {len(todo)} runs missing: " + ", ".join(f"{m} seed {s}" for m, s in todo))
-        if args.dry_run:
-            continue
-
-        dataset_dir = args.datasets_dir / ds.id
-        samples_dir = dataset_dir / f"window_{WINDOW_TIME:g}" / ds.id / "samples"
-        ok = True
-        for seed in SEEDS:
-            for model in MODELS:
-                if (model, seed) in todo:
-                    ok = train(model, ds.id, seed, args.datasets_dir, args.runs_dir, shlex.split(args.train_args)) and ok
-            if samples_dir.exists():  # fold caches of this seed; the next seed builds its own
-                print(f"{ds.id}: removing fold caches of seed {seed} ({size(samples_dir)})")
-                shutil.rmtree(samples_dir)
-
-        if not ok:
+        try:
+            if not run_dataset(ds, args):
+                failed.append(ds.id)
+        except Exception as exc:  # an error of this script itself must not stop the night's other datasets
             failed.append(ds.id)
-            print(f"{ds.id}: some runs failed, keeping {dataset_dir} for a retry")
-        elif args.keep:
-            print(f"{ds.id}: done, keeping {dataset_dir} ({size(dataset_dir)})")
-        elif dataset_dir.exists():
-            print(f"{ds.id}: done, deleting {dataset_dir} ({size(dataset_dir)})")
-            shutil.rmtree(dataset_dir)
+            print(f"{ds.id}: unexpected error ({type(exc).__name__}: {exc}), moving on to the next dataset")
 
     if failed:
         print(f"\nfailed: {', '.join(failed)}. Rerun the script to continue them.")
         return 1
     print("\ndry run, nothing trained" if args.dry_run else "\nall requested datasets are complete")
     return 0
+
+
+def run_dataset(ds, args) -> bool:
+    """Train every missing run of one dataset, then delete it. False if any run failed."""
+    todo = [(m, s) for s in SEEDS for m in MODELS if not complete(args.runs_dir, m, ds.id, s)]
+    if not todo:
+        print(f"{ds.id}: all runs complete, skipping")
+        return True
+    print(f"{ds.id}: {len(todo)} runs missing: " + ", ".join(f"{m} seed {s}" for m, s in todo))
+    if args.dry_run:
+        return True
+
+    dataset_dir = args.datasets_dir / ds.id
+    samples_dir = dataset_dir / f"window_{WINDOW_TIME:g}" / ds.id / "samples"
+    failed_runs = []
+    for seed in SEEDS:
+        for model in MODELS:
+            if (model, seed) in todo:
+                if not train(model, ds.id, seed, args.datasets_dir, args.runs_dir, shlex.split(args.train_args)):
+                    failed_runs.append(f"{model} seed {seed}")
+                    print(f"{ds.id}: {model} seed {seed} failed, continuing with the next run")
+        if samples_dir.exists():  # fold caches of this seed; the next seed builds its own
+            print(f"{ds.id}: removing fold caches of seed {seed} ({size(samples_dir)})")
+            shutil.rmtree(samples_dir)
+
+    if failed_runs:
+        print(f"{ds.id}: failed runs: {', '.join(failed_runs)}; keeping {dataset_dir} for a retry")
+        return False
+    if args.keep:
+        print(f"{ds.id}: done, keeping {dataset_dir} ({size(dataset_dir)})")
+    elif dataset_dir.exists():
+        print(f"{ds.id}: done, deleting {dataset_dir} ({size(dataset_dir)})")
+        shutil.rmtree(dataset_dir)
+    return True
 
 
 if __name__ == "__main__":
