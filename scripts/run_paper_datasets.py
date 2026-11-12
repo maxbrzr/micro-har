@@ -1,0 +1,107 @@
+"""Train NanoHAR and LITEWAY-Light on every paper dataset with little free disk space.
+
+For one dataset at a time: download and preprocess it, train both models on every seed, then delete the dataset.
+The per-fold sample caches (one normalized copy of the windows per fold) are removed after each seed, because the
+next seed has different folds and would not reuse them. Peak disk use is then one dataset plus ten fold caches.
+
+Runs that are already complete are skipped, and a dataset whose runs are all complete is neither downloaded nor
+deleted. If a run fails or the script is interrupted, the dataset is kept, so rerunning continues where it stopped
+(finished folds are resumed).
+
+    uv run python scripts/run_paper_datasets.py                     # all 16 datasets, smallest first
+    uv run python scripts/run_paper_datasets.py --only w_har dsads  # some of them
+    uv run python scripts/run_paper_datasets.py --dry-run           # show what would run
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from nano_har.benchmark import DATASETS, MODELS, SEEDS
+from nano_har.train import run_name
+
+WINDOW_TIME = 3.0
+
+
+def complete(runs_dir: Path, model: str, dataset: str, seed: int) -> bool:
+    path = runs_dir / run_name(model, dataset, seed, WINDOW_TIME) / "result.json"
+    if not path.exists():
+        return False
+    result = json.loads(path.read_text())
+    return result["completed"] == result["n_splits"]
+
+
+def size(path: Path) -> str:
+    total = sum(f.stat().st_size for f in path.rglob("*") if f.is_file()) if path.exists() else 0
+    return f"{total / 1e9:.2f} GB"
+
+
+def train(model: str, dataset: str, seed: int, datasets_dir: Path, runs_dir: Path, extra: list[str]) -> bool:
+    cmd = [sys.executable, "-c", "import sys; from nano_har.cli import main; sys.exit(main())",
+           "--model", model, "--dataset", dataset, "--seed", str(seed),
+           "--window-time", f"{WINDOW_TIME:g}", "--datasets-dir", str(datasets_dir), "--output-dir", str(runs_dir), *extra]
+    print(f"\n=== {dataset}  {model}  seed {seed}  ({time.strftime('%H:%M')})", flush=True)
+    return subprocess.run(cmd).returncode == 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--datasets-dir", type=Path, default=Path("datasets"))
+    ap.add_argument("--runs-dir", type=Path, default=Path("runs"))
+    ap.add_argument("--only", nargs="+", help="dataset ids to run (default: all paper datasets)")
+    ap.add_argument("--keep", action="store_true", help="do not delete datasets after training")
+    ap.add_argument("--dry-run", action="store_true", help="only list the runs that are missing")
+    ap.add_argument("--train-args", default="", help="extra nano-har-train arguments, e.g. \"--epochs 1\" for a smoke test")
+    args = ap.parse_args()
+
+    known = {d.id for d in DATASETS}
+    if args.only and (unknown := set(args.only) - known):
+        ap.error(f"unknown datasets: {', '.join(sorted(unknown))}; choose from {', '.join(sorted(known))}")
+    # Smallest input first (time steps x channels), so many datasets finish early.
+    datasets = sorted((d for d in DATASETS if not args.only or d.id in args.only), key=lambda d: d.T * d.C)
+
+    failed: list[str] = []
+    for ds in datasets:
+        todo = [(m, s) for s in SEEDS for m in MODELS if not complete(args.runs_dir, m, ds.id, s)]
+        if not todo:
+            print(f"{ds.id}: all runs complete, skipping")
+            continue
+        print(f"{ds.id}: {len(todo)} runs missing: " + ", ".join(f"{m} seed {s}" for m, s in todo))
+        if args.dry_run:
+            continue
+
+        dataset_dir = args.datasets_dir / ds.id
+        samples_dir = dataset_dir / f"window_{WINDOW_TIME:g}" / ds.id / "samples"
+        ok = True
+        for seed in SEEDS:
+            for model in MODELS:
+                if (model, seed) in todo:
+                    ok = train(model, ds.id, seed, args.datasets_dir, args.runs_dir, shlex.split(args.train_args)) and ok
+            if samples_dir.exists():  # fold caches of this seed; the next seed builds its own
+                print(f"{ds.id}: removing fold caches of seed {seed} ({size(samples_dir)})")
+                shutil.rmtree(samples_dir)
+
+        if not ok:
+            failed.append(ds.id)
+            print(f"{ds.id}: some runs failed, keeping {dataset_dir} for a retry")
+        elif args.keep:
+            print(f"{ds.id}: done, keeping {dataset_dir} ({size(dataset_dir)})")
+        elif dataset_dir.exists():
+            print(f"{ds.id}: done, deleting {dataset_dir} ({size(dataset_dir)})")
+            shutil.rmtree(dataset_dir)
+
+    if failed:
+        print(f"\nfailed: {', '.join(failed)}. Rerun the script to continue them.")
+        return 1
+    print("\ndry run, nothing trained" if args.dry_run else "\nall requested datasets are complete")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
