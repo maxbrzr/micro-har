@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 
 TARGET_STEPS = 19      # time steps left after downsampling (3 strides of a 150-step window)
 MIN_STRIDES = 3        # a third stride halves the cost of everything after it without shrinking the receptive field
+MIN_EXPLICIT_STRIDES = 2  # the two stem blocks always stride; set n_strides=2 to keep T/4 on short windows
 MAX_STRIDES = 4        # one extra block; a fifth would no longer stay below LITEWAY-Light on few channels
 FUSED_FEATURES_PER_ROOT_CHANNEL = 11  # fused features = this * sqrt(channels)
 MAX_FUSED_FEATURES = 120  # keeps fusion well below LITEWAY-Light's cost per channel
@@ -28,14 +29,42 @@ class NanoHARConfig:
     map_mixing: bool = False   # ablation: after per-map fusion, mix the maps within each virtual sensor
     mean_pool: bool = False    # ablation: concatenate the mean over time to the global max
     sensor_dropout: float = 0.0  # ablation: randomly remove whole sensors going into fusion, during training
+    view_pool: str = "max"     # multi_scale pooling: "max" (both views), "mixed" (short max, long mean), "mean"
+    dropout_site: str = "fusion"  # where dropout acts: "fusion" (encoder output) or "pooled" (classifier input)
+    fusion_scale: float = 1.0  # multiplies the automatic number of fused features (and its cap)
+    early_short: bool = False  # multi_scale: take the short view after stem 2 (T/4), before the third stride
+    fine_blocks: int = 0       # extra blocks at T/4 after stem 2, before the third stride (identity shortcut)
+    fine_mix: bool = False     # fine blocks: full mixing blocks (True) or depthwise-only (False)
+    short_after: int = 0       # multi_scale: extra (unstrided) mixing blocks before the short view is taken
+    dilate: bool = False       # dilations 2, 4, ... in the extra (unstrided) mixing blocks: longer context, same cost
 
     def __post_init__(self) -> None:
         if self.kernel % 2 == 0:
             raise ValueError("kernel must be odd so strided convs and shortcuts stay aligned")
         if self.n_mix < 1:
             raise ValueError("n_mix must be >= 1 (the first mixing block does the third stride)")
-        if self.n_strides != 0 and self.n_strides < MIN_STRIDES:
-            raise ValueError(f"n_strides must be 0 (automatic) or >= {MIN_STRIDES}")
+        if self.n_strides != 0 and self.n_strides < MIN_EXPLICIT_STRIDES:
+            raise ValueError(f"n_strides must be 0 (automatic) or >= {MIN_EXPLICIT_STRIDES}")
+        if self.view_pool not in ("max", "mixed", "mean"):
+            raise ValueError("view_pool must be max, mixed, or mean")
+        if self.view_pool != "max" and not self.multi_scale:
+            raise ValueError("view_pool applies to the two multi_scale views; use mean_pool without multi_scale")
+        if self.early_short and not self.multi_scale:
+            raise ValueError("early_short moves the short view, so it needs multi_scale")
+        if self.short_after < 0 or (self.short_after > 0 and not self.multi_scale):
+            raise ValueError("short_after must be >= 0 and needs multi_scale")
+        if self.multi_scale and self.short_after >= self.n_mix - 1:
+            raise ValueError("short_after must leave at least one extra block between the short and the long view")
+        if self.fine_blocks < 0:
+            raise ValueError("fine_blocks must be >= 0")
+        if self.fine_mix and not self.fine_blocks:
+            raise ValueError("fine_mix sets the type of the fine blocks, so it needs fine_blocks >= 1")
+        if self.early_short and self.short_after:
+            raise ValueError("early_short and short_after both place the short view; use one")
+        if self.dropout_site not in ("fusion", "pooled"):
+            raise ValueError("dropout_site must be fusion or pooled")
+        if self.fusion_scale <= 0:
+            raise ValueError("fusion_scale must be > 0")
         for name in ("dropout", "sensor_dropout"):
             if not 0.0 <= getattr(self, name) < 1.0:
                 raise ValueError(f"{name} must be in [0, 1)")
@@ -62,6 +91,6 @@ class NanoHARConfig:
         follows from that total and the width, so changing the width leaves fusion the same size.
         """
         strides = self.n_strides or min(MAX_STRIDES, max(MIN_STRIDES, round(math.log2(n_timesteps / TARGET_STEPS))))
-        fused = min(MAX_FUSED_FEATURES, FUSED_FEATURES_PER_ROOT_CHANNEL * math.sqrt(n_channels))
+        fused = self.fusion_scale * min(MAX_FUSED_FEATURES, FUSED_FEATURES_PER_ROOT_CHANNEL * math.sqrt(n_channels))
         sensors = self.virtual_sensors or min(n_channels, max(2, round(fused / self.width)))
         return replace(self, n_strides=strides, virtual_sensors=sensors)

@@ -11,6 +11,7 @@ deleted. If a run fails or the script is interrupted, the dataset is kept, so re
     uv run python scripts/run_paper_datasets.py                     # all 16 datasets, smallest first
     uv run python scripts/run_paper_datasets.py --only w_har dsads  # some of them
     uv run python scripts/run_paper_datasets.py --dry-run           # show what would run
+    uv run python scripts/run_paper_datasets.py --models "nano-har+view_pool=mixed" --seeds 0 --only uci_har  # ablation
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ import time
 from pathlib import Path
 
 from nano_har.benchmark import DATASETS, MODELS, SEEDS
+from nano_har.registry import canonical_model
 from nano_har.train import run_name
 
 WINDOW_TIME = 3.0
@@ -55,10 +57,13 @@ def main() -> int:
     ap.add_argument("--datasets-dir", type=Path, default=Path("datasets"))
     ap.add_argument("--runs-dir", type=Path, default=Path("runs"))
     ap.add_argument("--only", nargs="+", help="dataset ids to run (default: all paper datasets)")
-    ap.add_argument("--keep", action="store_true", help="do not delete datasets after training")
+    ap.add_argument("--keep", action="store_true", help="keep the dataset and its fold caches (no deletion at all)")
     ap.add_argument("--dry-run", action="store_true", help="only list the runs that are missing")
+    ap.add_argument("--models", nargs="+", default=MODELS, help="model specs, e.g. nano-har+view_pool=mixed")
+    ap.add_argument("--seeds", nargs="+", type=int, default=SEEDS)
     ap.add_argument("--train-args", default="", help="extra nano-har-train arguments, e.g. \"--epochs 1\" for a smoke test")
     args = ap.parse_args()
+    args.models = [canonical_model(m) for m in args.models]  # same folder names as the training CLI
 
     known = {d.id for d in DATASETS}
     if args.only and (unknown := set(args.only) - known):
@@ -84,7 +89,7 @@ def main() -> int:
 
 def run_dataset(ds, args) -> bool:
     """Train every missing run of one dataset, then delete it. False if any run failed."""
-    todo = [(m, s) for s in SEEDS for m in MODELS if not complete(args.runs_dir, m, ds.id, s)]
+    todo = [(m, s) for s in args.seeds for m in args.models if not complete(args.runs_dir, m, ds.id, s)]
     if not todo:
         print(f"{ds.id}: all runs complete, skipping")
         return True
@@ -95,13 +100,13 @@ def run_dataset(ds, args) -> bool:
     dataset_dir = args.datasets_dir / ds.id
     samples_dir = dataset_dir / f"window_{WINDOW_TIME:g}" / ds.id / "samples"
     failed_runs = []
-    for seed in SEEDS:
-        for model in MODELS:
+    for seed in args.seeds:
+        for model in args.models:
             if (model, seed) in todo:
                 if not train(model, ds.id, seed, args.datasets_dir, args.runs_dir, shlex.split(args.train_args)):
                     failed_runs.append(f"{model} seed {seed}")
                     print(f"{ds.id}: {model} seed {seed} failed, continuing with the next run")
-        if samples_dir.exists():  # fold caches of this seed; the next seed builds its own
+        if samples_dir.exists() and not args.keep:  # fold caches of this seed; the next seed builds its own
             print(f"{ds.id}: removing fold caches of seed {seed} ({size(samples_dir)})")
             shutil.rmtree(samples_dir)
 

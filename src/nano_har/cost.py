@@ -43,16 +43,22 @@ def nano_har(T: int, D: int, C: int, config: NanoHARConfig | None = None, **over
     t = _out_len(t, k, 2)                                   # 2 stem 2
     cost = k * c1 + (1 + shortcut) * c1 * c2
     p += cost;                      m += cost * t * D
+    t_short = t                                             # short view length with early_short
     block = k * c2 + c2 * c2                                # 3 mixing block(s)
-    for stride in [2] * (cfg.n_strides - 2) + [1] * (cfg.n_mix - 1):
+    fine = block if cfg.fine_mix else k * c2                # 2b fine blocks at T/4 (identity adds are free)
+    p += fine * cfg.fine_blocks;    m += fine * cfg.fine_blocks * t * D
+    for i, stride in enumerate([2] * (cfg.n_strides - 2) + [1] * (cfg.n_mix - 1)):
         t = _out_len(t, k, stride)
         p += block;                 m += block * t * D
+        if i == cfg.n_strides - 3 + cfg.short_after and not cfg.early_short:
+            t_short = t                                     # short view: after the strided (+ short_after) blocks
     if cfg.separable_fusion:                                # 4 sensor fusion, every time step
-        fp, fm = r * D + c2 * c2, (c2 * r * D + c2 * c2 * r) * t
+        fp, step = r * D + c2 * c2, c2 * r * D + c2 * c2 * r
     else:
         fp = c2 * r * D + (c2 * c2 * r if cfg.map_mixing else 0)
-        fm = fp * t
-    p += fp;                        m += fm * (2 if cfg.multi_scale else 1)   # shared weights, both views
+        step = fp
+    p += fp                                                 # shared weights, both views
+    m += step * (t_short + t if cfg.multi_scale else t)
     if cfg.attention_pool:                                  # 5 optional attention instead of global max
         p += c2 * r;                m += 2 * c2 * r * t
     pooled = c2 * r * (2 if cfg.mean_pool or cfg.multi_scale else 1)

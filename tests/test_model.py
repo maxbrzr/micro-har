@@ -33,6 +33,27 @@ VARIANTS = [
     {**BASE},
     {"n_strides": 4},
     {"n_strides": 3, "virtual_sensors": 2},
+    {"view_pool": "mixed"},
+    {"view_pool": "mean"},
+    {"dropout_site": "pooled"},
+    {"view_pool": "mixed", "dropout_site": "pooled"},
+    {"fusion_scale": 2.0},
+    {"n_strides": 2},
+    {"n_strides": 2, "multi_scale": False, "n_mix": 1},
+    {"early_short": True},
+    {"early_short": True, "n_strides": 4},
+    {"early_short": True, "map_mixing": True},
+    {"early_short": True, "separable_fusion": True},
+    {"dilate": True},
+    {"dilate": True, "n_strides": 2},
+    {"dilate": True, "n_strides": 2, "mix_residual": True},
+    {"short_after": 1},
+    {"short_after": 1, "n_strides": 2, "dilate": True},
+    {"short_after": 2, "n_mix": 4, "n_strides": 2, "dilate": True},
+    {"fine_blocks": 1},
+    {"fine_blocks": 1, "fine_mix": True},
+    {"fine_blocks": 2, "n_strides": 4},
+    {"fine_blocks": 1, "early_short": True},
 ]
 
 
@@ -330,3 +351,145 @@ def test_multi_scale_keeps_separate_batchnorm_statistics_per_view(fusion):
         views = {"short": model.fusion(short), "long": model.long_bn(model.fusion.project(h))}
     for name, v in views.items():
         assert 0.5 < v.var(dim=(0, 2, 3)).median() < 2.0, name
+
+
+def test_view_pool_mixed_uses_the_long_views_mean():
+    """Same weights: "mixed" changes only how the long view is pooled, and a constant long view pools the same."""
+    torch.manual_seed(0)
+    a = NanoHAR(6, 12, 150).eval()
+    b = NanoHAR(6, 12, 150, view_pool="mixed").eval()
+    b.load_state_dict(a.state_dict())
+    x = torch.randn(2, 150, 6)
+    fa, fb = a.features(x), b.features(x)
+    half = fa.shape[1] // 2
+    assert torch.allclose(fa[:, :half], fb[:, :half])
+    assert (fa[:, half:] >= fb[:, half:] - 1e-6).all()   # max >= mean
+    assert not torch.allclose(fa[:, half:], fb[:, half:])
+
+
+def test_new_options_keep_the_parameter_count():
+    base = count_parameters(NanoHAR(9, 6, 150))
+    for o in ({"view_pool": "mixed"}, {"view_pool": "mean"}, {"dropout_site": "pooled"}):
+        assert count_parameters(NanoHAR(9, 6, 150, **o)) == base
+
+
+def test_fusion_scale_widens_fusion():
+    assert NanoHAR(45, 19, 75, fusion_scale=2.0).config.virtual_sensors == 2 * NanoHAR(45, 19, 75).config.virtual_sensors
+
+
+def test_early_short_takes_the_short_view_at_quarter_resolution():
+    model = NanoHAR(9, 6, 150, early_short=True).eval()
+    seen = {}
+    model.fusion.register_forward_hook(lambda m, i, o: seen.update(short=i[0].shape[2]))  # returns None
+    with torch.no_grad():
+        model(torch.randn(2, 150, 9))
+    assert seen["short"] == 38                       # 150 -> 75 -> 38 after the two stems
+    assert count_parameters(model) == count_parameters(NanoHAR(9, 6, 150))   # same weights, other tap
+
+
+def _counted_macs(model: nn.Module, T: int, D: int) -> int:
+    total = [0]
+
+    def hook(mod, i, o):
+        if isinstance(mod, nn.Conv2d):
+            total[0] += o.numel() * (mod.in_channels // mod.groups) * mod.kernel_size[0] * mod.kernel_size[1]
+        elif isinstance(mod, nn.Linear):
+            total[0] += mod.in_features * mod.out_features
+
+    hooks = [m.register_forward_hook(hook) for m in model.modules() if isinstance(m, (nn.Conv2d, nn.Linear))]
+    with torch.no_grad():
+        model.eval()(torch.randn(1, T, D))
+    for h in hooks:
+        h.remove()
+    return total[0]
+
+
+@pytest.mark.parametrize("overrides", [{}, {"early_short": True}, {"early_short": True, "n_strides": 4},
+                                       {"n_strides": 2}, {"map_mixing": True}, {"separable_fusion": True},
+                                       {"n_strides": 2, "dilate": True},
+                                       {"n_strides": 2, "dilate": True, "short_after": 1}, {"short_after": 1},
+                                       {"fine_blocks": 1}, {"fine_blocks": 1, "fine_mix": True},
+                                       {"fine_blocks": 2, "n_strides": 4}])
+@pytest.mark.parametrize("T,D,C", [(150, 9, 6), (300, 52, 13), (60, 42, 11), (101, 7, 5)])
+def test_cost_model_macs_match_the_layers(T, D, C, overrides):
+    assert _counted_macs(NanoHAR(D, C, T, **overrides), T, D) == nano_har(T, D, C, **overrides).macs
+
+
+def _receptive_field(model: NanoHAR, T: int, D: int, blocks: int | None = None) -> int:
+    """Input time steps that reach the middle output step of the encoder.
+
+    Gradients over several random inputs, so a ReLU that happens to be off at an edge cannot hide a step.
+    """
+    model.eval()
+    torch.manual_seed(0)
+    x = torch.randn(8, T, D, requires_grad=True)
+    h = x.unsqueeze(1)
+    for block in list(model.encoder)[:blocks]:
+        h = block(h)
+    h[:, :, h.shape[2] // 2, 0].sum().backward()
+    reached = (x.grad[:, :, 0].abs().sum(0) > 0).nonzero().flatten()
+    return int(reached.max() - reached.min() + 1)
+
+
+def test_dilation_restores_the_receptive_field_at_quarter_resolution():
+    torch.manual_seed(0)
+    assert _receptive_field(NanoHAR(9, 6, 300, n_strides=2), 300, 9) == 45
+    assert _receptive_field(NanoHAR(9, 6, 300, n_strides=2, dilate=True), 300, 9) == 109
+    assert _receptive_field(NanoHAR(9, 6, 300, n_strides=3), 300, 9) == 93
+
+
+def test_dilation_changes_neither_parameters_nor_macs():
+    for o in ({}, {"n_strides": 2}):
+        assert count_parameters(NanoHAR(9, 6, 150, dilate=True, **o)) == count_parameters(NanoHAR(9, 6, 150, **o))
+        assert nano_har(150, 9, 6, dilate=True, **o).macs == nano_har(150, 9, 6, **o).macs
+
+
+def test_short_after_moves_only_the_short_view():
+    torch.manual_seed(0)
+    model = NanoHAR(9, 6, 300, n_strides=2, dilate=True, short_after=1)
+    assert model.n_short == 3
+    assert _receptive_field(model, 300, 9, blocks=model.n_short) == 45          # short view: 0.9 s at 50 Hz
+    assert _receptive_field(model, 300, 9) == 109                               # long view unchanged
+    base = NanoHAR(9, 6, 300, n_strides=2, dilate=True)
+    assert _receptive_field(base, 300, 9, blocks=base.n_short) == 13
+    assert count_parameters(model) == count_parameters(base)
+    assert nano_har(300, 9, 6, n_strides=2, dilate=True, short_after=1).macs == nano_har(300, 9, 6, n_strides=2, dilate=True).macs
+
+
+def test_short_after_needs_a_block_between_the_views():
+    with pytest.raises(ValueError):
+        NanoHARConfig(short_after=2)           # n_mix=3 has only 2 extra blocks
+    with pytest.raises(ValueError):
+        NanoHARConfig(short_after=1, early_short=True)
+
+
+def test_fine_blocks_process_at_quarter_resolution_and_keep_the_views():
+    torch.manual_seed(0)
+    base = NanoHAR(9, 6, 150)
+    for mix in (False, True):
+        model = NanoHAR(9, 6, 150, fine_blocks=1, fine_mix=mix)
+        assert model.n_short == base.n_short + 1
+        seen = []
+        model.encoder[2].register_forward_hook(lambda m, i, o: seen.append(o.shape[2]))
+        with torch.no_grad():
+            model.eval()(torch.randn(2, 150, 9))
+        assert seen == [38]                                                # T/4, before the third stride
+        assert _receptive_field(model, 150, 9, blocks=model.n_short) == 45   # short view 0.9 s
+        assert _receptive_field(model, 150, 9) == 109                         # long view 2.2 s
+    extra = {False: 5 * 8, True: 5 * 8 + 8 * 8}
+    for mix, n in extra.items():
+        assert count_parameters(NanoHAR(9, 6, 150, fine_blocks=1, fine_mix=mix)) == count_parameters(base) + n
+
+
+def test_fine_block_can_pass_its_input_through():
+    model = NanoHAR(9, 6, 150, fine_blocks=1).eval()
+    with torch.no_grad():
+        model.encoder[2].dw.weight.zero_()
+        model.encoder[2].bn.bias.fill_(-1.0)     # ReLU(BN(0)) = 0, so the block passes its input through
+        h = torch.randn(2, 8, 38, 9)
+        assert torch.allclose(model.encoder[2](h), h)
+
+
+def test_fine_mix_needs_fine_blocks():
+    with pytest.raises(ValueError):
+        NanoHARConfig(fine_mix=True)

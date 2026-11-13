@@ -18,6 +18,14 @@ Dropout (0.3 by default) is applied to the encoder's output on its way into bloc
 `mean_pool=True` adds the mean over time to block 5, and `sensor_dropout` removes whole sensors during training.
 `multi_scale=True` (with n_mix >= 2) fuses and pools the views before and after the extra blocks, side by side.
 `attention_pool=True` replaces block 5 with attention over time, for the ablation.
+`view_pool` pools the multi_scale views by max ("max"), max and mean ("mixed": short max, long mean), or mean.
+`dropout_site="pooled"` moves dropout from the fusion input to the classifier input.
+`fusion_scale` multiplies the automatic number of fused features (r follows).
+`dilate=True` gives the extra mixing blocks dilations 2, 4, ..., so n_strides=2 keeps a long receptive field.
+`fine_blocks=n` adds n blocks at T/4 after stem 2 (before the third stride), depthwise-only or, with
+`fine_mix=True`, full mixing blocks; both with an identity shortcut.
+`short_after=n` takes the short view after n of the extra mixing blocks instead of right after the strided ones.
+`early_short=True` takes the short view after stem 2, at T/4, so the classifier sees one view at the finer resolution.
 """
 from __future__ import annotations
 
@@ -27,7 +35,7 @@ import torch
 import torch.nn as nn
 
 from .config import NanoHARConfig
-from .layers import AttentionPool, ConvStem, DWSep, SensorDropout, SensorFusion, SeparableFusion
+from .layers import AttentionPool, ConvStem, DWOnly, DWSep, SensorDropout, SensorFusion, SeparableFusion
 
 
 class NanoHAR(nn.Module):
@@ -44,15 +52,20 @@ class NanoHAR(nn.Module):
         self.n_classes = n_classes
         c1, c2, k = cfg.stem_width, cfg.width, cfg.kernel
 
+        fine = [DWSep(c2, c2, k=k, stride=1, identity=True) if cfg.fine_mix else DWOnly(c2, k=k)
+                for _ in range(cfg.fine_blocks)]
         strided = [DWSep(c2, c2, k=k, stride=2) for _ in range(cfg.n_strides - 2)]
-        extra = [DWSep(c2, c2, k=k, stride=1, identity=cfg.mix_residual) for _ in range(cfg.n_mix - 1)]
+        extra = [DWSep(c2, c2, k=k, stride=1, identity=cfg.mix_residual, dilation=2 ** (i + 1) if cfg.dilate else 1)
+                 for i in range(cfg.n_mix - 1)]
         self.encoder = nn.Sequential(
             ConvStem(c1, k=k, stride=2, residual=cfg.residual),
             DWSep(c1, c2, k=k, stride=2, residual=cfg.residual),
+            *fine,
             *strided,
             *extra,
         )
         self.dropout = nn.Dropout(cfg.dropout) if cfg.dropout > 0 else nn.Identity()
+        self.pooled_dropout = cfg.dropout_site == "pooled"
         self.sensor_dropout = SensorDropout(cfg.sensor_dropout) if cfg.sensor_dropout > 0 else nn.Identity()
         if cfg.separable_fusion:
             self.fusion = SeparableFusion(c2, n_channels, cfg.virtual_sensors)
@@ -60,7 +73,8 @@ class NanoHAR(nn.Module):
             self.fusion = SensorFusion(c2, n_channels, cfg.virtual_sensors, cfg.map_mixing)
         if cfg.attention_pool:
             self.attention = AttentionPool(c2 * cfg.virtual_sensors)
-        self.n_short = 2 + len(strided)  # encoder blocks before the extra (unstrided) ones
+        # Encoder blocks before the short view: all strided ones, or only the two stems with early_short.
+        self.n_short = 2 if cfg.early_short else 2 + len(fine) + len(strided) + cfg.short_after
         if cfg.multi_scale:
             # Fusion weights are shared by both views, but each view needs its own BatchNorm statistics:
             # the views differ in scale, and one shared running average would fit neither at test time.
@@ -81,15 +95,21 @@ class NanoHAR(nn.Module):
                 h = block(h)
                 if i == self.n_short - 1:
                     short = h
-            prepare = lambda v: self.sensor_dropout(self.dropout(v))  # noqa: E731
-            short_view = self.fusion(prepare(short)).amax(dim=2)
-            long_view = self.long_bn(self.fusion.project(prepare(h))).amax(dim=2)
-            return torch.cat([short_view, long_view], dim=1).flatten(1)
-        fused = self.fusion(self.sensor_dropout(self.dropout(self.encoder(x))))
+            prepare = lambda v: self.sensor_dropout(v if self.pooled_dropout else self.dropout(v))  # noqa: E731
+            short_fused = self.fusion(prepare(short))
+            long_fused = self.long_bn(self.fusion.project(prepare(h)))
+            pool = self.config.view_pool
+            short_view = short_fused.mean(dim=2) if pool == "mean" else short_fused.amax(dim=2)
+            long_view = long_fused.amax(dim=2) if pool == "max" else long_fused.mean(dim=2)
+            pooled = torch.cat([short_view, long_view], dim=1).flatten(1)
+            return self.dropout(pooled) if self.pooled_dropout else pooled
+        h = self.encoder(x)
+        fused = self.fusion(self.sensor_dropout(h if self.pooled_dropout else self.dropout(h)))
         pooled = self.attention(fused) if self.config.attention_pool else fused.amax(dim=2)
         if self.config.mean_pool:
             pooled = torch.cat([pooled, fused.mean(dim=2)], dim=1)
-        return pooled.flatten(1)
+        pooled = pooled.flatten(1)
+        return self.dropout(pooled) if self.pooled_dropout else pooled
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.classifier(self.features(x))

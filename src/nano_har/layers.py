@@ -39,17 +39,22 @@ class ConvStem(nn.Module):
 class DWSep(nn.Module):
     """Depthwise (k x 1) temporal conv per map -> 1x1 map mixing -> BN -> ReLU.
 
+    dilation > 1 spaces the temporal taps (unstrided blocks only): same weights and MACs, a longer receptive field.
+
     identity=True adds the input back unchanged (only when stride is 1 and the map count stays the same), so
     the block extends what earlier layers computed instead of replacing it. It adds no parameters.
     """
 
     def __init__(self, c_in: int, c_out: int, k: int = 5, stride: int = 1, residual: bool = False,
-                 identity: bool = False):
+                 identity: bool = False, dilation: int = 1):
         super().__init__()
         if identity and (stride != 1 or c_in != c_out or residual):
             raise ValueError("an identity shortcut needs stride 1, equal map counts and no projected shortcut")
+        if dilation > 1 and stride != 1:
+            raise ValueError("dilation is only used in unstrided blocks")
         self.identity = identity
-        self.dw = nn.Conv2d(c_in, c_in, (k, 1), (stride, 1), (k // 2, 0), groups=c_in, bias=False)
+        self.dw = nn.Conv2d(c_in, c_in, (k, 1), (stride, 1), (dilation * (k // 2), 0), dilation=(dilation, 1),
+                            groups=c_in, bias=False)
         self.pw = nn.Conv2d(c_in, c_out, 1, bias=False)
         self.bn = nn.BatchNorm2d(c_out)
         self.act = nn.ReLU(inplace=True)
@@ -60,6 +65,22 @@ class DWSep(nn.Module):
         if self.identity:
             return y + x
         return y + self.shortcut(x) if self.shortcut is not None else y
+
+
+class DWOnly(nn.Module):
+    """Depthwise (k x 1) temporal conv per map -> BN -> ReLU, plus the input (identity shortcut). No map mixing.
+
+    The cheap block LITEWAY-Light stacks at T/4: k weights per map, k MACs per map, time step, and sensor.
+    """
+
+    def __init__(self, c: int, k: int = 5):
+        super().__init__()
+        self.dw = nn.Conv2d(c, c, (k, 1), 1, (k // 2, 0), groups=c, bias=False)
+        self.bn = nn.BatchNorm2d(c)
+        self.act = nn.ReLU(inplace=True)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return x + self.act(self.bn(self.dw(x)))
 
 
 class SensorDropout(nn.Module):

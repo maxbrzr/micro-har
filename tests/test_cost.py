@@ -120,4 +120,10 @@ def test_invalid_config_rejected():
     with pytest.raises(ValueError):
         NanoHARConfig(n_mix=0)
     with pytest.raises(ValueError):
-        NanoHARConfig(n_strides=2)
+        NanoHARConfig(n_strides=1)
+    with pytest.raises(ValueError):
+        NanoHARConfig(view_pool="mean", multi_scale=False)
+    with pytest.raises(ValueError):
+        NanoHARConfig(dropout_site="classifier")
+    with pytest.raises(ValueError):
+        NanoHARConfig(early_short=True, multi_scale=False, n_mix=1)

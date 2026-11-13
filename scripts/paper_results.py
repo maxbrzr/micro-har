@@ -290,6 +290,23 @@ def variables(rows: list[dict], comparisons: dict, baseline: str, out: Path) -> 
         names = {ds.id: ds.name for ds in DATASETS}
         v["n/significant"] = str(len(significant))
         v["significant/names"] = ", ".join(names[d] for d in significant) or "none"
+        delta = {d: by[(d, other)]["f1"] - by[(d, baseline)]["f1"] for d in done}
+        for sign, label in ((1, "wins"), (-1, "losses")):
+            sig = [d for d in significant if sign * delta[d] > 0]
+            v[f"n/significant/{label}"] = str(len(sig))
+            v[f"significant/{label}/names"] = ", ".join(names[d] for d in sig) or "none"
+        for label, pick in (("gain", max), ("loss", min)):
+            d = pick(delta, key=delta.get)
+            v[f"largest/{label}/dataset"] = names[d]
+            v[f"largest/{label}/delta"] = f"${delta[d]:+.1f}$"
+        # Channel groups as in HARena: fewer than 9 channels vs 9 or more.
+        channels = {ds.id: ds.C for ds in DATASETS}
+        for label, members in (("few", [d for d in done if channels[d] < 9]),
+                               ("many", [d for d in done if channels[d] >= 9])):
+            if members:
+                v[f"group/{label}/n"] = str(len(members))
+                v[f"group/{label}/wins"] = str(sum(delta[d] > 0 for d in members))
+                v[f"group/{label}/delta"] = f"${np.mean([delta[d] for d in members]):+.1f}$"
 
     # Cost ratios over all datasets (costs do not need finished runs).
     names = {ds.id: ds.name for ds in DATASETS}
