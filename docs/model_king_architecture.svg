@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1270 462" width="1270" height="462" role="img" aria-label="NanoHAR v16 architecture">
+<style>
+.bg{fill:#ffffff}
+text{font-family:Helvetica,Arial,sans-serif;fill:#16202a}
+.t{font-size:13px;font-weight:700}
+.s,.m{font-family:Menlo,Consolas,monospace;font-size:10.5px}
+.s{fill:#36424e} .m{fill:#5c6875}
+.lh{font-size:10.5px;font-weight:700;letter-spacing:.08em}
+.lh.few{fill:#0f7b6c} .lh.many{fill:#4a55c9} .lh.tail{fill:#b0602a}
+.lane{stroke:none} .lane.few{fill:#0f7b6c;fill-opacity:.05} .lane.many{fill:#4a55c9;fill-opacity:.05} .lane.tail{fill:#b0602a;fill-opacity:.05}
+.b{stroke-width:1.4}
+.b.few{fill:#e2f2ef;stroke:#0f7b6c} .b.many{fill:#e7e9fa;stroke:#4a55c9} .b.tail{fill:#f7ebe1;stroke:#b0602a} .b.io{fill:#ffffff;stroke:#5c6875}
+.a{fill:none;stroke:#5c6875;stroke-width:1.4} .dash{stroke-dasharray:4 3}
+.ahp,.dot{fill:#5c6875}
+</style>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahp" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bg" width="1270" height="462"/>
+<rect class="lane few" x="170" y="50" width="470" height="124" rx="10"/>
+<rect class="lane many" x="170" y="268" width="470" height="124" rx="10"/>
+<rect class="lane tail" x="672" y="44" width="578" height="356" rx="10"/>
+<text class="lh few" x="182" y="68" text-anchor="start">FEW AXES · D &lt; 9 · conv stem</text>
+<text class="lh many" x="182" y="286" text-anchor="start">MANY AXES · D ≥ 9 · patch stem</text>
+<text class="lh tail" x="684" y="64" text-anchor="start">SHARED TAIL</text>
+<rect class="b io" x="20" y="181" width="112" height="80" rx="6"/>
+<text class="t" x="76.0" y="209.0" text-anchor="middle">Input</text>
+<text class="s" x="76.0" y="225.0" text-anchor="middle">1 × T × D</text>
+<text class="s" x="76.0" y="241.0" text-anchor="middle">window as image</text>
+<path class="a" d="M132,221 L150,221 L150,112 L186,112" marker-end="url(#ah)"/>
+<path class="a" d="M150,221 L150,330 L186,330" marker-end="url(#ah)"/>
+<rect class="b few" x="188" y="83.0" width="88" height="58" rx="6"/>
+<text class="t" x="232.0" y="108.0" text-anchor="middle">Conv 7×1 /2</text>
+<text class="s" x="232.0" y="124.0" text-anchor="middle">1 → 4</text>
+<rect class="b few" x="290" y="83.0" width="88" height="58" rx="6"/>
+<text class="t" x="334.0" y="108.0" text-anchor="middle">Conv 7×1 /2</text>
+<text class="s" x="334.0" y="124.0" text-anchor="middle">4 → 8</text>
+<path class="a" d="M276,112 L288,112" marker-end="url(#ah)"/>
+<rect class="b few" x="392" y="83.0" width="88" height="58" rx="6"/>
+<text class="t" x="436.0" y="108.0" text-anchor="middle">Conv 7×1 /2</text>
+<text class="s" x="436.0" y="124.0" text-anchor="middle">8 → 12</text>
+<path class="a" d="M378,112 L390,112" marker-end="url(#ah)"/>
+<rect class="b few" x="506" y="83.0" width="120" height="58" rx="6"/>
+<text class="t" x="566.0" y="108.0" text-anchor="middle">Conv 1×D</text>
+<text class="s" x="566.0" y="124.0" text-anchor="middle">12 → c</text>
+<path class="a" d="M480,112 L504,112" marker-end="url(#ah)"/>
+<text class="m" x="494" y="160" text-anchor="middle">12 × T/8 × D</text>
+<rect class="b many" x="188" y="301.0" width="132" height="58" rx="6"/>
+<text class="t" x="254.0" y="326.0" text-anchor="middle">Patch FC</text>
+<text class="s" x="254.0" y="342.0" text-anchor="middle">4 steps → 8</text>
+<rect class="b many" x="344" y="301.0" width="136" height="58" rx="6"/>
+<text class="t" x="412.0" y="318.0" text-anchor="middle">Pair FC</text>
+<text class="s" x="412.0" y="334.0" text-anchor="middle">2 steps × 8 → 12</text>
+<text class="s" x="412.0" y="350.0" text-anchor="middle">+BN if D &lt; 40</text>
+<rect class="b many" x="506" y="301.0" width="120" height="58" rx="6"/>
+<text class="t" x="566.0" y="318.0" text-anchor="middle">Fusion FC</text>
+<text class="s" x="566.0" y="334.0" text-anchor="middle">D·12 → c, BN</text>
+<text class="s" x="566.0" y="350.0" text-anchor="middle">D ≥ 40: Conv 1×D</text>
+<path class="a" d="M320,330 L342,330" marker-end="url(#ah)"/>
+<path class="a" d="M480,330 L504,330" marker-end="url(#ah)"/>
+<text class="m" x="332" y="378" text-anchor="middle">D × T/4 × 8</text>
+<text class="m" x="494" y="378" text-anchor="middle">12 × T/8 × D</text>
+<circle class="dot" cx="656" cy="221" r="4"/>
+<path class="a" d="M626,112 L656,112 L656,221"/>
+<path class="a" d="M626,330 L656,330 L656,221"/>
+<text class="m" x="644" y="217" text-anchor="end">c × T′ × 1</text>
+<text class="m" x="644" y="233" text-anchor="end">T′ = T/8 or T/16</text>
+<rect class="b tail" x="876" y="92" width="128" height="46" rx="6"/>
+<text class="t" x="940.0" y="111.0" text-anchor="middle">Max pool</text>
+<text class="s" x="940.0" y="127.0" text-anchor="middle">short view · c</text>
+<path class="a" d="M656,221 L700,221 L700,115 L874,115" marker-end="url(#ah)"/>
+<rect class="b tail" x="716" y="187" width="136" height="68" rx="6"/>
+<text class="t" x="784.0" y="209.0" text-anchor="middle">Sep. conv k×1</text>
+<text class="s" x="784.0" y="225.0" text-anchor="middle">dw + 1×1, BN, ReLU</text>
+<text class="s" x="784.0" y="241.0" text-anchor="middle">k = 7 few · 5 many</text>
+<path class="a" d="M700,221 L714,221" marker-end="url(#ah)"/>
+<path class="a dash" d="M726,187 C746,151 822,151 842,187" marker-end="url(#ah)"/>
+<text class="m" x="784.0" y="159" text-anchor="middle">+ identity</text>
+<circle class="dot" cx="868" cy="221" r="4"/>
+<path class="a" d="M852,221 L868,221"/>
+<rect class="b tail" x="876" y="198" width="128" height="46" rx="6"/>
+<text class="t" x="940.0" y="217.0" text-anchor="middle">Max pool</text>
+<text class="s" x="940.0" y="233.0" text-anchor="middle">long view · c</text>
+<path class="a" d="M868,221 L874,221" marker-end="url(#ah)"/>
+<rect class="b tail" x="876" y="300" width="128" height="62" rx="6"/>
+<text class="t" x="940.0" y="319.0" text-anchor="middle">Attention pool</text>
+<text class="s" x="940.0" y="335.0" text-anchor="middle">1×1 conv →</text>
+<text class="s" x="940.0" y="351.0" text-anchor="middle">softmax over t · c</text>
+<path class="a" d="M868,221 L868,331 L874,331" marker-end="url(#ah)"/>
+<rect class="b tail" x="1026" y="92" width="30" height="270" rx="6"/>
+<text class="t" transform="translate(1045,227) rotate(-90)" text-anchor="middle">Concat · 3c</text>
+<path class="a" d="M1004,115 L1024,115" marker-end="url(#ah)"/>
+<path class="a" d="M1004,221 L1024,221" marker-end="url(#ah)"/>
+<path class="a" d="M1004,331 L1024,331" marker-end="url(#ah)"/>
+<rect class="b tail" x="1080" y="187" width="82" height="68" rx="6"/>
+<text class="t" x="1121.0" y="217.0" text-anchor="middle">Dropout</text>
+<text class="s" x="1121.0" y="233.0" text-anchor="middle">p = 0.45</text>
+<path class="a" d="M1056,221 L1078,221" marker-end="url(#ah)"/>
+<rect class="b io" x="1180" y="187" width="62" height="68" rx="6"/>
+<text class="t" x="1211.0" y="217.0" text-anchor="middle">Linear</text>
+<text class="s" x="1211.0" y="233.0" text-anchor="middle">3c → K</text>
+<path class="a" d="M1162,221 L1178,221" marker-end="url(#ah)"/>
+<text class="m" x="20" y="428" text-anchor="start">c = 8·√D rounded to a multiple of 8 in [16, 48], at least 24 (few) or 32 (many).   Every conv is followed by BatchNorm and ReLU.</text>
+<text class="m" x="20" y="446" text-anchor="start">Time is halved 3×, or 4× for ~300-step windows (the 4th halving is a stride-2 fusion). /2 = stride 2 along time.</text>
+</svg>
