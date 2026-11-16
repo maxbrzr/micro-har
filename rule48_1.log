@@ -1,0 +1,19 @@
+pamap2: 3 runs missing: nano-har+max_fused=48 seed 0, nano-har+max_fused=48 seed 1, nano-har+max_fused=48 seed 2
+
+=== pamap2  nano-har+max_fused=48  seed 0  (00:39)
+2026-11-14 00:39:36,624 - whar-datasets - INFO - Running DownloadingStep
+2026-11-14 00:39:36,624 - whar-datasets - INFO - Checking hash for DownloadingStep
+2026-11-14 00:39:36,628 - whar-datasets - INFO - Hash is not up to date
+2026-11-14 00:39:36,628 - whar-datasets - INFO - Downloading pamap2 from 1 URL(s)
+2026-11-14 00:39:36,628 - whar-datasets - INFO - Downloading [1/1]: https://archive.ics.uci.edu/static/public/231/pamap2+physical+activity+monitoring.zip -> pamap2+physical+activity+monitoring.zip
+2026-11-14 00:41:02,211 - whar-datasets - INFO - Downloaded 688226940 bytes to datasets/pamap2/window_3/pamap2/data/pamap2+physical+activity+monitoring.zip
+2026-11-14 00:41:02,218 - whar-datasets - INFO - Running ExtractingStep
+2026-11-14 00:41:02,218 - whar-datasets - INFO - Checking hash for ExtractingStep
+2026-11-14 00:41:02,219 - whar-datasets - INFO - Hash is not up to date
+2026-11-14 00:41:02,220 - whar-datasets - INFO - Extracting 1 archive(s) for pamap2
+2026-11-14 00:41:06,297 - whar-datasets - INFO - Running ParsingStep
+2026-11-14 00:41:06,297 - whar-datasets - INFO - Checking hash for ParsingStep
+2026-11-14 00:41:06,299 - whar-datasets - INFO - Hash is not up to date
+2026-11-14 00:41:06,299 - whar-datasets - INFO - Checking extracted data
+2026-11-14 00:41:06,299 - whar-datasets - INFO - Data directory exists
+2026-11-14 00:41:06,299 - whar-datasets - INFO - Parsing to common format

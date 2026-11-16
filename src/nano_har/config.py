@@ -9,7 +9,7 @@ MIN_STRIDES = 3        # a third stride halves the cost of everything after it w
 MIN_EXPLICIT_STRIDES = 2  # the two stem blocks always stride; set n_strides=2 to keep T/4 on short windows
 MAX_STRIDES = 4        # one extra block; a fifth would no longer stay below LITEWAY-Light on few channels
 FUSED_FEATURES_PER_ROOT_CHANNEL = 11  # fused features = this * sqrt(channels)
-MAX_FUSED_FEATURES = 120  # keeps fusion well below LITEWAY-Light's cost per channel
+MAX_FUSED_FEATURES = 120  # old cap, binds only at >= 119 channels; see max_fused and docs/scaling-rule.md
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,8 @@ class NanoHARConfig:
     view_pool: str = "max"     # multi_scale pooling: "max" (both views), "mixed" (short max, long mean), "mean"
     dropout_site: str = "fusion"  # where dropout acts: "fusion" (encoder output) or "pooled" (classifier input)
     fusion_scale: float = 1.0  # multiplies the automatic number of fused features (and its cap)
+    max_fused: float = MAX_FUSED_FEATURES  # cap on fused features per view; 32 (proposed) gives r <= 4, which
+    #   shrinks fusion and classifier on many-channel datasets where the wide fusion overfits (docs/scaling-rule.md)
     early_short: bool = False  # multi_scale: take the short view after stem 2 (T/4), before the third stride
     fine_blocks: int = 0       # extra blocks at T/4 after stem 2, before the third stride (identity shortcut)
     fine_mix: bool = False     # fine blocks: full mixing blocks (True) or depthwise-only (False)
@@ -65,6 +67,8 @@ class NanoHARConfig:
             raise ValueError("dropout_site must be fusion or pooled")
         if self.fusion_scale <= 0:
             raise ValueError("fusion_scale must be > 0")
+        if self.max_fused < self.width:
+            raise ValueError("max_fused must allow at least one virtual sensor (>= width)")
         for name in ("dropout", "sensor_dropout"):
             if not 0.0 <= getattr(self, name) < 1.0:
                 raise ValueError(f"{name} must be in [0, 1)")
@@ -83,14 +87,20 @@ class NanoHARConfig:
                 raise ValueError(f"{name} must be >= 1")
 
     def resolve(self, n_timesteps: int, n_channels: int) -> NanoHARConfig:
-        """Fill in the automatic values for one input shape.
+        """Fill in the automatic values for one input shape (reasoning and examples: docs/scaling-rule.md).
 
         n_strides keeps the time axis near TARGET_STEPS, so the receptive field stays a similar share of
-        the window. The number of fused features grows with sqrt(n_channels): more sensors need more fused
-        signals, but channels are largely redundant, so they need far fewer than one each. virtual_sensors
-        follows from that total and the width, so changing the width leaves fusion the same size.
+        the window. With 3 s windows this compresses to about 6 Hz: 50 Hz data gets 3 strides (150 -> 19 steps),
+        100 Hz data 4 (300 -> 19), and 20 Hz data the minimum of 3 (60 -> 7.5).
+
+        The number of fused features per view grows with sqrt(n_channels), capped at max_fused: more sensors need
+        more fused signals, but channels are largely redundant, so they need far fewer than one each.
+        virtual_sensors follows from that total and the width, so changing the width leaves fusion the same size.
+        Examples (width 8): 3 channels -> r = 2, 6 -> 3, 9 -> 4; 52 channels -> r = 10 with the old cap (120),
+        r = 4 with max_fused=32. The classifier sees 2 views x 8 x r features, so the cap keeps it at <= 64 inputs
+        instead of letting it grow with the channel count, which is where NanoHAR overfit on many channels.
         """
         strides = self.n_strides or min(MAX_STRIDES, max(MIN_STRIDES, round(math.log2(n_timesteps / TARGET_STEPS))))
-        fused = self.fusion_scale * min(MAX_FUSED_FEATURES, FUSED_FEATURES_PER_ROOT_CHANNEL * math.sqrt(n_channels))
+        fused = self.fusion_scale * min(self.max_fused, FUSED_FEATURES_PER_ROOT_CHANNEL * math.sqrt(n_channels))
         sensors = self.virtual_sensors or min(n_channels, max(2, round(fused / self.width)))
         return replace(self, n_strides=strides, virtual_sensors=sensors)

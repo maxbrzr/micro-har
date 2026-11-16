@@ -56,7 +56,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--datasets-dir", type=Path, default=Path("datasets"))
     ap.add_argument("--runs-dir", type=Path, default=Path("runs"))
-    ap.add_argument("--only", nargs="+", help="dataset ids to run (default: all paper datasets)")
+    ap.add_argument("--only", nargs="+", help="dataset ids to run, in this order (default: all paper datasets, smallest first)")
     ap.add_argument("--keep", action="store_true", help="keep the dataset and its fold caches (no deletion at all)")
     ap.add_argument("--dry-run", action="store_true", help="only list the runs that are missing")
     ap.add_argument("--models", nargs="+", default=MODELS, help="model specs, e.g. nano-har+view_pool=mixed")
@@ -68,8 +68,11 @@ def main() -> int:
     known = {d.id for d in DATASETS}
     if args.only and (unknown := set(args.only) - known):
         ap.error(f"unknown datasets: {', '.join(sorted(unknown))}; choose from {', '.join(sorted(known))}")
-    # Smallest input first (time steps x channels), so many datasets finish early.
-    datasets = sorted((d for d in DATASETS if not args.only or d.id in args.only), key=lambda d: d.T * d.C)
+    if args.only:  # the order given on the command line
+        by_id = {d.id: d for d in DATASETS}
+        datasets = [by_id[i] for i in dict.fromkeys(args.only)]
+    else:  # smallest input first (time steps x channels), so many datasets finish early
+        datasets = sorted(DATASETS, key=lambda d: d.T * d.C)
 
     failed: list[str] = []
     for ds in datasets:

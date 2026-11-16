@@ -54,6 +54,8 @@ VARIANTS = [
     {"fine_blocks": 1, "fine_mix": True},
     {"fine_blocks": 2, "n_strides": 4},
     {"fine_blocks": 1, "early_short": True},
+    {"max_fused": 32.0},
+    {"max_fused": 32.0, "residual": False, "fine_blocks": 1},
 ]
 
 
@@ -493,3 +495,14 @@ def test_fine_block_can_pass_its_input_through():
 def test_fine_mix_needs_fine_blocks():
     with pytest.raises(ValueError):
         NanoHARConfig(fine_mix=True)
+
+
+@pytest.mark.parametrize("C,r_now,r_capped", [(3, 2, 2), (6, 3, 3), (9, 4, 4), (18, 6, 4), (23, 7, 4), (45, 9, 4), (52, 10, 4)])
+def test_max_fused_caps_virtual_sensors_only_on_many_channels(C, r_now, r_capped):
+    assert NanoHARConfig().resolve(150, C).virtual_sensors == r_now
+    assert NanoHARConfig(max_fused=32.0).resolve(150, C).virtual_sensors == r_capped
+
+
+def test_max_fused_must_leave_one_virtual_sensor():
+    with pytest.raises(ValueError):
+        NanoHARConfig(max_fused=4.0)

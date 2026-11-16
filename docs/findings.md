@@ -167,6 +167,53 @@ RFs of `fine_blocks=1,n_mix=2,dilate=true`: short 0.9 s, long 2.2 s (same as b).
 - Cost model: NanoHAR with `residual=false` 0.49 / 0.59x (mean / worst); b with `residual=false` 0.56 / 0.66x, i.e.
   exactly NanoHAR's cost (b's block replaces the shortcuts).
 
+### 4.8 A and B on all 16 datasets (3 seeds, with cap 48 on the six many-channel datasets)
+
+A = `residual=false`, B = `fine_blocks=1,residual=false`; both with `max_fused=48` where it binds (section 6.5).
+Reference "C48" = NanoHAR with cap 48. Paired subject bootstrap vs NanoHAR (vs C48 on the capped six; MHEALTH
+unpaired, different download).
+
+| dataset | C | LW | NanoHAR | C48 | A | B | significant (Holm) |
+|---|---|---|---|---|---|---|---|
+| WISDM | 3 | 77.8 | 79.8 | = | 78.8 | 79.7 | |
+| UniMiB-SHAR | 3 | 53.0 | 54.9 | = | 54.0 | 54.4 | |
+| HAPT | 6 | 78.6 | 81.3 | = | 80.4 | 81.1 | |
+| UTD-MHAD | 6 | 69.2 | 71.2 | = | 68.4 | 69.4 | |
+| USC-HAD | 6 | 75.6 | 77.5 | = | 76.1 | 77.1 | A -1.4, p 0.034 |
+| w-HAR | 7 | 69.3 | 77.2 | = | 76.6 | **71.8** | B -5.4, p 0.017 |
+| UCA-EHAR | 7 | 56.8 | 53.4 | = | 52.4 | 51.8 | |
+| UCI-HAR | 9 | 95.9 | 94.3 | = | 94.3 | 94.5 | |
+| Daphnet | 9 | 65.6 | 62.7 | = | 62.5 | 64.7 | |
+| MotionSense | 18 | 91.3 | 92.0 | = | 93.4 | 92.2 | |
+| MHEALTH | 23 | 94.4 | 93.3 | 94.5 | 93.9 | 93.1 | |
+| HuGaDB | 38 | 46.0 | 43.1 | 42.7 | 43.5 | 44.6 | B +1.9, p 0.027 |
+| UMAFall | 39 | 58.0 | 59.0 | 57.9 | 59.2 | 59.7 | B +1.8, p 0.002 |
+| UP-Fall | 42 | 60.4 | 58.2 | 60.1 | 59.3 | 59.1 | |
+| DSADS | 45 | 91.0 | 90.4 | 90.3 | 89.2 | 89.9 | |
+| PAMAP2 | 52 | 84.1 | 84.5 | 83.1 | 80.9 | 84.4 | |
+
+| model | mean F1 | vs NanoHAR | wins vs LW | vs LW, C < 9 / C >= 9 | params vs LW | MACs vs LW |
+|---|---|---|---|---|---|---|
+| LITEWAY-Light | 72.92 | | | | 1 | 1 |
+| NanoHAR | 73.31 | | 9 | +2.16 / -1.00 | 0.68x | 0.56x |
+| C48 | 73.32 | +0.01 | 8 | +2.16 / -0.98 | 0.60x | 0.55x |
+| A | 72.67 | -0.63 | 7 | +0.92 / -1.15 | 0.59x | 0.48x |
+| B | 72.97 | -0.33 | 9 | +0.71 / -0.46 | 0.61x | 0.55x |
+
+- **Stem shortcuts matter.** A (C48 minus the shortcuts) loses on 8 of 9 datasets with fewer than 18 channels
+  (-0.9 on average there, USC-HAD significant). The seed-0 test in 4.7 picked UCI-HAR and UniMiB-SHAR; UCI-HAR is
+  the one dataset where removing them is neutral. Lesson: UCI-HAR is a poor guard for architecture changes.
+- **The fine block helps.** B - A isolates it: positive on 11 of 16, mean +0.29, and +3.5 on PAMAP2, +2.2 on
+  Daphnet, +1.1 on HuGaDB. B is NanoHAR's best result on many channels so far (-0.46 vs LW instead of -1.0;
+  significant gains on HuGaDB and UMAFall).
+- **w-HAR is B's outlier** (-5.4, consistent over seeds 71.9 / 70.5 / 73.0 vs 79.6 / 76.8 / 75.3). Validation loss is
+  unchanged (0.159 vs 0.149); the drop is in two rare classes (per-class F1 35 / 45 -> 13 / 28, LW 15 / 24), which
+  move macro-F1 a lot on this dataset. Excluding w-HAR, B is -0.0 vs NanoHAR.
+- **Verdict:** neither A nor B replaces NanoHAR. A is cheaper (0.48x MACs) but loses 0.6 points and two wins. B
+  costs the same as C48 and trades few-channel accuracy (shortcuts) for many-channel accuracy (fine block). The
+  untested combination is C48 + fine block with shortcuts kept (`fine_blocks=1`): 0.62x params, 0.62x MACs
+  (0.55-0.69), about 13 % more MACs than C48. If the effects add, about +0.3 points.
+
 ## 5. Memory
 
 - Peak activation memory is at stem 2 (input 2TC + output 2TC elements, about 4-6 TC bytes at int8), identical to LW
@@ -174,7 +221,135 @@ RFs of `fine_blocks=1,n_mix=2,dilate=true`: short 0.9 s, long 2.2 s (same as b).
 - The encoder never mixes channels and fusion is linear over channels, so the MCU could run the encoder per channel
   and accumulate fusion: peak about C times smaller (PAMAP2 ~60 KB -> ~3 KB). Not implemented.
 
-## 6. Open
+## 6. Scaling rule: evidence and plan
+
+Current rule: n_strides = clamp(round(log2(T / 19)), 3, 4); r = clamp(round(min(120, 11 sqrt(C)) / 8), 2, C).
+With 3 s windows the stride rule targets ~6 Hz after downsampling. Fusion + classifier are 88-94 % of params for
+C >= 23 (fusion ~ 11 C^1.5 weights, classifier 16 r K). The 120 cap never applies (needs C >= 119).
+
+Evidence for caps (all 3 s windows):
+
+| quantity | evidence | candidate bound |
+|---|---|---|
+| rate after strides | 2.5-3.3 Hz (WISDM, UP-Fall, UCA-EHAR, DSADS, forced by min 3 strides): 3 of 4 lose; 6.25 Hz: mixed; 12.5 Hz (UMAFall, w-HAR): both win; UCI-HAR fits better with processing at 12.5 Hz (4.1, 4.4) | >= ~5 Hz, i.e. allow 2 strides for 20-26 Hz data |
+| strides | stems always stride twice; nothing tested above 4 | 2 to 4 |
+| long-view RF | UniMiB-SHAR: 0.9 s -3.5, 1.9-2.2 s fine (4.2, 4.3) | >= ~2 s, at most the window |
+| short-view RF | UniMiB-SHAR: 0.26 s loses transitions, 0.9 s fine; UCI-HAR slightly prefers short | ~0.5-1 s |
+| r (virtual sensors) | r = 2 fine on 3 channels; larger r goes with losses (rho -0.50) and overfitting sets are mostly many-channel | lower 2; upper from a sweep, hard cap from cost |
+| classes K | UTD-MHAD (K = 27, r = 3) wins; LW uses a fixed 32 features for any K | cost term only, no evidence that K needs width |
+| window length W | none: every run uses 3 s | untested |
+
+Plan: express the rule in physical units (rate in Hz, RF in seconds, channels or sensors), set each knob by a sweep on
+datasets spanning its range, take the smallest setting within noise of the best (efficiency first), cap by cost.
+First data point: `fusion_scale=0.5,residual=false` on all 16 datasets (seed 0).
+
+### 6.1 Quick tests (seed 0, standard NanoHAR, one knob each)
+
+| dataset | NanoHAR | r = 2 | r = 4 | 2 strides | LW |
+|---|---|---|---|---|---|
+| UP-Fall (C 42, rule r 9, 20 Hz) | 59.5 | **63.9** (+4.4 [+0.4, +8.3]) | **62.4** (+3.0 [-0.2, +6.2], 8/10 folds) | 59.7 | 60.7 |
+| params / MACs vs LW | 0.65 / 0.66x | 0.19 / 0.56x | 0.32 / 0.59x | 0.64 / 0.86x | |
+| MHEALTH (C 23, rule r 7) | 93.2 | 92.2 | 93.6 | | 95.0 |
+| params vs LW | 0.69x | 0.26x | 0.43x | | |
+| UCA-EHAR (C 7, rule r 4, 26 Hz) | 53.5 | 54.1 (+0.7) | | 54.6 (+1.1, 7/10 folds) | 57.3 |
+
+- Narrower fusion on many channels is cheaper and not worse: UP-Fall beats LW with a third or a fifth of its params
+  (standing 63.5 -> 81.8, laying 59.0 -> 68.9 at r = 2). The val-train loss gap shrinks (UP-Fall 0.227 -> 0.166,
+  MHEALTH 0.149 -> 0.124 at r = 4): less overfitting.
+- r = 4 looks like the safer floor: r = 2 costs 1 point on MHEALTH (sitting and relaxing 85.4 -> 77.2).
+- 2 strides at low rates: small gain on UCA-EHAR (+1.1), none on UP-Fall. Not worth 0.15-0.2x more MACs.
+- UCA-EHAR's loss is not width or resolution: drinking stays at 48-55 vs LW 74.
+- MHEALTH caveat: these runs used the SSD copy, where whar-datasets assigns subject ids in file-listing order
+  (`os.listdir` unsorted, exFAT), so ids differ from the original runs and the paired bootstrap refuses. Each MHEALTH
+  fold holds one subject, so pooled F1 covers the same windows, but the folds' validation splits differ.
+
+### 6.2 Proposed rule (`max_fused=32`) and the 3-seed test
+
+Full reasoning and per-dataset examples: [scaling-rule.md](scaling-rule.md). Section 5 there argues that the
+input-adaptive scaling is a contribution of its own (other HAR models keep one fixed configuration).
+
+
+- Fusion: fused features per view = min(32, 11 sqrt(C)), r = clamp(round(fused / 8), 2, C) -> r = 2, 3, 4. Unchanged
+  for C <= 9; caps r at 4 on the 7 datasets with C >= 18 (MotionSense, MHEALTH, HuGaDB, UMAFall, UP-Fall, DSADS,
+  PAMAP2). At most 32 fused features per view, like LW's fixed 32. Cost model: params mean 0.68 -> 0.54x LW (0.32-0.37x
+  on 38-52 channels), MACs mean 0.56 -> 0.54x.
+- Strides: keep, but state in Hz: n_strides = clamp(round(log2(f_s / 6.25 Hz)), 3, 4) (same as now for 3 s windows).
+- Test (3 seeds, SSD copy): NanoHAR, A, B with the cap on the 7 many-channel datasets (63 runs); A and B on the 9
+  others, where the cap changes nothing (54 runs). Rule variants on few-channel datasets = the uncapped runs.
+
+### 6.3 Capped rule on PAMAP2 (3 seeds) — counterexample
+
+| | LW | NanoHAR (r 10) | cap (r 4) |
+|---|---|---|---|
+| pooled F1 | 84.1 +- 1.9 | 84.5 +- 1.5 | **81.6 +- 1.9** (-3.0 [-5.7, -0.7], Holm p < 0.001, 7/27 folds better) |
+| train / val loss | 0.317 / 0.618 | 0.199 / 0.579 | 0.158 / 0.575 |
+| params / MACs vs LW | | 0.71 / 0.54x | 0.32 / 0.49x |
+
+- Per seed with the cap: 82.4, 82.9, 79.4. PAMAP2 turns from a win into a loss against LW.
+- The capped model fits the training subjects and their held-out sessions as well (training loss even lower,
+  validation loss equal); it loses generalization to new subjects. (Seed 0 alone suggested worse fitting; the 3
+  seeds do not support that.)
+- Losses on vigorous whole-body classes: descending stairs -8.7, rope jumping -7.2, running -5.6, standing -4.1,
+  walking -3.4; lying, cycling, ironing, sitting unchanged. Likely: with 3 IMUs (hand, chest, ankle) and several
+  modalities each, 4 virtual sensors per map are too few combinations that transfer across people.
+- So the channel count alone does not decide the width: wide fusion overfits on UP-Fall, is neutral on MHEALTH, and
+  is needed on PAMAP2. Candidates: a softer cap (`max_fused=48`, r <= 6) or a data-aware rule. The other 6 datasets
+  are running.
+
+### 6.4 Capped rule on all 7 many-channel datasets (3 seeds) — mixed, not adopted
+
+| dataset | C | r | LW | NanoHAR | cap (r 4) | vs NanoHAR (95 % CI, Holm p) | val - train gap NH -> cap | params vs LW |
+|---|---|---|---|---|---|---|---|---|
+| MotionSense | 18 | 6 -> 4 | 91.3 | 92.0 | 92.4 | +0.4 [-0.4, +1.4] | 0.096 -> 0.087 | 0.53 -> 0.39 |
+| MHEALTH | 23 | 7 -> 4 | 94.4 | 93.3 | 94.3 | +1.0 (unpaired*) | 0.166 -> 0.148 | 0.69 -> 0.43 |
+| HuGaDB | 38 | 8 -> 4 | 46.0 | 43.1 | 43.8 | +0.7 [-0.6, +2.1] | 12.4 -> 9.2 (val loss 12.7 -> 9.5) | 0.62 -> 0.34 |
+| UMAFall | 39 | 9 -> 4 | 58.0 | 59.0 | 56.3 | -2.7 [-5.2, +0.1], p 0.14 | 0.352 -> 0.308 (train loss 0.18 -> 0.30) | 0.75 -> 0.37 |
+| UP-Fall | 42 | 9 -> 4 | 60.4 | 58.2 | **61.0** | **+2.8 [+0.8, +5.1], p 0.014** | 0.237 -> 0.206 | 0.65 -> 0.32 |
+| DSADS | 45 | 9 -> 4 | 91.0 | 90.4 | 88.0 | **-2.4 [-4.4, -0.4], p 0.033** | 0.014 -> 0.017 (val loss up) | 0.75 -> 0.36 |
+| PAMAP2 | 52 | 10 -> 4 | 84.1 | 84.5 | 81.6 | **-3.0 [-5.7, -0.7], p < 0.001** | 0.380 -> 0.417 | 0.71 -> 0.32 |
+
+\* MHEALTH: the rerun used another download, whose subject ids differ, so no paired bootstrap.
+
+- Mean over the 7: -0.45 points; over all 16: 73.3 -> 73.1 (LW 72.9); wins 9 -> 8 (UP-Fall becomes a win,
+  UMAFall and PAMAP2 become losses). Params mean 0.68 -> 0.54x LW.
+- Pattern: the cap helps where wide fusion overfits (UP-Fall, HuGaDB, MHEALTH, MotionSense: gap and validation loss
+  fall) and hurts where the width is needed (UMAFall and DSADS fit worse, training loss up; PAMAP2 generalizes worse
+  to new subjects). The channel count does not separate the two groups (UP-Fall 42 gains, DSADS 45 loses), nor do
+  the number of IMUs or the training-set size at a glance.
+- Verdict: r <= 4 is too narrow as a general rule (two significant losses, a lost win); not "nearly free".
+  Next candidate: softer cap `max_fused=48` (r <= 6; params 0.45-0.60x LW on these 7 instead of 0.53-0.75x).
+
+### 6.5 Softer cap `max_fused=48` (r <= 6) on the 6 affected datasets (3 seeds) — F1-neutral, params down
+
+MotionSense already has r = 6, so cap 48 changes only these six. Paired subject bootstrap vs NanoHAR, Holm over
+the three compared models (cap 48, cap 32, LW).
+
+| dataset | C | r | LW | NanoHAR | cap 32 | cap 48 | cap 48 vs NanoHAR (95 % CI, Holm p) | val - train gap NH / 32 / 48 |
+|---|---|---|---|---|---|---|---|---|
+| MHEALTH | 23 | 7 -> 6 | 94.4 | 93.3 | 94.3 | **94.5** | +1.3 (unpaired*) | 0.166 / 0.148 / 0.138 |
+| HuGaDB | 38 | 8 -> 6 | 46.0 | 43.1 | 43.8 | 42.7 | -0.4 [-1.7, +1.2], p 0.60 | val loss explodes on some folds, not comparable |
+| UMAFall | 39 | 9 -> 6 | 58.0 | 59.0 | 56.3 | 57.9 | -1.1 [-2.0, -0.0], p 0.13 | 0.352 / 0.308 / 0.346 |
+| UP-Fall | 42 | 9 -> 6 | 60.4 | 58.2 | 61.0 | 60.1 | +1.9 [-0.3, +4.2], p 0.17 | 0.237 / 0.206 / 0.214 |
+| DSADS | 45 | 9 -> 6 | 91.0 | 90.4 | 88.0 | 90.3 | -0.0 [-1.9, +1.8], p 1.0 | 0.014 / 0.017 / 0.013 |
+| PAMAP2 | 52 | 10 -> 6 | 84.1 | 84.5 | 81.6 | 83.1 | -1.4 [-3.3, +0.6], p 0.35 | 0.380 / 0.417 / 0.414 |
+
+\* MHEALTH: new download, different subject ids (see 6.4). Per seed 95.6 / 93.8 / 94.2 vs NanoHAR 93.2 / 93.8 / 92.7.
+
+- Mean over the 6: +0.03 vs NanoHAR (cap 32: -0.60). Over all 16: 73.31 -> 73.32 (cap 32: 73.11, LW 72.92).
+- Wins vs LW 9 -> 8: MHEALTH becomes a win (94.5 vs 94.4), UMAFall (57.9 vs 58.0) and PAMAP2 (83.1 vs 84.1) become
+  losses. All three margins are inside seed noise.
+- No difference to NanoHAR is significant after Holm. PAMAP2's -1.4 comes from one seed (86.0 / 83.8 / 79.5 vs
+  85.0 / 85.8 / 82.8). Cap 48 removes cap 32's significant losses on DSADS and PAMAP2 and keeps about two thirds of
+  its UP-Fall gain.
+- Cost: params mean 0.68 -> 0.60x LW over 16 (0.45-0.85), MACs 0.56 -> 0.55x.
+- HuGaDB stays the clearest loss to LW (-2.9 to -3.8, LW significant at p 0.007) at every width (r 4, 6, 8), so its
+  weakness is not the fusion width. The same holds for the remaining gaps on DSADS and UMAFall: they move with
+  seeds, not with r.
+- Verdict: r <= 6 costs no F1 on average and saves 12 % of params. It is "nearly free" in the sense of the goal,
+  but it does not fix the many-channel weakness either. Variants A and B (section 4.8) do not beat it, so C48 is
+  the current candidate default.
+
+## 7. Open
 
 - Overfitting losers (UCA-EHAR, Daphnet, MHEALTH, HuGaDB, DSADS): untested. Candidates: `sensor_dropout=0.1`,
   `dropout=0.5`, `n_mix=2`, `view_pool=mixed` (dropout bias may matter there).
