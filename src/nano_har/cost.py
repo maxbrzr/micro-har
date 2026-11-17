@@ -18,7 +18,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass, replace
 
-from .config import NanoHARConfig
+from .config import NanoHARConfig, micro_har_config
 
 
 @dataclass(frozen=True)
@@ -35,13 +35,13 @@ def nano_har(T: int, D: int, C: int, config: NanoHARConfig | None = None, **over
     """Parameters (BN excluded) and MACs of `nano_har.NanoHAR` for one window (max pooling is free)."""
     cfg = replace(config or NanoHARConfig(), **overrides).resolve(T, D)
     c1, c2, k, r = cfg.stem_width, cfg.width, cfg.kernel, cfg.virtual_sensors
-    shortcut = 1 if cfg.residual else 0
     p = m = 0
 
     t = _out_len(T, k, 2)                                   # 1 stem 1
+    shortcut = int(cfg.stem_shortcut(1))
     p += k * c1 + shortcut * c1;    m += (k * c1 + shortcut * c1) * t * D
     t = _out_len(t, k, 2)                                   # 2 stem 2
-    cost = k * c1 + (1 + shortcut) * c1 * c2
+    cost = k * c1 + (1 + int(cfg.stem_shortcut(2))) * c1 * c2
     p += cost;                      m += cost * t * D
     t_short = t                                             # short view length with early_short
     block = k * c2 + c2 * c2                                # 3 mixing block(s)
@@ -66,6 +66,11 @@ def nano_har(T: int, D: int, C: int, config: NanoHARConfig | None = None, **over
     return Cost(p, m)
 
 
+def micro_har(T: int, D: int, C: int, config: NanoHARConfig | None = None, **overrides) -> Cost:
+    """MicroHAR: NanoHAR's cost model with MicroHAR's configuration."""
+    return nano_har(T, D, C, config or micro_har_config(), **overrides)
+
+
 def liteway_light(T: int, D: int, C: int, F: int = 4, H: int = 16) -> Cost:
     """LITEWAY-Light with its released defaults (nb_filters=4, nb_units_gru=16)."""
     p = m = 0
@@ -79,6 +84,45 @@ def liteway_light(T: int, D: int, C: int, F: int = 4, H: int = 16) -> Cost:
     p += fin * H;                   m += 2 * fin * H * t    # shared 1x1 projection, used twice
     g = 2 * H                                                # concatenated output features
     p += g + 1;                     m += 2 * g * t          # attention pooling
+    p += g * C + C;                 m += g * C              # classifier
+    return Cost(p, m)
+
+
+def liteway(T: int, D: int, C: int, F: int = 4, H: int = 16) -> Cost:
+    """LITEWAY (full) with its released defaults: same-length convs, max-pooled residual stems, depthwise blocks
+    with squeeze-and-excitation, highway SCTM. Elementwise products (SE scaling, gates) are not counted as MACs."""
+    p = m = 0
+    t = T                                                    # stem 1: DW k5 + PW 1->F + 1x1 shortcut, then pool
+    p += 6 + 4 * F;                 m += (5 + 2 * F) * t * D
+    t //= 2                                                  # stem 2: DW k5 on F maps + PW F->2F + shortcut
+    p += 6 * F + 2 * (2 * F * F + 2 * F); m += (5 * F + 4 * F * F) * t * D
+    t //= 2
+    c, r = 2 * F, max(1, 2 * F // 4)                         # 4 SE blocks on 2F maps
+    p += 4 * (6 * c + (c * r + r) + (r * c + c));  m += 4 * (5 * c * t * D + 2 * c * r)
+    fin = 2 * F * D
+    p += 5 * fin;                   m += 5 * fin * t        # SCTM depthwise (no bias)
+    p += fin * H;                   m += 2 * fin * H * t    # gate projection, applied to h and x
+    g = 2 * H
+    p += g + 1;                     m += g * t              # attention pooling
+    p += g * C + C;                 m += g * C              # classifier
+    return Cost(p, m)
+
+
+def tinierhar(T: int, D: int, C: int, F: int = 4, H: int = 16, blocks: int = 4) -> Cost:
+    """TinierHAR with its released defaults: residual depthwise-separable blocks (two max-pooled), a bidirectional
+    GRU over the flattened maps x sensors, attention pooling. GRU MACs: 3 gates x (input + hidden) per direction."""
+    p = m = 0
+    t = T                                                    # block 1: DW k5 (1 map) + PW 1->F + 1x1 shortcut
+    p += 6 + 2 * F + 2 * F;         m += (5 + 2 * F) * t * D
+    t //= 2                                                  # block 2: DW k5 (F maps) + PW F->2F + 1x1 shortcut
+    p += 6 * F + 2 * (2 * F * F + 2 * F); m += (5 * F + 4 * F * F) * t * D
+    t //= 2
+    c = 2 * F                                                # unstrided blocks, identity shortcut
+    p += blocks * (6 * c + c * c + c);  m += blocks * (5 * c + c * c) * t * D
+    fin = c * D
+    p += 2 * 3 * (fin * H + H * H + 2 * H);  m += 2 * 3 * (fin * H + H * H) * t
+    g = 2 * H
+    p += g + 1;                     m += g * t              # attention scores
     p += g * C + C;                 m += g * C              # classifier
     return Cost(p, m)
 

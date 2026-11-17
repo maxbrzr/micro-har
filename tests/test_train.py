@@ -8,14 +8,15 @@ torch = pytest.importorskip("torch")
 from torch.utils.data import DataLoader, TensorDataset  # noqa: E402
 
 from nano_har import count_parameters  # noqa: E402
-from nano_har.cost import cnn_har, liteway_light, nano_har  # noqa: E402
+from nano_har.cost import cnn_har, liteway, liteway_light, micro_har, nano_har, tinierhar  # noqa: E402
 from nano_har.registry import MODELS, build_model, canonical_model, parse_model_spec  # noqa: E402
 from nano_har.train import TrainConfig, evaluate, parse_splits, run_experiment, train_fold  # noqa: E402
 
-COSTS = {"cnn-har": cnn_har, "liteway-light": liteway_light, "nano-har": nano_har}
+COSTS = {"cnn-har": cnn_har, "liteway-light": liteway_light, "nano-har": nano_har, "micro-har": micro_har,
+         "liteway": liteway, "tinierhar": tinierhar}
 
 
-@pytest.mark.parametrize("name", sorted(MODELS))
+@pytest.mark.parametrize("name", sorted(COSTS))  # every network; the random forest has its own tests
 @pytest.mark.parametrize("T", [50, 100, 150])
 def test_models_match_shape_and_cost_model(name, T):
     model = build_model(name, T, 6, 12).eval()

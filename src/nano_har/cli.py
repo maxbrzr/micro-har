@@ -6,13 +6,14 @@ import json
 from pathlib import Path
 
 D = {"formatter_class": argparse.ArgumentDefaultsHelpFormatter}
-MODEL_CHOICES = ["cnn-har", "liteway-light", "nano-har"]
+MODEL_CHOICES = ["cnn-har", "liteway-light", "liteway", "tinierhar", "random-forest", "nano-har", "micro-har"]
 
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, **D)
     ap.add_argument("--model", required=True,
-                    help=f"one of {', '.join(MODEL_CHOICES)}; NanoHAR variants as nano-har+width=8,residual=false")
+                    help=f"one of {', '.join(MODEL_CHOICES)}; variants as nano-har+residual=false or "
+                         "micro-har+relu_mid=true")
     ap.add_argument("--dataset", default="hapt", help="whar-datasets id")
     ap.add_argument("--datasets-dir", type=Path, default=Path("datasets"), help="download and cache location")
     ap.add_argument("--output-dir", type=Path, default=Path("runs"))

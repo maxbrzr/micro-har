@@ -52,14 +52,16 @@ class NanoHAR(nn.Module):
         self.n_classes = n_classes
         c1, c2, k = cfg.stem_width, cfg.width, cfg.kernel
 
-        fine = [DWSep(c2, c2, k=k, stride=1, identity=True) if cfg.fine_mix else DWOnly(c2, k=k)
+        fine = [DWSep(c2, c2, k=k, stride=1, identity=True, relu_mid=cfg.relu_mid) if cfg.fine_mix else DWOnly(c2, k=k)
                 for _ in range(cfg.fine_blocks)]
-        strided = [DWSep(c2, c2, k=k, stride=2) for _ in range(cfg.n_strides - 2)]
-        extra = [DWSep(c2, c2, k=k, stride=1, identity=cfg.mix_residual, dilation=2 ** (i + 1) if cfg.dilate else 1)
+        strided = [DWSep(c2, c2, k=k, stride=2, relu_mid=cfg.relu_mid) for _ in range(cfg.n_strides - 2)]
+        extra = [DWSep(c2, c2, k=k, stride=1, identity=cfg.mix_residual, dilation=2 ** (i + 1) if cfg.dilate else 1,
+                       relu_mid=cfg.relu_mid)
                  for i in range(cfg.n_mix - 1)]
         self.encoder = nn.Sequential(
-            ConvStem(c1, k=k, stride=2, residual=cfg.residual),
-            DWSep(c1, c2, k=k, stride=2, residual=cfg.residual),
+            ConvStem(c1, k=k, stride=2, residual=cfg.stem_shortcut(1),
+                     act="none" if cfg.stem1_linear else cfg.stem_act),
+            DWSep(c1, c2, k=k, stride=2, residual=cfg.stem_shortcut(2), relu_mid=cfg.relu_mid, act=cfg.stem_act),
             *fine,
             *strided,
             *extra,

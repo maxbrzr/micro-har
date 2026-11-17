@@ -10,3 +10,6 @@ datasets/
 runs/
 runs-old/
 runs-split/
+runs_smoke/
+logs/
+.vscode/

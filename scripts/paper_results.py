@@ -1,7 +1,8 @@
-"""Results figure and table for the NanoHAR paper.
+"""Results figure and table for the MicroHAR paper.
 
 Collects, for each benchmark dataset and model, pooled macro-F1 over the finished seeds, parameters and MACs
-(nano_har.cost, BatchNorm excluded), and MCU latency (data/mcu_latency_3s.csv). Writes
+(nano_har.cost, BatchNorm excluded), and MCU latency estimated with the per-kernel latency model
+(nano_har.latency, nRF5340 with CMSIS-NN, kernels only, the same estimate for every model). Writes
 
     <paper>/figures/results.pdf     2 rows x 8 datasets; per dataset: macro-F1, MACs, parameters, latency
     <paper>/tables/results.tex      macro-F1 per dataset with the paired subject bootstrap against the baseline
@@ -27,15 +28,29 @@ import numpy as np  # noqa: E402
 import seaborn as sns  # noqa: E402
 
 from nano_har import cost  # noqa: E402
+from nano_har import latency as latency_model  # noqa: E402
 from nano_har.benchmark import DATASETS  # noqa: E402
 from nano_har.evaluate import Run, check_comparable, holm, load_run, paired_bootstrap, two_sided_p  # noqa: E402
 from nano_har.metrics import macro_f1  # noqa: E402
 from nano_har.train import run_name  # noqa: E402
 
 
-MODELS = {"liteway-light": "LITEWAY-Light", "nano-har": "NanoHAR"}
-COST = {"liteway-light": cost.liteway_light, "nano-har": cost.nano_har}
-METRICS = [("f1", "Macro-F1 (%)"), ("macs", "MACs"), ("params", "Params"), ("latency", "Latency (ms)")]
+# The paper's MicroHAR is `micro-har`. The earlier version (`nano-har`) is not part of the results.
+MODELS = {"liteway-light": "LITEWAY-Light", "micro-har": "MicroHAR"}
+COST = {"liteway-light": cost.liteway_light, "micro-har": cost.micro_har}
+LATENCY = {"liteway-light": latency_model.liteway_ms, "micro-har": latency_model.micro_har_ms}
+# Every model of the results figure (Sec. 5.2 baselines), in plotting order. Models without code yet (random forest,
+# TinierHAR) or without runs are shown as pending, a missing cost model or latency estimate as n/a. CNN-HAR has no
+# latency estimate: its LocalResponseNorm has no int8 kernel. The table and the text compare MODELS only.
+FIGURE_MODELS = {"random-forest": "Random forest", "cnn-har": "CNN-HAR", "tinierhar": "TinierHAR",
+                 "liteway": "LITEWAY", "liteway-light": "LITEWAY-Light", "micro-har": "MicroHAR"}
+COST["cnn-har"] = cost.cnn_har
+COST["tinierhar"] = cost.tinierhar
+COST["liteway"] = cost.liteway
+# Arrows: higher is better (F1), lower is better (costs). The row labels are rotated by 90 degrees, so a right
+# arrow points up and a left arrow points down.
+METRICS = [("f1", r"Macro-F1 (%) $\rightarrow$"), ("macs", r"MACs $\leftarrow$"), ("params", r"Params $\leftarrow$"),
+           ("latency", r"Est. latency (ms) $\leftarrow$")]
 
 
 def human(x: float) -> str:
@@ -44,6 +59,13 @@ def human(x: float) -> str:
     if x >= 1e3:
         return f"{x / 1e3:.1f}k"
     return f"{x:.3g}" if x < 100 else f"{x:.0f}"
+
+
+def tick(y: float) -> str:
+    """Axis labels without trailing zeros: 10k, 1M, 2.5k."""
+    for scale, unit in ((1e6, "M"), (1e3, "k"), (1, "")):
+        if y >= scale or scale == 1:
+            return f"{y / scale:.3g}{unit}"
 
 
 def load_runs(runs_dir: Path, model: str, dataset: str, seeds: list[int]) -> list[Run] | None:
@@ -59,20 +81,19 @@ def load_runs(runs_dir: Path, model: str, dataset: str, seeds: list[int]) -> lis
     return runs
 
 
-def collect(runs_dir: Path, seeds: list[int], latency_csv: Path, baseline: str, n_boot: int):
-    latency = {(r["dataset"], r["model"]): float(r["latency_ms"]) for r in csv.DictReader(latency_csv.open())}
+def collect(runs_dir: Path, seeds: list[int], baseline: str, n_boot: int):
     rows, comparisons = [], {}
     for ds in DATASETS:
-        runs = {m: load_runs(runs_dir, m, ds.id, seeds) for m in MODELS}
-        for m in MODELS:
-            c = COST[m](ds.T, ds.C, ds.K)
+        runs = {m: load_runs(runs_dir, m, ds.id, seeds) for m in FIGURE_MODELS}
+        for m in FIGURE_MODELS:
+            c = COST[m](ds.T, ds.C, ds.K) if m in COST else None
             scores = [macro_f1(sum(r.cms.values())) for r in runs[m]] if runs[m] else []
             rows.append({
                 "dataset": ds.id, "name": ds.name, "model": m,
                 "f1": 100 * np.mean(scores) if scores else np.nan,
                 "f1_sd": 100 * np.std(scores, ddof=1) if len(scores) > 1 else np.nan,
-                "macs": c.macs, "params": c.params,
-                "latency": latency.get((ds.id, m), np.nan),
+                "macs": c.macs if c else np.nan, "params": c.params if c else np.nan,
+                "latency": LATENCY[m](ds.T, ds.C, ds.K) if m in LATENCY else np.nan,
             })
         if all(runs[m] for m in MODELS):
             check_comparable([r for m in MODELS for r in runs[m]])
@@ -85,12 +106,12 @@ def collect(runs_dir: Path, seeds: list[int], latency_csv: Path, baseline: str, 
 
 def plot(rows: list[dict], out: Path) -> None:
     sns.set_theme(style="ticks", context="paper", font_scale=0.62)
-    palette = dict(zip(MODELS, sns.color_palette(["#9fb7d6", "#e08a3c"])))
+    palette = dict(zip(FIGURE_MODELS, sns.color_palette(["#d4d4d4", "#a8a8a8", "#7c7c7c", "#c7d6ea", "#8eaad0", "#e08a3c"])))
     n_cols, n_rows = 8, len(DATASETS) // 8
     fig = plt.figure(figsize=(7.0, 5.6))
     outer = fig.add_gridspec(n_rows, n_cols, hspace=0.16, wspace=0.55)
     by = {(r["dataset"], r["model"]): r for r in rows}
-    models = list(MODELS)
+    models = list(FIGURE_MODELS)
     for i, ds in enumerate(DATASETS):
         inner = outer[i // n_cols, i % n_cols].subgridspec(len(METRICS), 1, hspace=0.12)
         for j, (key, label) in enumerate(METRICS):
@@ -99,29 +120,36 @@ def plot(rows: list[dict], out: Path) -> None:
             errors = [by[(ds.id, m)]["f1_sd"] if key == "f1" else np.nan for m in models]
             finite = [v for v in values if np.isfinite(v)]
             top = max(finite) if finite else 1.0
+            # Cost panels span CNN-HAR (tens of thousands of parameters) and MicroHAR (about one thousand): log axis.
+            log = key != "f1" and len(finite) > 1 and top / min(finite) > 10
+            low = min(finite) / 4 if log else 0
+            if log:
+                ax.set_yscale("log")
             for x, (m, v, e) in enumerate(zip(models, values, errors)):
                 if np.isfinite(v):
                     ax.bar(x, v, width=0.75, color=palette[m], edgecolor="black", linewidth=0.3,
                            yerr=e if np.isfinite(e) else None, error_kw={"elinewidth": 0.4, "capsize": 0})
                     text = f"{v:.1f}" if key == "f1" else human(v)
-                    ax.text(x, v * 0.04 if key != "f1" else 2, text, rotation=90, ha="center", va="bottom",
-                            fontsize=4.6)
+                    ax.text(x, low * 1.3 if log else (v * 0.04 if key != "f1" else 2), text, rotation=90, ha="center", va="bottom",
+                            fontsize=3.6)
                 else:
-                    ax.text(x, top * 0.05, "pending" if key == "f1" else "n/a", rotation=90, ha="center",
-                            va="bottom", fontsize=4.6, color="0.45")
+                    ax.text(x, low * 1.3 if log else top * 0.05, "pending" if key == "f1" else "n/a", rotation=90, ha="center",
+                            va="bottom", fontsize=3.6, color="0.45")
             ax.set_xlim(-0.6, len(models) - 0.4)
-            ax.set_ylim(0, 100 if key == "f1" else top * 1.15)
+            ax.set_ylim(low, 100 if key == "f1" else top * (3 if log else 1.15))
             ax.set_xticks([])
             ax.tick_params(axis="y", labelsize=4.2, length=1.5, pad=1)
-            ax.yaxis.set_major_locator(matplotlib.ticker.MaxNLocator(2))
+            ax.yaxis.set_major_locator(matplotlib.ticker.LogLocator(numticks=3) if log
+                                       else matplotlib.ticker.MaxNLocator(2))
+            ax.yaxis.set_minor_locator(matplotlib.ticker.NullLocator())
             ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(
-                lambda y, _: f"{y:.0f}" if y < 1e3 else human(y)))
+                lambda y, _: tick(y)))
             sns.despine(ax=ax)
             if i % n_cols == 0:
                 ax.set_ylabel(label, fontsize=4.8, labelpad=1.5)
             if j == 0:
                 ax.set_title(ds.name, fontsize=5.6, pad=2)
-    handles = [matplotlib.patches.Patch(facecolor=palette[m], edgecolor="black", linewidth=0.3, label=MODELS[m])
+    handles = [matplotlib.patches.Patch(facecolor=palette[m], edgecolor="black", linewidth=0.3, label=FIGURE_MODELS[m])
                for m in models]
     fig.legend(handles=handles, loc="lower center", ncol=len(models), frameon=False, fontsize=6,
                bbox_to_anchor=(0.5, -0.005))
@@ -157,7 +185,7 @@ def table(rows: list[dict], comparisons: dict, baseline: str, out: Path) -> None
             lines.append(f"{ds.name} & {fa} & {fb} & ${delta:+.1f}$ & [${100 * low:+.1f}$, ${100 * high:+.1f}$] & "
                          f"{'$<$0.001' if p < 0.001 else f'{p:.3f}'} \\\\")
         else:
-            lines.append(f"{ds.name} & {cell(a)} & {cell(b)} & \\TODO & & \\\\")
+            lines.append(f"{ds.name} & {cell(a)} & {cell(b)} & -- & & \\\\")
     done = list(comparisons)
     if done:
         mean = lambda m: np.mean([by[(d, m)]["f1"] for d in done])  # noqa: E731
@@ -185,53 +213,12 @@ def fmt_k(x: float) -> str:
     return f"{x / 1e6:.2f}M" if x >= 1e6 else f"{x / 1e3:.1f}k"
 
 
-def block_costs(T: int, C: int, K: int) -> list[tuple[str, int, int]]:
-    """(block, parameters, MACs) of the default NanoHAR, measured on the module with forward hooks.
-
-    Parameters count convolution and linear weights and biases (BatchNorm folds away at export). MACs count every
-    call, so the fusion layer, applied to both views, is counted twice.
-    """
-    import torch
-    import torch.nn as nn
-
-    from nano_har.model import NanoHAR
-
-    model = NanoHAR(C, K, T).eval()
-    owner = {}
-    for i, block in enumerate(model.encoder):
-        for mod in block.modules():
-            owner[mod] = f"encoder{i}"
-    for mod in model.fusion.modules():
-        owner[mod] = "fusion"
-    owner[model.classifier] = "classifier"
-    params: dict[str, int] = {}
-    macs: dict[str, int] = {}
-    for mod, name in owner.items():
-        if isinstance(mod, (nn.Conv2d, nn.Linear)):
-            params[name] = params.get(name, 0) + sum(p.numel() for p in mod.parameters())
-
-    def hook(mod, inputs, output):
-        if isinstance(mod, nn.Conv2d):
-            per_out = mod.in_channels // mod.groups * mod.kernel_size[0] * mod.kernel_size[1]
-        else:
-            per_out = mod.in_features
-        macs[owner[mod]] = macs.get(owner[mod], 0) + output[0].numel() * per_out
-
-    handles = [m.register_forward_hook(hook) for m in owner if isinstance(m, (nn.Conv2d, nn.Linear))]
-    with torch.no_grad():
-        model(torch.zeros(1, T, C))
-    for h in handles:
-        h.remove()
-    names = [f"encoder{i}" for i in range(len(model.encoder))] + ["fusion", "classifier"]
-    return [(n, params[n], macs[n]) for n in names]
-
-
 def variables(rows: list[dict], comparisons: dict, baseline: str, out: Path) -> None:
     """Every number the paper text uses, as \\nv{key}. Undefined keys render as a red ?? (see sigconf.tex)."""
     v: dict[str, str] = {}
     by = {(r["dataset"], r["model"]): r for r in rows}
     other = next(m for m in MODELS if m != baseline)
-    short = {"liteway-light": "lw", "nano-har": "nh"}
+    short = {"liteway-light": "lw", "micro-har": "mh"}
 
     # Running example: 3 s at 50 Hz, C = 9 channels, K = 12 classes.
     T, C, K = 150, 9, 12
@@ -242,15 +229,9 @@ def variables(rows: list[dict], comparisons: dict, baseline: str, out: Path) -> 
         v[f"ex/{short[m]}/macs"] = fmt_k(c.macs)
     v["ex/cnn/params"] = f"{cnn.params / 1e3:.1f}k"
     v["ex/cnn/macs"] = fmt_k(cnn.macs)
-    v["ex/ratio/params"] = f"{ex['nano-har'].params / ex['liteway-light'].params:.2f}"
-    v["ex/ratio/macs"] = f"{ex['nano-har'].macs / ex['liteway-light'].macs:.2f}"
-    blocks = block_costs(T, C, K)
-    assert sum(p for _, p, _ in blocks) == ex["nano-har"].params, "hooked parameters disagree with nano_har.cost"
-    assert sum(m for _, _, m in blocks) == ex["nano-har"].macs, "hooked MACs disagree with nano_har.cost"
-    for name, p, m in blocks:
-        v[f"ex/{name}/params"] = fmt_int(p)
-        v[f"ex/{name}/macs"] = fmt_k(m)
-    v["ex/mixing/params"] = fmt_int(sum(p for n, p, _ in blocks if n in ("encoder2", "encoder3", "encoder4")))
+    v["ex/ratio/params"] = f"{ex['micro-har'].params / ex['liteway-light'].params:.2f}"
+    v["ex/ratio/macs"] = f"{ex['micro-har'].macs / ex['liteway-light'].macs:.2f}"
+    # Per-block costs of MicroHAR are in variables-arch.tex (scripts/paper_arch.py).
     v["ex/lw/projection/params"] = fmt_int(8 * C * 16)  # LITEWAY-Light's shared 1x1 projection, 8C -> 16
 
     # Per dataset.
@@ -310,7 +291,7 @@ def variables(rows: list[dict], comparisons: dict, baseline: str, out: Path) -> 
 
     # Cost ratios over all datasets (costs do not need finished runs).
     names = {ds.id: ds.name for ds in DATASETS}
-    for key in ("params", "macs"):
+    for key in ("params", "macs", "latency"):
         ratios = {ds.id: by[(ds.id, other)][key] / by[(ds.id, baseline)][key] for ds in DATASETS}
         lo, hi = min(ratios, key=ratios.get), max(ratios, key=ratios.get)
         v[f"ratio/{key}/min"] = f"{ratios[lo]:.2f}"
@@ -326,7 +307,7 @@ def variables(rows: list[dict], comparisons: dict, baseline: str, out: Path) -> 
 
     lines = ["% Generated by nano-har/scripts/paper_results.py. Do not edit by hand.",
              "% Use as \\nv{key}, e.g. \\nv{hapt/nh/f1}. Keys: dataset ids as in whar-datasets, lw = LITEWAY-Light,",
-             "% nh = NanoHAR, ex = running example (3 s at 50 Hz, C = 9, K = 12)."]
+             "% mh = MicroHAR, ex = running example (3 s at 50 Hz, C = 9, K = 12)."]
     lines += [f"\\nvdef{{{k}}}{{{tex(val)}}}" for k, val in v.items()]
     out.write_text("\n".join(lines) + "\n")
 
@@ -335,14 +316,13 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--paper-dir", type=Path, default=Path("../NanoHAR"))
     ap.add_argument("--runs-dir", type=Path, default=Path("runs"))
-    ap.add_argument("--latency", type=Path, default=Path("data/mcu_latency_3s.csv"))
     ap.add_argument("--seeds", default="0,1,2")
     ap.add_argument("--baseline", default="liteway-light")
     ap.add_argument("--n-boot", type=int, default=10_000)
     args = ap.parse_args()
 
     seeds = [int(s) for s in args.seeds.split(",")]
-    rows, comparisons = collect(args.runs_dir, seeds, args.latency, args.baseline, args.n_boot)
+    rows, comparisons = collect(args.runs_dir, seeds, args.baseline, args.n_boot)
     with (args.paper_dir / "figures" / "results.csv").open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()

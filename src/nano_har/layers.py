@@ -17,6 +17,11 @@ class Shortcut(nn.Sequential):
         super().__init__(nn.Conv2d(c_in, c_out, 1, (stride, 1), bias=False), nn.BatchNorm2d(c_out))
 
 
+def activation(kind: str) -> nn.Module:
+    """"relu", "leaky" (slope 0.1, as LITEWAY-Light), or "none" (linear)."""
+    return {"relu": nn.ReLU(inplace=True), "leaky": nn.LeakyReLU(0.1, inplace=True), "none": nn.Identity()}[kind]
+
+
 class ConvStem(nn.Module):
     """Stem 1: an ordinary (k x 1) conv from the raw signal to `c_out` maps.
 
@@ -24,11 +29,11 @@ class ConvStem(nn.Module):
     of it, so this one block is a full conv.
     """
 
-    def __init__(self, c_out: int, k: int = 5, stride: int = 2, residual: bool = True):
+    def __init__(self, c_out: int, k: int = 5, stride: int = 2, residual: bool = True, act: str = "relu"):
         super().__init__()
         self.conv = nn.Conv2d(1, c_out, (k, 1), (stride, 1), (k // 2, 0), bias=False)
         self.bn = nn.BatchNorm2d(c_out)
-        self.act = nn.ReLU(inplace=True)
+        self.act = activation(act)
         self.shortcut = Shortcut(1, c_out, stride) if residual else None
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -43,10 +48,14 @@ class DWSep(nn.Module):
 
     identity=True adds the input back unchanged (only when stride is 1 and the map count stays the same), so
     the block extends what earlier layers computed instead of replacing it. It adds no parameters.
+
+    relu_mid=True moves the ReLU between the depthwise and the 1x1 conv (depthwise -> BN -> ReLU -> 1x1 -> BN),
+    MobileNetV2's linear bottleneck: the block's output is signed instead of rectified. The extra BN folds into the
+    depthwise conv for deployment, so weights and MACs stay the same.
     """
 
     def __init__(self, c_in: int, c_out: int, k: int = 5, stride: int = 1, residual: bool = False,
-                 identity: bool = False, dilation: int = 1):
+                 identity: bool = False, dilation: int = 1, relu_mid: bool = False, act: str = "relu"):
         super().__init__()
         if identity and (stride != 1 or c_in != c_out or residual):
             raise ValueError("an identity shortcut needs stride 1, equal map counts and no projected shortcut")
@@ -55,13 +64,17 @@ class DWSep(nn.Module):
         self.identity = identity
         self.dw = nn.Conv2d(c_in, c_in, (k, 1), (stride, 1), (dilation * (k // 2), 0), dilation=(dilation, 1),
                             groups=c_in, bias=False)
+        self.dw_bn = nn.BatchNorm2d(c_in) if relu_mid else None
         self.pw = nn.Conv2d(c_in, c_out, 1, bias=False)
         self.bn = nn.BatchNorm2d(c_out)
-        self.act = nn.ReLU(inplace=True)
+        self.act = activation(act)
         self.shortcut = Shortcut(c_in, c_out, stride) if residual else None
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        y = self.act(self.bn(self.pw(self.dw(x))))
+        if self.dw_bn is not None:  # linear bottleneck: the nonlinearity sits between the two convs
+            y = self.bn(self.pw(self.act(self.dw_bn(self.dw(x)))))
+        else:
+            y = self.act(self.bn(self.pw(self.dw(x))))
         if self.identity:
             return y + x
         return y + self.shortcut(x) if self.shortcut is not None else y

@@ -10,6 +10,8 @@ MIN_EXPLICIT_STRIDES = 2  # the two stem blocks always stride; set n_strides=2 t
 MAX_STRIDES = 4        # one extra block; a fifth would no longer stay below LITEWAY-Light on few channels
 FUSED_FEATURES_PER_ROOT_CHANNEL = 11  # fused features = this * sqrt(channels)
 MAX_FUSED_FEATURES = 120  # old cap, binds only at >= 119 channels; see max_fused and docs/scaling-rule.md
+FEW_CHANNELS = 4       # fusion_rule="pow2": below this many channels r = 2 (r = 4 would exceed the channel count)
+MANY_CHANNELS = 16     # fusion_rule="pow2": from this many channels on r = 8, below it r = 4
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,12 @@ class NanoHARConfig:
     fine_mix: bool = False     # fine blocks: full mixing blocks (True) or depthwise-only (False)
     short_after: int = 0       # multi_scale: extra (unstrided) mixing blocks before the short view is taken
     dilate: bool = False       # dilations 2, 4, ... in the extra (unstrided) mixing blocks: longer context, same cost
+    relu_mid: bool = False     # mixing blocks: ReLU between depthwise and 1x1 conv, signed output (linear bottleneck)
+    stem_shortcuts: str = "both"  # with residual: stems that keep their 1x1 shortcut (both, stem1, stem2, none)
+    stem_act: str = "relu"     # activation of both stems: "relu" or "leaky" (slope 0.1, a separate int8 operator)
+    stem1_linear: bool = False  # no activation after stem 1, so signed values reach stem 2 without a shortcut
+    fusion_rule: str = "sqrt"  # automatic r: "sqrt" (fused features ~ sqrt(channels), capped at max_fused) or
+    #   "pow2" (r = 2 below FEW_CHANNELS, 4 below MANY_CHANNELS, else 8: CMSIS-NN's fast depthwise multipliers)
 
     def __post_init__(self) -> None:
         if self.kernel % 2 == 0:
@@ -63,6 +71,16 @@ class NanoHARConfig:
             raise ValueError("fine_mix sets the type of the fine blocks, so it needs fine_blocks >= 1")
         if self.early_short and self.short_after:
             raise ValueError("early_short and short_after both place the short view; use one")
+        if self.stem_shortcuts not in ("both", "stem1", "stem2", "none"):
+            raise ValueError("stem_shortcuts must be both, stem1, stem2, or none")
+        if not self.residual and self.stem_shortcuts != "both":
+            raise ValueError("residual=False already removes both stem shortcuts; set stem_shortcuts instead")
+        if self.stem_act not in ("relu", "leaky"):
+            raise ValueError("stem_act must be relu or leaky")
+        if self.fusion_rule not in ("sqrt", "pow2"):
+            raise ValueError("fusion_rule must be sqrt or pow2")
+        if self.fusion_rule == "pow2" and (self.fusion_scale != 1.0 or self.max_fused != MAX_FUSED_FEATURES):
+            raise ValueError("fusion_scale and max_fused belong to the sqrt rule; fusion_rule=pow2 ignores them")
         if self.dropout_site not in ("fusion", "pooled"):
             raise ValueError("dropout_site must be fusion or pooled")
         if self.fusion_scale <= 0:
@@ -86,6 +104,10 @@ class NanoHARConfig:
             if getattr(self, name) < 1:
                 raise ValueError(f"{name} must be >= 1")
 
+    def stem_shortcut(self, stem: int) -> bool:
+        """Whether stem 1 or 2 has its 1x1 shortcut."""
+        return self.residual and self.stem_shortcuts in ("both", f"stem{stem}")
+
     def resolve(self, n_timesteps: int, n_channels: int) -> NanoHARConfig:
         """Fill in the automatic values for one input shape (reasoning and examples: docs/scaling-rule.md).
 
@@ -99,8 +121,27 @@ class NanoHARConfig:
         Examples (width 8): 3 channels -> r = 2, 6 -> 3, 9 -> 4; 52 channels -> r = 10 with the old cap (120),
         r = 4 with max_fused=32. The classifier sees 2 views x 8 x r features, so the cap keeps it at <= 64 inputs
         instead of letting it grow with the channel count, which is where NanoHAR overfit on many channels.
+
+        fusion_rule="pow2" (MicroHAR) replaces this with three values: r = 2 below FEW_CHANNELS, 4 below
+        MANY_CHANNELS, 8 from there on. Fusion runs as a depthwise conv with channel multiplier r, and CMSIS-NN
+        has a fast kernel only for multipliers that are multiples of 4 (3-channel inputs keep r = 2, where fusion is
+        too small for the kernel to matter).
         """
         strides = self.n_strides or min(MAX_STRIDES, max(MIN_STRIDES, round(math.log2(n_timesteps / TARGET_STEPS))))
-        fused = self.fusion_scale * min(self.max_fused, FUSED_FEATURES_PER_ROOT_CHANNEL * math.sqrt(n_channels))
-        sensors = self.virtual_sensors or min(n_channels, max(2, round(fused / self.width)))
+        if self.fusion_rule == "pow2":
+            automatic = 2 if n_channels < FEW_CHANNELS else 4 if n_channels < MANY_CHANNELS else 8
+        else:
+            fused = self.fusion_scale * min(self.max_fused, FUSED_FEATURES_PER_ROOT_CHANNEL * math.sqrt(n_channels))
+            automatic = max(2, round(fused / self.width))
+        sensors = self.virtual_sensors or min(n_channels, automatic)
         return replace(self, n_strides=strides, virtual_sensors=sensors)
+
+
+# MicroHAR: NanoHAR made for CMSIS-NN (docs/architecture-next.md). No stem shortcuts (about 40 % of NanoHAR's
+# on-device latency), a linear stem 1 in their place, and r from the pow2 rule.
+MICRO_HAR_DEFAULTS = {"residual": False, "stem1_linear": True, "fusion_rule": "pow2"}
+
+
+def micro_har_config(**overrides) -> NanoHARConfig:
+    """MicroHAR's configuration, with optional overrides for ablations."""
+    return replace(NanoHARConfig(**MICRO_HAR_DEFAULTS), **overrides)

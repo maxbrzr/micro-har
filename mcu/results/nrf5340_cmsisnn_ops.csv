@@ -1,0 +1,449 @@
+model,dataset,name,group,kind,macs,min_cycles,median_cycles
+nanohar,wisdm,stem1 conv k5 /2,per-axis,CONV,1800,106944,106944
+nanohar,wisdm,stem1 shortcut 1x1 /2,shortcuts,CONV,360,43274,43274
+nanohar,wisdm,stem1 add,shortcuts,ADD,0,46061,46062
+nanohar,wisdm,stem2 dw k5 /2,per-axis,DW,900,53724,53724
+nanohar,wisdm,stem2 pw 1x1,per-axis,CONV,1440,25644,25644
+nanohar,wisdm,stem2 shortcut 1x1 /2,shortcuts,CONV,1440,45032,45032
+nanohar,wisdm,stem2 add,shortcuts,ADD,0,46065,46066
+nanohar,wisdm,strided0 dw k5 /2,per-axis,DW,960,39540,39540
+nanohar,wisdm,strided0 pw 1x1,per-axis,CONV,1536,15827,15827
+nanohar,wisdm,extra0 dw k5,per-axis,DW,960,39393,39393
+nanohar,wisdm,extra0 pw 1x1,per-axis,CONV,1536,15826,15826
+nanohar,wisdm,extra1 dw k5,per-axis,DW,960,39390,39390
+nanohar,wisdm,extra1 pw 1x1,per-axis,CONV,1536,15826,15826
+nanohar,wisdm,fusion short dw 1xD mult2,fusion,DW,384,38191,38191
+nanohar,wisdm,pool short reduce_max,pool,REDUCEMAX,0,14905,14905
+nanohar,wisdm,fusion long dw 1xD mult2,fusion,DW,384,38185,38185
+nanohar,wisdm,pool long reduce_max,pool,REDUCEMAX,0,14905,14905
+nanohar,wisdm,classifier,head,FC,192,680,680
+king,wisdm,stem0 conv k7 /2,per-axis,CONV,2520,129385,129385
+king,wisdm,stem1 conv k7 /2,per-axis,CONV,10080,100742,100742
+king,wisdm,stem2 conv k7 /2,per-axis,CONV,16128,86414,86414
+king,wisdm,fusion conv 1xD 12->24,fusion,CONV,6912,34214,34214
+king,wisdm,pool short maxpool,pool,MAXPOOL,0,2620,2620
+king,wisdm,extra dw k7,tail,DW,1344,35572,35572
+king,wisdm,extra pw 1x1,tail,CONV,4608,25575,25575
+king,wisdm,extra add,tail,ADD,0,24741,24742
+king,wisdm,attention 1x1,tail,CONV,192,2763,2763
+king,wisdm,attention softmax,tail,SOFTMAX,0,5996,5996
+king,wisdm,attention mul,tail,MUL,0,10568,10568
+king,wisdm,pool attention avgpool,pool,AVGPOOL,0,2655,2655
+king,wisdm,pool long maxpool,pool,MAXPOOL,0,2622,2622
+king,wisdm,classifier,head,FC,432,794,794
+probe,wisdm,fusion dw 1xD mult2,fusion,DW,912,89732,89732
+probe,wisdm,fusion dw 1xD mult3,fusion,DW,1368,126820,126820
+probe,wisdm,fusion dw 1xD mult4,fusion,DW,1824,68301,68301
+probe,wisdm,fusion dw 1xD mult6,fusion,DW,2736,238084,238084
+probe,wisdm,fusion dw 1xD mult8,fusion,DW,3648,116181,116181
+probe,wisdm,reduce_max 19x16,pool,REDUCEMAX,0,34970,34970
+probe,wisdm,maxpool 19x16,pool,MAXPOOL,0,3934,3934
+probe,wisdm,reduce_max 19x32,pool,REDUCEMAX,0,69114,69114
+probe,wisdm,maxpool 19x32,pool,MAXPOOL,0,6190,6190
+probe,wisdm,reduce_max 19x48,pool,REDUCEMAX,0,103258,103258
+probe,wisdm,maxpool 19x48,pool,MAXPOOL,0,8446,8446
+nanohar,uci_har,stem1 conv k5 /2,per-axis,CONV,13500,785975,785975
+nanohar,uci_har,stem1 shortcut 1x1 /2,shortcuts,CONV,2700,206685,206685
+nanohar,uci_har,stem1 add,shortcuts,ADD,0,342965,342966
+nanohar,uci_har,stem2 dw k5 /2,per-axis,DW,6840,398203,398203
+nanohar,uci_har,stem2 pw 1x1,per-axis,CONV,10944,182232,182232
+nanohar,uci_har,stem2 shortcut 1x1 /2,shortcuts,CONV,10944,233537,233537
+nanohar,uci_har,stem2 add,shortcuts,ADD,0,347537,347538
+nanohar,uci_har,strided0 dw k5 /2,per-axis,DW,6840,275640,275640
+nanohar,uci_har,strided0 pw 1x1,per-axis,CONV,10944,102190,102190
+nanohar,uci_har,extra0 dw k5,per-axis,DW,6840,274791,274791
+nanohar,uci_har,extra0 pw 1x1,per-axis,CONV,10944,102188,102188
+nanohar,uci_har,extra1 dw k5,per-axis,DW,6840,274793,274793
+nanohar,uci_har,extra1 pw 1x1,per-axis,CONV,10944,102211,102211
+nanohar,uci_har,fusion short dw 1xD mult4,fusion,DW,5472,81996,81996
+nanohar,uci_har,pool short reduce_max,pool,REDUCEMAX,0,69114,69114
+nanohar,uci_har,fusion long dw 1xD mult4,fusion,DW,5472,81991,81991
+nanohar,uci_har,pool long reduce_max,pool,REDUCEMAX,0,69114,69114
+nanohar,uci_har,classifier,head,FC,384,765,765
+king,uci_har,patch fc 4->8,per-axis,FC,10656,95894,95894
+king,uci_har,pair fc 16->12,per-axis,FC,31104,51849,51849
+king,uci_har,transpose axis-major -> time-major,per-axis,TRANSPOSE,0,15212,15212
+king,uci_har,fusion fc 108->32,fusion,FC,62208,10747,10747
+king,uci_har,pool short maxpool,pool,MAXPOOL,0,5912,5912
+king,uci_har,extra dw k5,tail,DW,2880,80203,80203
+king,uci_har,extra pw 1x1,tail,CONV,18432,69926,69926
+king,uci_har,extra add,tail,ADD,0,73468,73469
+king,uci_har,attention 1x1,tail,CONV,576,6511,6511
+king,uci_har,attention softmax,tail,SOFTMAX,0,12977,12977
+king,uci_har,attention mul,tail,MUL,0,31114,31114
+king,uci_har,pool attention avgpool,pool,AVGPOOL,0,5804,5804
+king,uci_har,pool long maxpool,pool,MAXPOOL,0,5912,5912
+king,uci_har,classifier,head,FC,576,851,851
+probe,uci_har,fusion dw 1xD mult2,fusion,DW,2736,124391,124391
+probe,uci_har,fusion dw 1xD mult3,fusion,DW,4104,178807,178807
+probe,uci_har,fusion dw 1xD mult4,fusion,DW,5472,81981,81981
+probe,uci_har,fusion dw 1xD mult6,fusion,DW,8208,342055,342055
+probe,uci_har,fusion dw 1xD mult8,fusion,DW,10944,143545,143545
+probe,uci_har,reduce_max 19x16,pool,REDUCEMAX,0,34970,34970
+probe,uci_har,maxpool 19x16,pool,MAXPOOL,0,3934,3934
+probe,uci_har,reduce_max 19x32,pool,REDUCEMAX,0,69114,69114
+probe,uci_har,maxpool 19x32,pool,MAXPOOL,0,6192,6192
+probe,uci_har,reduce_max 19x48,pool,REDUCEMAX,0,103258,103258
+probe,uci_har,maxpool 19x48,pool,MAXPOOL,0,8451,8451
+nanohar,hugadb,stem1 conv k5 /2,per-axis,CONV,68400,3957696,3957696
+nanohar,hugadb,stem1 shortcut 1x1 /2,shortcuts,CONV,13680,817769,817769
+nanohar,hugadb,stem1 add,shortcuts,ADD,0,1736178,1736179
+nanohar,hugadb,stem2 dw k5 /2,per-axis,DW,34200,1979317,1979317
+nanohar,hugadb,stem2 pw 1x1,per-axis,CONV,54720,904449,904449
+nanohar,hugadb,stem2 shortcut 1x1 /2,shortcuts,CONV,54720,955113,955113
+nanohar,hugadb,stem2 add,shortcuts,ADD,0,1736178,1736179
+nanohar,hugadb,strided0 dw k5 /2,per-axis,DW,34960,1397824,1397824
+nanohar,hugadb,strided0 pw 1x1,per-axis,CONV,55936,513844,513844
+nanohar,hugadb,extra0 dw k5,per-axis,DW,34960,1395924,1395924
+nanohar,hugadb,extra0 pw 1x1,per-axis,CONV,55936,513841,513841
+nanohar,hugadb,extra1 dw k5,per-axis,DW,34960,1395921,1395921
+nanohar,hugadb,extra1 pw 1x1,per-axis,CONV,55936,513872,513872
+nanohar,hugadb,fusion short dw 1xD mult6,fusion,DW,41952,1022220,1022220
+nanohar,hugadb,pool short reduce_max,pool,REDUCEMAX,0,124890,124890
+nanohar,hugadb,fusion long dw 1xD mult6,fusion,DW,41952,1022223,1022223
+nanohar,hugadb,pool long reduce_max,pool,REDUCEMAX,0,124890,124890
+nanohar,hugadb,classifier,head,FC,1152,851,851
+king,hugadb,patch fc 4->8,per-axis,FC,54720,491086,491086
+king,hugadb,pair fc 16->12,per-axis,FC,160512,266166,266166
+king,hugadb,transpose axis-major -> time-major,per-axis,TRANSPOSE,0,76615,76615
+king,hugadb,fusion fc 456->48,fusion,FC,481536,33541,33541
+king,hugadb,pool short maxpool,pool,MAXPOOL,0,9619,9619
+king,hugadb,extra dw k5,tail,DW,5280,137442,137442
+king,hugadb,extra pw 1x1,tail,CONV,50688,154710,154710
+king,hugadb,extra add,tail,ADD,0,134368,134369
+king,hugadb,attention 1x1,tail,CONV,1056,10614,10614
+king,hugadb,attention softmax,tail,SOFTMAX,0,15771,15771
+king,hugadb,attention mul,tail,MUL,0,56792,56792
+king,hugadb,pool attention avgpool,pool,AVGPOOL,0,9575,9575
+king,hugadb,pool long maxpool,pool,MAXPOOL,0,9616,9616
+king,hugadb,classifier,head,FC,1728,980,980
+probe,hugadb,fusion dw 1xD mult2,fusion,DW,11552,291892,291892
+probe,hugadb,fusion dw 1xD mult3,fusion,DW,17328,430063,430063
+probe,hugadb,fusion dw 1xD mult4,fusion,DW,23104,148119,148119
+probe,hugadb,fusion dw 1xD mult6,fusion,DW,34656,844567,844567
+probe,hugadb,fusion dw 1xD mult8,fusion,DW,46208,275781,275781
+probe,hugadb,reduce_max 19x16,pool,REDUCEMAX,0,34970,34970
+probe,hugadb,maxpool 19x16,pool,MAXPOOL,0,3934,3934
+probe,hugadb,reduce_max 19x32,pool,REDUCEMAX,0,69114,69114
+probe,hugadb,maxpool 19x32,pool,MAXPOOL,0,6193,6193
+probe,hugadb,reduce_max 19x48,pool,REDUCEMAX,0,103258,103258
+probe,hugadb,maxpool 19x48,pool,MAXPOOL,0,8449,8449
+nanohar,pamap2,stem1 conv k5 /2,per-axis,CONV,156000,9024081,9024081
+nanohar,pamap2,stem1 shortcut 1x1 /2,shortcuts,CONV,31200,1826502,1826502
+nanohar,pamap2,stem1 add,shortcuts,ADD,0,3959282,3959283
+nanohar,pamap2,stem2 dw k5 /2,per-axis,DW,78000,4517560,4517560
+nanohar,pamap2,stem2 pw 1x1,per-axis,CONV,124800,2060640,2060640
+nanohar,pamap2,stem2 shortcut 1x1 /2,shortcuts,CONV,124800,2145711,2145711
+nanohar,pamap2,stem2 add,shortcuts,ADD,0,3959282,3959283
+nanohar,pamap2,strided0 dw k5 /2,per-axis,DW,79040,3162706,3162706
+nanohar,pamap2,strided0 pw 1x1,per-axis,CONV,126464,1159614,1159614
+nanohar,pamap2,strided1 dw k5 /2,per-axis,DW,39520,1580433,1580433
+nanohar,pamap2,strided1 pw 1x1,per-axis,CONV,63232,580638,580638
+nanohar,pamap2,extra0 dw k5,per-axis,DW,39520,1575545,1575545
+nanohar,pamap2,extra0 pw 1x1,per-axis,CONV,63232,580635,580635
+nanohar,pamap2,extra1 dw k5,per-axis,DW,39520,1575544,1575544
+nanohar,pamap2,extra1 pw 1x1,per-axis,CONV,63232,580635,580635
+nanohar,pamap2,fusion short dw 1xD mult6,fusion,DW,47424,1087156,1087156
+nanohar,pamap2,pool short reduce_max,pool,REDUCEMAX,0,103258,103258
+nanohar,pamap2,fusion long dw 1xD mult6,fusion,DW,47424,1087156,1087156
+nanohar,pamap2,pool long reduce_max,pool,REDUCEMAX,0,103258,103258
+nanohar,pamap2,classifier,head,FC,1248,851,851
+king,pamap2,patch fc 4->8,per-axis,FC,124800,1119616,1119616
+king,pamap2,pair fc 16->12,per-axis,FC,369408,612153,612153
+king,pamap2,transpose axis-major -> time-major,per-axis,TRANSPOSE,0,175859,175859
+king,pamap2,fusion conv 1xD 12->48,fusion,CONV,569088,1348227,1348227
+king,pamap2,pool short maxpool,pool,MAXPOOL,0,8446,8446
+king,pamap2,extra dw k5,tail,DW,4560,119061,119061
+king,pamap2,extra pw 1x1,tail,CONV,43776,137221,137221
+king,pamap2,extra add,tail,ADD,0,116094,116095
+king,pamap2,attention 1x1,tail,CONV,912,9263,9263
+king,pamap2,attention softmax,tail,SOFTMAX,0,13674,13674
+king,pamap2,attention mul,tail,MUL,0,49088,49088
+king,pamap2,pool attention avgpool,pool,AVGPOOL,0,8472,8472
+king,pamap2,pool long maxpool,pool,MAXPOOL,0,8446,8446
+king,pamap2,classifier,head,FC,1872,980,980
+probe,pamap2,fusion dw 1xD mult2,fusion,DW,15808,372759,372759
+probe,pamap2,fusion dw 1xD mult3,fusion,DW,23712,551356,551356
+probe,pamap2,fusion dw 1xD mult4,fusion,DW,31616,180025,180025
+probe,pamap2,fusion dw 1xD mult6,fusion,DW,47424,1087158,1087158
+probe,pamap2,fusion dw 1xD mult8,fusion,DW,63232,339624,339624
+probe,pamap2,reduce_max 19x16,pool,REDUCEMAX,0,34970,34970
+probe,pamap2,maxpool 19x16,pool,MAXPOOL,0,3934,3934
+probe,pamap2,reduce_max 19x32,pool,REDUCEMAX,0,69114,69114
+probe,pamap2,maxpool 19x32,pool,MAXPOOL,0,6193,6193
+probe,pamap2,reduce_max 19x48,pool,REDUCEMAX,0,103258,103259
+probe,pamap2,maxpool 19x48,pool,MAXPOOL,0,8446,8446
+nanohar_fold,wisdm,stem1 dw k5 /2 mult4 folded,per-axis,DW,1800,60477,60477
+nanohar_fold,wisdm,stem1 shortcut dw 1x1 /2 mult4 folded,shortcuts,DW,360,41523,41523
+nanohar_fold,wisdm,stem1 add,shortcuts,ADD,0,46061,46062
+nanohar_fold,wisdm,stem2 dw k5 /2,per-axis,DW,900,32852,32852
+nanohar_fold,wisdm,stem2 pw 1x1,per-axis,CONV,1440,25644,25644
+nanohar_fold,wisdm,stem2 shortcut 1x1 /2,shortcuts,CONV,1440,45033,45033
+nanohar_fold,wisdm,stem2 add,shortcuts,ADD,0,46061,46062
+nanohar_fold,wisdm,strided0 dw k5 /2,per-axis,DW,960,28921,28921
+nanohar_fold,wisdm,strided0 pw 1x1,per-axis,CONV,1536,15826,15826
+nanohar_fold,wisdm,extra0 dw k5,per-axis,DW,960,29150,29150
+nanohar_fold,wisdm,extra0 pw 1x1,per-axis,CONV,1536,15832,15832
+nanohar_fold,wisdm,extra1 dw k5,per-axis,DW,960,29177,29177
+nanohar_fold,wisdm,extra1 pw 1x1,per-axis,CONV,1536,15831,15831
+nanohar_fold,wisdm,fusion short dw 1xD mult2,fusion,DW,384,38185,38185
+nanohar_fold,wisdm,pool short maxpool,pool,MAXPOOL,0,2111,2111
+nanohar_fold,wisdm,fusion long dw 1xD mult2,fusion,DW,384,38187,38187
+nanohar_fold,wisdm,pool long maxpool,pool,MAXPOOL,0,2108,2108
+nanohar_fold,wisdm,classifier,head,FC,192,685,685
+nanohar_fold,uci_har,stem1 dw k5 /2 mult4 folded,per-axis,DW,13500,422883,422883
+nanohar_fold,uci_har,stem1 shortcut dw 1x1 /2 mult4 folded,shortcuts,DW,2700,278542,278542
+nanohar_fold,uci_har,stem1 add,shortcuts,ADD,0,343004,343005
+nanohar_fold,uci_har,stem2 dw k5 /2,per-axis,DW,6840,183887,183887
+nanohar_fold,uci_har,stem2 pw 1x1,per-axis,CONV,10944,182236,182236
+nanohar_fold,uci_har,stem2 shortcut 1x1 /2,shortcuts,CONV,10944,233501,233501
+nanohar_fold,uci_har,stem2 add,shortcuts,ADD,0,347541,347542
+nanohar_fold,uci_har,strided0 dw k5 /2,per-axis,DW,6840,169242,169242
+nanohar_fold,uci_har,strided0 pw 1x1,per-axis,CONV,10944,102188,102188
+nanohar_fold,uci_har,extra0 dw k5,per-axis,DW,6840,170823,170823
+nanohar_fold,uci_har,extra0 pw 1x1,per-axis,CONV,10944,102188,102188
+nanohar_fold,uci_har,extra1 dw k5,per-axis,DW,6840,170823,170823
+nanohar_fold,uci_har,extra1 pw 1x1,per-axis,CONV,10944,102188,102188
+nanohar_fold,uci_har,fusion short dw 1xD mult4,fusion,DW,5472,81981,81981
+nanohar_fold,uci_har,pool short maxpool,pool,MAXPOOL,0,6193,6193
+nanohar_fold,uci_har,fusion long dw 1xD mult4,fusion,DW,5472,81981,81981
+nanohar_fold,uci_har,pool long maxpool,pool,MAXPOOL,0,6193,6193
+nanohar_fold,uci_har,classifier,head,FC,384,765,765
+nanohar_fold,hugadb,stem1 dw k5 /2 mult4 folded,per-axis,DW,68400,2087161,2087161
+nanohar_fold,hugadb,stem1 shortcut dw 1x1 /2 mult4 folded,shortcuts,DW,13680,1354594,1354594
+nanohar_fold,hugadb,stem1 add,shortcuts,ADD,0,1736178,1736179
+nanohar_fold,hugadb,stem2 dw k5 /2,per-axis,DW,34200,798424,798424
+nanohar_fold,hugadb,stem2 pw 1x1,per-axis,CONV,54720,904449,904449
+nanohar_fold,hugadb,stem2 shortcut 1x1 /2,shortcuts,CONV,54720,955116,955116
+nanohar_fold,hugadb,stem2 add,shortcuts,ADD,0,1736178,1736179
+nanohar_fold,hugadb,strided0 dw k5 /2,per-axis,DW,34960,803975,803975
+nanohar_fold,hugadb,strided0 pw 1x1,per-axis,CONV,55936,513844,513844
+nanohar_fold,hugadb,extra0 dw k5,per-axis,DW,34960,809105,809105
+nanohar_fold,hugadb,extra0 pw 1x1,per-axis,CONV,55936,513841,513841
+nanohar_fold,hugadb,extra1 dw k5,per-axis,DW,34960,809104,809104
+nanohar_fold,hugadb,extra1 pw 1x1,per-axis,CONV,55936,513841,513841
+nanohar_fold,hugadb,fusion short dw 1xD mult6,fusion,DW,41952,1022220,1022220
+nanohar_fold,hugadb,pool short maxpool,pool,MAXPOOL,0,10006,10006
+nanohar_fold,hugadb,fusion long dw 1xD mult6,fusion,DW,41952,1022220,1022220
+nanohar_fold,hugadb,pool long maxpool,pool,MAXPOOL,0,10006,10006
+nanohar_fold,hugadb,classifier,head,FC,1152,851,851
+nanohar_fold,pamap2,stem1 dw k5 /2 mult4 folded,per-axis,DW,156000,4754589,4754589
+nanohar_fold,pamap2,stem1 shortcut dw 1x1 /2 mult4 folded,shortcuts,DW,31200,3078213,3078213
+nanohar_fold,pamap2,stem1 add,shortcuts,ADD,0,3959282,3959283
+nanohar_fold,pamap2,stem2 dw k5 /2,per-axis,DW,78000,1794363,1794363
+nanohar_fold,pamap2,stem2 pw 1x1,per-axis,CONV,124800,2060643,2060643
+nanohar_fold,pamap2,stem2 shortcut 1x1 /2,shortcuts,CONV,124800,2145711,2145711
+nanohar_fold,pamap2,stem2 add,shortcuts,ADD,0,3959282,3959283
+nanohar_fold,pamap2,strided0 dw k5 /2,per-axis,DW,79040,1796414,1796414
+nanohar_fold,pamap2,strided0 pw 1x1,per-axis,CONV,126464,1159632,1159632
+nanohar_fold,pamap2,strided1 dw k5 /2,per-axis,DW,39520,902134,902134
+nanohar_fold,pamap2,strided1 pw 1x1,per-axis,CONV,63232,580635,580635
+nanohar_fold,pamap2,extra0 dw k5,per-axis,DW,39520,912748,912748
+nanohar_fold,pamap2,extra0 pw 1x1,per-axis,CONV,63232,580638,580638
+nanohar_fold,pamap2,extra1 dw k5,per-axis,DW,39520,912748,912748
+nanohar_fold,pamap2,extra1 pw 1x1,per-axis,CONV,63232,580635,580635
+nanohar_fold,pamap2,fusion short dw 1xD mult6,fusion,DW,47424,1087156,1087156
+nanohar_fold,pamap2,pool short maxpool,pool,MAXPOOL,0,8446,8446
+nanohar_fold,pamap2,fusion long dw 1xD mult6,fusion,DW,47424,1087158,1087158
+nanohar_fold,pamap2,pool long maxpool,pool,MAXPOOL,0,8446,8446
+nanohar_fold,pamap2,classifier,head,FC,1248,851,851
+liteway,wisdm,stem1 dw k5 /2,per-axis,DW,450,78042,78042
+liteway,wisdm,stem1 pw 1x1,per-axis,CONV,360,21087,21087
+liteway,wisdm,stem1 leaky_relu,activations,LEAKYRELU,0,7504,7504
+liteway,wisdm,stem1 shortcut 1x1 /2,shortcuts,CONV,360,43270,43270
+liteway,wisdm,stem1 add,shortcuts,ADD,0,46065,46065
+liteway,wisdm,stem2 dw k5 /2,per-axis,DW,900,53719,53719
+liteway,wisdm,stem2 pw 1x1,per-axis,CONV,1440,25621,25621
+liteway,wisdm,stem2 leaky_relu,activations,LEAKYRELU,0,7506,7506
+liteway,wisdm,stem2 shortcut 1x1 /2,shortcuts,CONV,1440,45069,45069
+liteway,wisdm,stem2 add,shortcuts,ADD,0,46067,46067
+liteway,wisdm,block0 dw k5,per-axis,DW,1800,73689,73689
+liteway,wisdm,block1 dw k5,per-axis,DW,1800,73687,73687
+liteway,wisdm,block2 dw k5,per-axis,DW,1800,73687,73687
+liteway,wisdm,block3 dw k5,per-axis,DW,1800,73687,73687
+liteway,wisdm,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,8086,8086
+liteway,wisdm,sctm dw k5,fusion,DW,1800,53427,53427
+liteway,wisdm,sctm gelu,activations,LUT,0,3357,3357
+liteway,wisdm,sctm pw 24->16 (on h),fusion,CONV,5760,29897,29897
+liteway,wisdm,sctm pw 24->16 (on x),fusion,CONV,5760,29894,29894
+liteway,wisdm,sctm elu,activations,LUT,0,2277,2277
+liteway,wisdm,attention 1x1,tail,CONV,480,5534,5534
+liteway,wisdm,attention softmax,tail,SOFTMAX,0,10896,10896
+liteway,wisdm,attention mul,tail,MUL,0,25979,25979
+liteway,wisdm,pool attention avgpool,pool,AVGPOOL,0,5052,5065
+liteway,wisdm,classifier,head,FC,192,677,677
+liteway_fold,wisdm,stem1 dw k5 /2,per-axis,DW,450,35768,35768
+liteway_fold,wisdm,stem1 pw 1x1 mult4 folded,per-axis,DW,360,41517,41517
+liteway_fold,wisdm,stem1 leaky_relu,activations,LEAKYRELU,0,7504,7504
+liteway_fold,wisdm,stem1 shortcut dw 1x1 /2 mult4 folded,shortcuts,DW,360,41517,41517
+liteway_fold,wisdm,stem1 add,shortcuts,ADD,0,46065,46065
+liteway_fold,wisdm,stem2 dw k5 /2,per-axis,DW,900,32847,32847
+liteway_fold,wisdm,stem2 pw 1x1,per-axis,CONV,1440,25621,25621
+liteway_fold,wisdm,stem2 leaky_relu,activations,LEAKYRELU,0,7504,7504
+liteway_fold,wisdm,stem2 shortcut 1x1 /2,shortcuts,CONV,1440,45043,45043
+liteway_fold,wisdm,stem2 add,shortcuts,ADD,0,46067,46067
+liteway_fold,wisdm,block0 dw k5,per-axis,DW,1800,53428,53428
+liteway_fold,wisdm,block1 dw k5,per-axis,DW,1800,53427,53427
+liteway_fold,wisdm,block2 dw k5,per-axis,DW,1800,53427,53427
+liteway_fold,wisdm,block3 dw k5,per-axis,DW,1800,53427,53427
+liteway_fold,wisdm,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,8086,8086
+liteway_fold,wisdm,sctm dw k5,fusion,DW,1800,53428,53428
+liteway_fold,wisdm,sctm gelu,activations,LUT,0,3357,3357
+liteway_fold,wisdm,sctm pw 24->16 (on h),fusion,CONV,5760,29897,29897
+liteway_fold,wisdm,sctm pw 24->16 (on x),fusion,CONV,5760,29899,29899
+liteway_fold,wisdm,sctm elu,activations,LUT,0,2277,2277
+liteway_fold,wisdm,attention 1x1,tail,CONV,480,5531,5531
+liteway_fold,wisdm,attention softmax,tail,SOFTMAX,0,10896,10896
+liteway_fold,wisdm,attention mul,tail,MUL,0,25977,25977
+liteway_fold,wisdm,pool attention avgpool,pool,AVGPOOL,0,5041,5041
+liteway_fold,wisdm,classifier,head,FC,192,677,677
+liteway,uci_har,stem1 dw k5 /2,per-axis,DW,3375,570190,570190
+liteway,uci_har,stem1 pw 1x1,per-axis,CONV,2700,150445,150445
+liteway,uci_har,stem1 leaky_relu,activations,LEAKYRELU,0,55166,55166
+liteway,uci_har,stem1 shortcut 1x1 /2,shortcuts,CONV,2700,206678,206678
+liteway,uci_har,stem1 add,shortcuts,ADD,0,342969,342969
+liteway,uci_har,stem2 dw k5 /2,per-axis,DW,6840,398205,398205
+liteway,uci_har,stem2 pw 1x1,per-axis,CONV,10944,182205,182205
+liteway,uci_har,stem2 leaky_relu,activations,LEAKYRELU,0,55913,55913
+liteway,uci_har,stem2 shortcut 1x1 /2,shortcuts,CONV,10944,233529,233529
+liteway,uci_har,stem2 add,shortcuts,ADD,0,347548,347548
+liteway,uci_har,block0 dw k5,per-axis,DW,13680,550536,550536
+liteway,uci_har,block1 dw k5,per-axis,DW,13680,550518,550518
+liteway,uci_har,block2 dw k5,per-axis,DW,13680,550516,550516
+liteway,uci_har,block3 dw k5,per-axis,DW,13680,550516,550516
+liteway,uci_har,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,44034,44034
+liteway,uci_har,sctm dw k5,fusion,DW,13680,337720,337720
+liteway,uci_har,sctm gelu,activations,LUT,0,24743,24743
+liteway,uci_har,sctm pw 72->16 (on h),fusion,CONV,43776,116885,116885
+liteway,uci_har,sctm pw 72->16 (on x),fusion,CONV,43776,116879,116879
+liteway,uci_har,sctm elu,activations,LUT,0,5589,5589
+liteway,uci_har,attention 1x1,tail,CONV,1216,12964,12964
+liteway,uci_har,attention softmax,tail,SOFTMAX,0,26921,26921
+liteway,uci_har,attention mul,tail,MUL,0,65349,65349
+liteway,uci_har,pool attention avgpool,pool,AVGPOOL,0,10917,10917
+liteway,uci_har,classifier,head,FC,192,679,680
+liteway_fold,uci_har,stem1 dw k5 /2,per-axis,DW,3375,141223,141223
+liteway_fold,uci_har,stem1 pw 1x1 mult4 folded,per-axis,DW,2700,278532,278532
+liteway_fold,uci_har,stem1 leaky_relu,activations,LEAKYRELU,0,55166,55166
+liteway_fold,uci_har,stem1 shortcut dw 1x1 /2 mult4 folded,shortcuts,DW,2700,278532,278532
+liteway_fold,uci_har,stem1 add,shortcuts,ADD,0,342969,342969
+liteway_fold,uci_har,stem2 dw k5 /2,per-axis,DW,6840,183880,183880
+liteway_fold,uci_har,stem2 pw 1x1,per-axis,CONV,10944,182204,182204
+liteway_fold,uci_har,stem2 leaky_relu,activations,LEAKYRELU,0,55913,55913
+liteway_fold,uci_har,stem2 shortcut 1x1 /2,shortcuts,CONV,10944,233527,233527
+liteway_fold,uci_har,stem2 add,shortcuts,ADD,0,347541,347541
+liteway_fold,uci_har,block0 dw k5,per-axis,DW,13680,337717,337717
+liteway_fold,uci_har,block1 dw k5,per-axis,DW,13680,337721,337721
+liteway_fold,uci_har,block2 dw k5,per-axis,DW,13680,337720,337720
+liteway_fold,uci_har,block3 dw k5,per-axis,DW,13680,337720,337720
+liteway_fold,uci_har,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,44034,44034
+liteway_fold,uci_har,sctm dw k5,fusion,DW,13680,337720,337720
+liteway_fold,uci_har,sctm gelu,activations,LUT,0,24741,24741
+liteway_fold,uci_har,sctm pw 72->16 (on h),fusion,CONV,43776,116883,116883
+liteway_fold,uci_har,sctm pw 72->16 (on x),fusion,CONV,43776,116882,116882
+liteway_fold,uci_har,sctm elu,activations,LUT,0,5589,5589
+liteway_fold,uci_har,attention 1x1,tail,CONV,1216,12961,12961
+liteway_fold,uci_har,attention softmax,tail,SOFTMAX,0,26921,26921
+liteway_fold,uci_har,attention mul,tail,MUL,0,65351,65351
+liteway_fold,uci_har,pool attention avgpool,pool,AVGPOOL,0,10914,10914
+liteway_fold,uci_har,classifier,head,FC,192,677,677
+liteway,hugadb,stem1 dw k5 /2,per-axis,DW,17100,2860808,2860808
+liteway,hugadb,stem1 pw 1x1,per-axis,CONV,13680,756952,756952
+liteway,hugadb,stem1 leaky_relu,activations,LEAKYRELU,0,279581,279581
+liteway,hugadb,stem1 shortcut 1x1 /2,shortcuts,CONV,13680,817736,817736
+liteway,hugadb,stem1 add,shortcuts,ADD,0,1736182,1736182
+liteway,hugadb,stem2 dw k5 /2,per-axis,DW,34200,1979314,1979314
+liteway,hugadb,stem2 pw 1x1,per-axis,CONV,54720,904522,904522
+liteway,hugadb,stem2 leaky_relu,activations,LEAKYRELU,0,279589,279589
+liteway,hugadb,stem2 shortcut 1x1 /2,shortcuts,CONV,54720,955211,955211
+liteway,hugadb,stem2 add,shortcuts,ADD,0,1736182,1736182
+liteway,hugadb,block0 dw k5,per-axis,DW,68400,2737300,2737300
+liteway,hugadb,block1 dw k5,per-axis,DW,68400,2737275,2737275
+liteway,hugadb,block2 dw k5,per-axis,DW,68400,2737258,2737258
+liteway,hugadb,block3 dw k5,per-axis,DW,68400,2737258,2737258
+liteway,hugadb,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,187847,187847
+liteway,hugadb,sctm dw k5,fusion,DW,68400,1567614,1567614
+liteway,hugadb,sctm gelu,activations,LUT,0,123237,123237
+liteway,hugadb,sctm pw 304->16 (on h),fusion,CONV,218880,407130,407130
+liteway,hugadb,sctm pw 304->16 (on x),fusion,CONV,218880,407179,407179
+liteway,hugadb,sctm elu,activations,LUT,0,6597,6597
+liteway,hugadb,attention 1x1,tail,CONV,1440,15222,15222
+liteway,hugadb,attention softmax,tail,SOFTMAX,0,31818,31818
+liteway,hugadb,attention mul,tail,MUL,0,77327,77327
+liteway,hugadb,pool attention avgpool,pool,AVGPOOL,0,12713,12713
+liteway,hugadb,classifier,head,FC,384,677,677
+liteway_fold,hugadb,stem1 dw k5 /2,per-axis,DW,17100,461246,461247
+liteway_fold,hugadb,stem1 pw 1x1 mult4 folded,per-axis,DW,13680,1354587,1354587
+liteway_fold,hugadb,stem1 leaky_relu,activations,LEAKYRELU,0,279581,279581
+liteway_fold,hugadb,stem1 shortcut dw 1x1 /2 mult4 folded,shortcuts,DW,13680,1354587,1354587
+liteway_fold,hugadb,stem1 add,shortcuts,ADD,0,1736182,1736182
+liteway_fold,hugadb,stem2 dw k5 /2,per-axis,DW,34200,798418,798418
+liteway_fold,hugadb,stem2 pw 1x1,per-axis,CONV,54720,904519,904519
+liteway_fold,hugadb,stem2 leaky_relu,activations,LEAKYRELU,0,279581,279581
+liteway_fold,hugadb,stem2 shortcut 1x1 /2,shortcuts,CONV,54720,955211,955211
+liteway_fold,hugadb,stem2 add,shortcuts,ADD,0,1736182,1736182
+liteway_fold,hugadb,block0 dw k5,per-axis,DW,68400,1567614,1567614
+liteway_fold,hugadb,block1 dw k5,per-axis,DW,68400,1567614,1567614
+liteway_fold,hugadb,block2 dw k5,per-axis,DW,68400,1567618,1567618
+liteway_fold,hugadb,block3 dw k5,per-axis,DW,68400,1567618,1567618
+liteway_fold,hugadb,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,187847,187847
+liteway_fold,hugadb,sctm dw k5,fusion,DW,68400,1567618,1567618
+liteway_fold,hugadb,sctm gelu,activations,LUT,0,123237,123237
+liteway_fold,hugadb,sctm pw 304->16 (on h),fusion,CONV,218880,407133,407133
+liteway_fold,hugadb,sctm pw 304->16 (on x),fusion,CONV,218880,407133,407133
+liteway_fold,hugadb,sctm elu,activations,LUT,0,6597,6597
+liteway_fold,hugadb,attention 1x1,tail,CONV,1440,15222,15222
+liteway_fold,hugadb,attention softmax,tail,SOFTMAX,0,31822,31822
+liteway_fold,hugadb,attention mul,tail,MUL,0,77327,77327
+liteway_fold,hugadb,pool attention avgpool,pool,AVGPOOL,0,12710,12710
+liteway_fold,hugadb,classifier,head,FC,384,684,684
+liteway,pamap2,stem1 dw k5 /2,per-axis,DW,39000,6528476,6528476
+liteway,pamap2,stem1 pw 1x1,per-axis,CONV,31200,1724903,1724903
+liteway,pamap2,stem1 leaky_relu,activations,LEAKYRELU,0,636392,636392
+liteway,pamap2,stem1 shortcut 1x1 /2,shortcuts,CONV,31200,1826555,1826555
+liteway,pamap2,stem1 add,shortcuts,ADD,0,3959286,3959286
+liteway,pamap2,stem2 dw k5 /2,per-axis,DW,78000,4517559,4517559
+liteway,pamap2,stem2 pw 1x1,per-axis,CONV,124800,2060862,2060862
+liteway,pamap2,stem2 leaky_relu,activations,LEAKYRELU,0,636394,636394
+liteway,pamap2,stem2 shortcut 1x1 /2,shortcuts,CONV,124800,2145883,2145883
+liteway,pamap2,stem2 add,shortcuts,ADD,0,3959286,3959286
+liteway,pamap2,block0 dw k5,per-axis,DW,156000,6245826,6245826
+liteway,pamap2,block1 dw k5,per-axis,DW,156000,6245847,6245847
+liteway,pamap2,block2 dw k5,per-axis,DW,156000,6245863,6245863
+liteway,pamap2,block3 dw k5,per-axis,DW,156000,6245826,6245826
+liteway,pamap2,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,422588,422588
+liteway,pamap2,sctm dw k5,fusion,DW,156000,3538134,3538134
+liteway,pamap2,sctm gelu,activations,LUT,0,280917,280917
+liteway,pamap2,sctm pw 416->16 (on h),fusion,CONV,499200,880680,880680
+liteway,pamap2,sctm pw 416->16 (on x),fusion,CONV,499200,880650,880650
+liteway,pamap2,sctm elu,activations,LUT,0,10923,10923
+liteway,pamap2,attention 1x1,tail,CONV,2400,24912,24912
+liteway,pamap2,attention softmax,tail,SOFTMAX,0,52140,52140
+liteway,pamap2,attention mul,tail,MUL,0,128690,128690
+liteway,pamap2,pool attention avgpool,pool,AVGPOOL,0,20383,20383
+liteway,pamap2,classifier,head,FC,416,677,677
+liteway_fold,pamap2,stem1 dw k5 /2,per-axis,DW,39000,987163,987163
+liteway_fold,pamap2,stem1 pw 1x1 mult4 folded,per-axis,DW,31200,3078227,3078227
+liteway_fold,pamap2,stem1 leaky_relu,activations,LEAKYRELU,0,636392,636392
+liteway_fold,pamap2,stem1 shortcut dw 1x1 /2 mult4 folded,shortcuts,DW,31200,3078207,3078207
+liteway_fold,pamap2,stem1 add,shortcuts,ADD,0,3959286,3959286
+liteway_fold,pamap2,stem2 dw k5 /2,per-axis,DW,78000,1794358,1794358
+liteway_fold,pamap2,stem2 pw 1x1,per-axis,CONV,124800,2060859,2060859
+liteway_fold,pamap2,stem2 leaky_relu,activations,LEAKYRELU,0,636392,636392
+liteway_fold,pamap2,stem2 shortcut 1x1 /2,shortcuts,CONV,124800,2145879,2145879
+liteway_fold,pamap2,stem2 add,shortcuts,ADD,0,3959288,3959288
+liteway_fold,pamap2,block0 dw k5,per-axis,DW,156000,3538134,3538134
+liteway_fold,pamap2,block1 dw k5,per-axis,DW,156000,3538134,3538134
+liteway_fold,pamap2,block2 dw k5,per-axis,DW,156000,3538134,3538134
+liteway_fold,pamap2,block3 dw k5,per-axis,DW,156000,3538138,3538138
+liteway_fold,pamap2,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,422207,422207
+liteway_fold,pamap2,sctm dw k5,fusion,DW,156000,3538138,3538138
+liteway_fold,pamap2,sctm gelu,activations,LUT,0,280917,280917
+liteway_fold,pamap2,sctm pw 416->16 (on h),fusion,CONV,499200,880652,880652
+liteway_fold,pamap2,sctm pw 416->16 (on x),fusion,CONV,499200,880653,880653
+liteway_fold,pamap2,sctm elu,activations,LUT,0,10917,10917
+liteway_fold,pamap2,attention 1x1,tail,CONV,2400,24912,24912
+liteway_fold,pamap2,attention softmax,tail,SOFTMAX,0,52142,52142
+liteway_fold,pamap2,attention mul,tail,MUL,0,128690,128690
+liteway_fold,pamap2,pool attention avgpool,pool,AVGPOOL,0,20381,20381
+liteway_fold,pamap2,classifier,head,FC,416,681,681

@@ -22,6 +22,7 @@ from tqdm.auto import tqdm
 
 from .metrics import macro_f1, per_class_f1
 from .model import count_parameters
+from .baselines.random_forest import RandomForestHAR
 from .registry import build_model
 
 
@@ -225,6 +226,18 @@ def train_fold(
     return best_epoch, epochs_run, history
 
 
+def fit_forest(model: RandomForestHAR, loaders, seed: int) -> tuple[int, int, list[dict]]:
+    """Fit the random forest on every training window of the fold (validation windows stay unused, as there is no
+    early stopping). The seed of the run seeds the forest. Returns the same triple as train_fold."""
+    xs, ys = [], []
+    for labels, inputs in loaders["train"]:
+        xs.append(inputs.numpy())
+        ys.append(labels.numpy())
+    model.forest.set_params(random_state=seed)
+    model.fit(np.concatenate(xs), np.concatenate(ys))
+    return 0, 1, [{"epoch": 1, "n_nodes": model.n_nodes}]
+
+
 def _load_previous(path: Path, cfg: TrainConfig, override: bool) -> dict[int, dict]:
     if override or not path.exists():
         return {}
@@ -316,10 +329,14 @@ def _run_folds(cfg: TrainConfig, data, run_dir: Path, device, splits, override, 
         model = build_model(cfg.model, T, D, data.n_classes)
         params = count_parameters(model)
         log(f"fold {index}: {cfg.model}, T={T}, D={D}, C={data.n_classes}, {params} params, {device}")
-        best_epoch, epochs_run, history = train_fold(
-            model, loaders, cfg, data.n_classes, weights, device,
-            lambda message, echo=True, i=index: log(f"fold {i}: {message}", echo=echo),
-        )
+        if isinstance(model, RandomForestHAR):
+            best_epoch, epochs_run, history = fit_forest(model, loaders, cfg.seed)
+            log(f"fold {index}: forest with {model.n_nodes} nodes")
+        else:
+            best_epoch, epochs_run, history = train_fold(
+                model, loaders, cfg, data.n_classes, weights, device,
+                lambda message, echo=True, i=index: log(f"fold {i}: {message}", echo=echo),
+            )
 
         val = evaluate(model, loaders["val"], data.n_classes, device)
         test = evaluate(model, loaders["test"], data.n_classes, device)

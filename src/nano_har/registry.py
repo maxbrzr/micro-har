@@ -2,29 +2,40 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 
 import torch.nn as nn
 
-from .config import NanoHARConfig
-
-from .baselines import CNNHAR, LITEWAYLightClassifier
+from .config import NanoHARConfig, micro_har_config
+from .baselines import CNNHAR, LITEWAYClassifier, LITEWAYLightClassifier, RandomForestHAR, TinierHARClassifier
+from .micro_har import MicroHAR
 from .model import NanoHAR
 
 # Each builder takes (n_timesteps, n_channels, n_classes).
 MODELS: dict[str, Callable[[int, int, int], nn.Module]] = {
     "cnn-har": lambda T, D, C: CNNHAR(D, C),
     "liteway-light": lambda T, D, C: LITEWAYLightClassifier(D, C, T),
+    "liteway": lambda T, D, C: LITEWAYClassifier(D, C, T),
+    "tinierhar": lambda T, D, C: TinierHARClassifier(D, C, T),
+    "random-forest": lambda T, D, C: RandomForestHAR(D, C, T),  # fitted, not trained (train.py)
     "nano-har": lambda T, D, C: NanoHAR(D, C, T),
+    "micro-har": lambda T, D, C: MicroHAR(D, C, T),
 }
+CONFIGURABLE = {"nano-har": NanoHAR, "micro-har": MicroHAR}
+
+
+def default_config(name: str) -> NanoHARConfig:
+    return micro_har_config() if name == "micro-har" else NanoHARConfig()
+
 
 def parse_model_spec(spec: str) -> tuple[str, dict]:
     """Split "nano-har+width=8,residual=false" into ("nano-har", {"width": 8, "residual": False})."""
     name, _, options = spec.partition("+")
     if name not in MODELS:
         raise ValueError(f"unknown model {name!r}; choose from {sorted(MODELS)}")
-    if options and name != "nano-har":
-        raise ValueError(f"{name} takes no options; only nano-har does")
-    defaults = NanoHARConfig()
+    if options and name not in CONFIGURABLE:
+        raise ValueError(f"{name} takes no options; only {' and '.join(CONFIGURABLE)} do")
+    defaults = default_config(name)
     overrides: dict = {}
     for option in filter(None, options.split(",")):
         key, sep, value = option.partition("=")
@@ -36,14 +47,14 @@ def parse_model_spec(spec: str) -> tuple[str, dict]:
             overrides[key] = value == "true"
         else:
             overrides[key] = type(getattr(defaults, key))(value)
-    NanoHARConfig(**overrides)  # runs the config's own validation
+    replace(defaults, **overrides)  # runs the config's own validation
     return name, overrides
 
 
 def canonical_model(spec: str) -> str:
     """One spelling per architecture (sorted options, defaults dropped), so runs and folders line up."""
     name, overrides = parse_model_spec(spec)
-    defaults = NanoHARConfig()
+    defaults = default_config(name)
     kept = {k: v for k, v in sorted(overrides.items()) if v != getattr(defaults, k)}
     options = ",".join(f"{k}={str(v).lower()}" for k, v in kept.items())
     return f"{name}+{options}" if options else name
@@ -52,5 +63,5 @@ def canonical_model(spec: str) -> str:
 def build_model(spec: str, n_timesteps: int, n_channels: int, n_classes: int) -> nn.Module:
     name, overrides = parse_model_spec(spec)
     if overrides:
-        return NanoHAR(n_channels, n_classes, n_timesteps, **overrides)
+        return CONFIGURABLE[name](n_channels, n_classes, n_timesteps, **overrides)
     return MODELS[name](n_timesteps, n_channels, n_classes)

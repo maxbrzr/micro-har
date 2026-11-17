@@ -56,6 +56,13 @@ VARIANTS = [
     {"fine_blocks": 1, "early_short": True},
     {"max_fused": 32.0},
     {"max_fused": 32.0, "residual": False, "fine_blocks": 1},
+    {"relu_mid": True},
+    {"stem_shortcuts": "stem1"},
+    {"stem_shortcuts": "stem2"},
+    {"stem_shortcuts": "none", "stem1_linear": True},
+    {"residual": False, "stem_act": "leaky"},
+    {"residual": False, "stem1_linear": True, "relu_mid": True},
+    {"relu_mid": True, "max_fused": 48.0, "fine_blocks": 1, "fine_mix": True, "n_strides": 4},
 ]
 
 
@@ -490,6 +497,48 @@ def test_fine_block_can_pass_its_input_through():
         model.encoder[2].bn.bias.fill_(-1.0)     # ReLU(BN(0)) = 0, so the block passes its input through
         h = torch.randn(2, 8, 38, 9)
         assert torch.allclose(model.encoder[2](h), h)
+
+
+def test_relu_mid_moves_the_relu_and_keeps_the_cost():
+    torch.manual_seed(0)
+    model = NanoHAR(9, 6, 150, relu_mid=True).eval()
+    block = model.encoder[2]                                              # strided mixing block
+    assert block.dw_bn is not None
+    with torch.no_grad():
+        out = block(torch.randn(2, 8, 38, 9))
+    assert (out < 0).any()                                                # signed output: no ReLU at the end
+    base = NanoHAR(9, 6, 150)
+    assert count_parameters(model) == count_parameters(base)              # the extra BN folds away
+    assert _counted_macs(model, 150, 9) == _counted_macs(base, 150, 9)
+    assert count_parameters(model, include_bn=True) > count_parameters(base, include_bn=True)
+
+
+def test_stem_shortcuts_can_be_dropped_one_at_a_time():
+    base = NanoHAR(9, 6, 150)
+    assert base.encoder[0].shortcut is not None and base.encoder[1].shortcut is not None
+    one = NanoHAR(9, 6, 150, stem_shortcuts="stem2")
+    assert one.encoder[0].shortcut is None and one.encoder[1].shortcut is not None
+    assert count_parameters(base) - count_parameters(one) == 4                  # 1 -> 4 maps, 1x1
+    none = NanoHAR(9, 6, 150, stem_shortcuts="none")
+    assert count_parameters(none) == count_parameters(NanoHAR(9, 6, 150, residual=False))
+    with pytest.raises(ValueError):
+        NanoHARConfig(residual=False, stem_shortcuts="stem1")
+    with pytest.raises(ValueError):
+        NanoHARConfig(stem_shortcuts="first")
+
+
+def test_stem_activation_options():
+    torch.manual_seed(0)
+    linear = NanoHAR(9, 6, 150, stem1_linear=True, residual=False).eval()
+    assert isinstance(linear.encoder[0].act, nn.Identity)
+    with torch.no_grad():
+        assert (linear.encoder[0](torch.randn(2, 1, 150, 9)) < 0).any()           # signed stem 1 output
+    leaky = NanoHAR(9, 6, 150, stem_act="leaky")
+    assert isinstance(leaky.encoder[0].act, nn.LeakyReLU) and isinstance(leaky.encoder[1].act, nn.LeakyReLU)
+    assert isinstance(leaky.encoder[2].act, nn.ReLU)                            # mixing blocks keep ReLU
+    assert count_parameters(leaky) == count_parameters(NanoHAR(9, 6, 150))
+    with pytest.raises(ValueError):
+        NanoHARConfig(stem_act="gelu")
 
 
 def test_fine_mix_needs_fine_blocks():
