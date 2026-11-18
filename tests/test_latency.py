@@ -95,12 +95,12 @@ def test_estimates_reproduce_the_measured_model_latency():
     with (MCU / "results" / "nrf5340_cmsisnn_ops.csv").open() as f:
         for r in csv.DictReader(f):
             o = ops[(r["model"], r["dataset"], r["name"])]
-            if o.model == "probe":
+            if o.model in ("probe", "king"):  # King's measurements used the buggy FC (findings 8.3)
                 continue
             op = latency.Op(**{k: v for k, v in vars(o).items() if k in names})
             totals[(o.model, o.dataset)][0] += int(r["median_cycles"])
             totals[(o.model, o.dataset)][1] += latency.cycles(op)
-    assert len(totals) == 20
+    assert len(totals) == 16
     for (model, ds), (measured, predicted) in totals.items():
         assert abs(predicted / measured - 1) < 0.12, (model, ds, measured, predicted)
 
@@ -110,3 +110,29 @@ def test_folded_export_is_faster_and_nano_har_beats_liteway():
         nh = latency.nano_har_ms(ds.T, ds.C, ds.K)
         assert nh < latency.nano_har_ms(ds.T, ds.C, ds.K, fold=False)
         assert nh < latency.liteway_ms(ds.T, ds.C, ds.K)
+
+
+def test_estimates_match_the_held_out_measurements():
+    """MicroHAR, LITEWAY-Light (both layouts), and CNN-HAR measured on all datasets (findings 8.4, 8.5)."""
+    from nano_har.benchmark import DATASETS
+    cyc = {}
+    for name in ("nrf5340_cmsisnn_micro.csv", "nrf5340_cmsisnn_baselines.csv"):
+        with (MCU / "results" / name).open() as f:
+            cyc.update({(r["model"], r["dataset"], r["name"]): int(r["median_cycles"]) for r in csv.DictReader(f)})
+    models = {
+        "microhar": lambda d: latency.micro_har_ops(d.T, d.C, d.K),
+        "lwlight_fold": lambda d: latency.liteway_ops(d.T, d.C, d.K, fold=True),
+        "lwlight": lambda d: latency.liteway_ops(d.T, d.C, d.K, fold=False),
+        "cnnhar": lambda d: latency.cnn_har_ops(d.T, d.C, d.K),
+    }
+    n = 0
+    for model, ops_of in models.items():
+        for d in DATASETS:
+            ops = ops_of(d)
+            if not all((model, d.id, o.name) in cyc for o in ops):
+                continue
+            measured = sum(cyc[(model, d.id, o.name)] for o in ops)
+            predicted = sum(latency.cycles(o) for o in ops)
+            assert abs(predicted / measured - 1) < 0.16, (model, d.id, measured, predicted)
+            n += 1
+    assert n == 54

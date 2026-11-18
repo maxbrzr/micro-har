@@ -33,9 +33,13 @@ def _out_len(t: int, k: int, stride: int) -> int:
 
 def nano_har(T: int, D: int, C: int, config: NanoHARConfig | None = None, **overrides) -> Cost:
     """Parameters (BN excluded) and MACs of `nano_har.NanoHAR` for one window (max pooling is free)."""
-    cfg = replace(config or NanoHARConfig(), **overrides).resolve(T, D)
+    cfg = replace(config or NanoHARConfig(), **overrides)
+    D_in, D = D, cfg.encoded_channels(D)
+    cfg = cfg.resolve(T, D)
     c1, c2, k, r = cfg.stem_width, cfg.width, cfg.kernel, cfg.virtual_sensors
     p = m = 0
+    if D < D_in:                                            # 0 input projection D_in -> D, every time step
+        p += D_in * D;              m += D_in * D * T
 
     t = _out_len(T, k, 2)                                   # 1 stem 1
     shortcut = int(cfg.stem_shortcut(1))

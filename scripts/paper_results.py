@@ -1,11 +1,15 @@
 """Results figure and table for the MicroHAR paper.
 
 Collects, for each benchmark dataset and model, pooled macro-F1 over the finished seeds, parameters and MACs
-(nano_har.cost, BatchNorm excluded), and MCU latency estimated with the per-kernel latency model
-(nano_har.latency, nRF5340 with CMSIS-NN, kernels only, the same estimate for every model). Writes
+(nano_har.cost, BatchNorm excluded), MCU latency estimated with the per-kernel latency model
+(nano_har.latency, kernels only), and the measured latency of the complete int8 TFLM deployment on the nRF5340
+(mcu/tflm_results, shown in the figure). Writes
 
-    <paper>/figures/results.pdf     2 rows x 8 datasets; per dataset: macro-F1, MACs, parameters, latency
+    <paper>/figures/results.pdf     2 rows x 8 datasets; per dataset: macro-F1, measured latency, peak RAM
     <paper>/tables/results.tex      macro-F1 per dataset with the paired subject bootstrap against the baseline
+    <paper>/tables/summary.tex      one row per model: mean macro-F1, cost as geometric mean relative to the baseline,
+                                    datasets that fit and meet the budget
+    <paper>/figures/pareto.pdf      macro-F1 difference against relative latency and peak RAM, Pareto fronts
     <paper>/figures/results.csv     every number in the figure
     <paper>/variables.tex           every number the text uses, as \\nv{key}
 
@@ -18,6 +22,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
+from dataclasses import replace
 from pathlib import Path
 
 import matplotlib
@@ -40,17 +46,48 @@ MODELS = {"liteway-light": "LITEWAY-Light", "micro-har": "MicroHAR"}
 COST = {"liteway-light": cost.liteway_light, "micro-har": cost.micro_har}
 LATENCY = {"liteway-light": latency_model.liteway_ms, "micro-har": latency_model.micro_har_ms}
 # Every model of the results figure (Sec. 5.2 baselines), in plotting order. Models without code yet (random forest,
-# TinierHAR) or without runs are shown as pending, a missing cost model or latency estimate as n/a. CNN-HAR has no
-# latency estimate: its LocalResponseNorm has no int8 kernel. The table and the text compare MODELS only.
+# TinierHAR) or without runs are shown as pending, a missing cost model or latency estimate as n/a. CNN-HAR's
+# estimate leaves out LocalResponseNorm (no int8 kernel), a lower bound. The table and the text compare MODELS only.
 FIGURE_MODELS = {"random-forest": "Random forest", "cnn-har": "CNN-HAR", "tinierhar": "TinierHAR",
                  "liteway": "LITEWAY", "liteway-light": "LITEWAY-Light", "micro-har": "MicroHAR"}
 COST["cnn-har"] = cost.cnn_har
 COST["tinierhar"] = cost.tinierhar
 COST["liteway"] = cost.liteway
+LATENCY["cnn-har"] = latency_model.cnn_har_ms
 # Arrows: higher is better (F1), lower is better (costs). The row labels are rotated by 90 degrees, so a right
 # arrow points up and a left arrow points down.
-METRICS = [("f1", r"Macro-F1 (%) $\rightarrow$"), ("macs", r"MACs $\leftarrow$"), ("params", r"Params $\leftarrow$"),
-           ("latency", r"Est. latency (ms) $\leftarrow$")]
+METRICS = [("f1", r"Macro-F1 (%) $\rightarrow$"), ("latency_tflm", r"Latency (ms) $\leftarrow$"),
+           ("ram_tflm", r"Peak RAM (KB) $\leftarrow$")]
+# Board limits drawn into the cost panels: the real-time budget (half of the 3 s window, Sec. 5.4) and the tensor
+# arena of HARena's firmware (what a model can use of the 512 KB of RAM).
+BUDGET_MS = 1500.0
+# Measured latency of the complete int8 TFLM deployment on the nRF5340 (mcu/tflm/run.py, findings 8.6). The latency
+# model estimate ("latency") stays in the CSV and the text's kernel-level ratios.
+TFLM_RESULTS = Path(__file__).resolve().parents[1] / "mcu" / "tflm_results" / "main" / "experiments"
+
+
+def tflm_result(model: str, dataset: str) -> dict:
+    """Mean ms, used arena (KB), flash (KB) and status; status "does not fit" when the deployment exceeds the board's RAM or
+    flash, "n/a" without a deployment."""
+    path = TFLM_RESULTS / model / f"{dataset}.json"
+    out = dict(latency_tflm=np.nan, ram_tflm=np.nan, flash_tflm=np.nan, tflm_status="n/a")
+    if not path.exists():
+        return out
+    r = json.loads(path.read_text())
+    if r.get("status") in ("runs_within_window", "runs_slower_than_window"):
+        return dict(latency_tflm=r["mean_ms"], ram_tflm=r["memory"]["tensor_arena_used_bytes"] / 1024,
+                    flash_tflm=r["flash_bytes"] / 1024, tflm_status="ok")
+    return {**out, "tflm_status": "does not fit" if r.get("status") == "memory_does_not_fit" else "n/a"}
+
+
+def arena_capacity_kb() -> float:
+    """Tensor arena of HARena's firmware, the RAM limit of the figure (the builds differ by a few bytes of alignment,
+    the smallest counts)."""
+    caps = {json.loads(p.read_text())["memory"]["tensor_arena_capacity_bytes"]
+            for p in TFLM_RESULTS.glob("*/*.json") if (json.loads(p.read_text()).get("memory") or {}).get("tensor_arena_capacity_bytes")}
+    if max(caps) - min(caps) > 1024:
+        raise SystemExit(f"arena capacity differs between builds: {caps}")
+    return min(caps) / 1024
 
 
 def human(x: float) -> str:
@@ -81,6 +118,31 @@ def load_runs(runs_dir: Path, model: str, dataset: str, seeds: list[int]) -> lis
     return runs
 
 
+def align_subjects(reference: list[Run], runs: list[Run], label: str) -> list[Run]:
+    """Rename subjects of `runs` to the reference ids when a dataset was re-downloaded with renumbered subjects.
+
+    Subjects are matched by their test windows per class (the row sums of the confusion matrix); the match must be
+    one to one. Under leave-one-subject-out the test windows are then identical, only the validation subject of a
+    fold may differ (it is chosen by id). Prints a note so the result can be rerun cleanly.
+    """
+    support = lambda cm: tuple(cm.sum(1).tolist())  # noqa: E731
+    ref = {support(cm): s for s, cm in reference[0].cms.items()}
+    if set(reference[0].cms) == set(runs[0].cms) and all(
+            support(cm) == support(reference[0].cms[s]) for s, cm in runs[0].cms.items()):
+        return runs
+    if len(ref) != len(reference[0].cms):
+        return runs  # supports not unique, leave it to check_comparable
+    out = []
+    for run in runs:
+        own = {support(cm): s for s, cm in run.cms.items()}
+        if set(own) != set(ref) or len(own) != len(run.cms):
+            return runs
+        out.append(replace(run, cms={ref[k]: run.cms[s] for k, s in own.items()}))
+    print(f"note: {label} subjects renumbered since the baseline runs, aligned by their test windows "
+          f"(validation subjects per fold may differ; rerun the baseline for an exact pairing)")
+    return out
+
+
 def collect(runs_dir: Path, seeds: list[int], baseline: str, n_boot: int):
     rows, comparisons = [], {}
     for ds in DATASETS:
@@ -94,8 +156,12 @@ def collect(runs_dir: Path, seeds: list[int], baseline: str, n_boot: int):
                 "f1_sd": 100 * np.std(scores, ddof=1) if len(scores) > 1 else np.nan,
                 "macs": c.macs if c else np.nan, "params": c.params if c else np.nan,
                 "latency": LATENCY[m](ds.T, ds.C, ds.K) if m in LATENCY else np.nan,
+                **tflm_result(m, ds.id),
             })
         if all(runs[m] for m in MODELS):
+            for m in MODELS:
+                if m != baseline:
+                    runs[m] = align_subjects(runs[baseline], runs[m], f"{ds.id} {m}")
             check_comparable([r for m in MODELS for r in runs[m]])
             comparisons[ds.id] = {
                 m: paired_bootstrap([r.cms for r in runs[baseline]], [r.cms for r in runs[m]], n_boot)
@@ -108,10 +174,11 @@ def plot(rows: list[dict], out: Path) -> None:
     sns.set_theme(style="ticks", context="paper", font_scale=0.62)
     palette = dict(zip(FIGURE_MODELS, sns.color_palette(["#d4d4d4", "#a8a8a8", "#7c7c7c", "#c7d6ea", "#8eaad0", "#e08a3c"])))
     n_cols, n_rows = 8, len(DATASETS) // 8
-    fig = plt.figure(figsize=(7.0, 5.6))
+    fig = plt.figure(figsize=(7.0, 4.6))
     outer = fig.add_gridspec(n_rows, n_cols, hspace=0.16, wspace=0.55)
     by = {(r["dataset"], r["model"]): r for r in rows}
     models = list(FIGURE_MODELS)
+    limits = {"latency_tflm": BUDGET_MS, "ram_tflm": arena_capacity_kb()}
     for i, ds in enumerate(DATASETS):
         inner = outer[i // n_cols, i % n_cols].subgridspec(len(METRICS), 1, hspace=0.12)
         for j, (key, label) in enumerate(METRICS):
@@ -119,9 +186,9 @@ def plot(rows: list[dict], out: Path) -> None:
             values = [by[(ds.id, m)][key] for m in models]
             errors = [by[(ds.id, m)]["f1_sd"] if key == "f1" else np.nan for m in models]
             finite = [v for v in values if np.isfinite(v)]
-            top = max(finite) if finite else 1.0
-            # Cost panels span CNN-HAR (tens of thousands of parameters) and MicroHAR (about one thousand): log axis.
-            log = key != "f1" and len(finite) > 1 and top / min(finite) > 10
+            top = max(finite + [limits.get(key, 0)]) if finite else 1.0
+            # Cost panels span CNN-HAR (tens of thousands of parameters) and MicroHAR (about one thousand): log axis, always.
+            log = key != "f1" and len(finite) > 1
             low = min(finite) / 4 if log else 0
             if log:
                 ax.set_yscale("log")
@@ -133,8 +200,11 @@ def plot(rows: list[dict], out: Path) -> None:
                     ax.text(x, low * 1.3 if log else (v * 0.04 if key != "f1" else 2), text, rotation=90, ha="center", va="bottom",
                             fontsize=3.6)
                 else:
-                    ax.text(x, low * 1.3 if log else top * 0.05, "pending" if key == "f1" else "n/a", rotation=90, ha="center",
+                    note = "pending" if key == "f1" else by[(ds.id, m)]["tflm_status"]
+                    ax.text(x, low * 1.3 if log else top * 0.05, note, rotation=90, ha="center",
                             va="bottom", fontsize=3.6, color="0.45")
+            if key in limits:
+                ax.axhline(limits[key], color="#b2182b", linewidth=0.5, linestyle=(0, (3, 2)), zorder=0)
             ax.set_xlim(-0.6, len(models) - 0.4)
             ax.set_ylim(low, 100 if key == "f1" else top * (3 if log else 1.15))
             ax.set_xticks([])
@@ -157,6 +227,150 @@ def plot(rows: list[dict], out: Path) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out)
     plt.close(fig)
+
+
+COST_KEYS = ("params", "macs", "latency_tflm", "ram_tflm", "flash_tflm")
+# Reference of the summary table and the Pareto figure: costs of every other model as multiples of MicroHAR's on the
+# same datasets (MicroHAR fits on all of them).
+REFERENCE = "micro-har"
+
+
+def geomean(xs) -> float:
+    xs = list(xs)
+    return float(np.exp(np.mean(np.log(xs)))) if xs else np.nan
+
+
+def relative(rows: list[dict], reference: str) -> dict:
+    """Per model and cost: geometric mean over datasets of cost / reference cost on the same dataset, over the datasets
+    on which both have the value (deployment costs: where the model fits). The reference itself gets its absolute
+    geometric mean. Also the mean macro-F1 difference to the reference and the per-dataset points of the figure."""
+    by = {(r["dataset"], r["model"]): r for r in rows}
+    out = {}
+    for m in FIGURE_MODELS:
+        stats = {}
+        for key in COST_KEYS:
+            pairs = [(by[(d.id, m)][key], by[(d.id, reference)][key]) for d in DATASETS
+                     if np.isfinite(by[(d.id, m)][key]) and np.isfinite(by[(d.id, reference)][key])]
+            stats[key] = geomean(a for a, _ in pairs) if m == reference else geomean(a / b for a, b in pairs)
+            stats[f"{key}/n"] = len(pairs)
+            stats[f"{key}/points"] = [(d.id, by[(d.id, m)][key] / by[(d.id, reference)][key],
+                                       by[(d.id, m)]["f1"] - by[(d.id, reference)]["f1"]) for d in DATASETS
+                                      if np.isfinite(by[(d.id, m)][key]) and np.isfinite(by[(d.id, reference)][key])
+                                      and np.isfinite(by[(d.id, m)]["f1"]) and np.isfinite(by[(d.id, reference)]["f1"])]
+        f1 = [by[(d.id, m)]["f1"] for d in DATASETS]
+        stats["f1"] = float(np.mean(f1)) if all(np.isfinite(f1)) else np.nan
+        stats["delta"] = stats["f1"] - float(np.mean([by[(d.id, reference)]["f1"] for d in DATASETS]))
+        fit = [by[(d.id, m)] for d in DATASETS if by[(d.id, m)]["tflm_status"] == "ok"]
+        deployed = any(by[(d.id, m)]["tflm_status"] != "n/a" for d in DATASETS)
+        stats["fit"] = len(fit) if deployed else np.nan
+        stats["budget"] = sum(r["latency_tflm"] <= BUDGET_MS for r in fit) if deployed else np.nan
+        out[m] = stats
+    return out
+
+
+def front(points: dict[str, tuple[float, float]]) -> list[str]:
+    """Models on the Pareto front of (cost, macro-F1): no other model is at most as costly and at least as accurate,
+    and strictly better in one of the two."""
+    return [m for m, (c, f) in points.items()
+            if not any((c2 <= c and f2 >= f) and (c2 < c or f2 > f) for m2, (c2, f2) in points.items() if m2 != m)]
+
+
+def summary(rows: list[dict], reference: str, out: Path) -> None:
+    """tables/summary.tex: one row per model. Mean macro-F1 over the 16 datasets (once all are finished). Costs as the
+    geometric mean over datasets, absolute for the reference (MicroHAR, deployed on every dataset) and relative to
+    it for every other model, on the datasets where that model fits. Fits and In time: datasets on which the
+    deployment fits the board and also meets the real-time budget. Bold: best per column."""
+    n = len(DATASETS)
+    stats = relative(rows, reference)
+    absolute = {"params": human, "macs": human, "latency_tflm": lambda x: f"{x:.1f}" if x < 100 else f"{x:,.0f}",
+                "ram_tflm": lambda x: f"{x:.1f}" if x < 100 else f"{x:.0f}", "flash_tflm": lambda x: f"{x:.0f}"}
+
+    def ratio(x: float) -> str:
+        return f"{x:.2f}$\\times$" if x < 10 else f"{x:.0f}$\\times$"
+
+    cols = [("F1", "f1", max), ("Params", "params", min), ("MACs", "macs", min), ("Lat.", "latency_tflm", min),
+            ("RAM", "ram_tflm", min), ("Flash", "flash_tflm", min), ("Fits", "fit", max), ("In time", "budget", max)]
+    # Compare in units of the reference: 1 for the reference itself.
+    unit = lambda m, key: 1.0 if (m == reference and key in COST_KEYS) else stats[m][key]  # noqa: E731
+    lines = []
+    for m, name in FIGURE_MODELS.items():
+        cells = []
+        for _, key, better in cols:
+            x = stats[m][key]
+            if not np.isfinite(x):
+                cells.append("pending" if key == "f1" else "--")
+                continue
+            if key in COST_KEYS:
+                text = (absolute[key](x) if m == reference else ratio(x)).replace(",", "{,}")
+            else:
+                text = f"{x:.1f}" if key == "f1" else f"{x:.0f}"
+            values = [unit(o, key) for o in FIGURE_MODELS if np.isfinite(stats[o][key])]
+            best = better(values)
+            cells.append(f"\\textbf{{{text}}}" if np.isclose(unit(m, key), best, rtol=1e-9) else text)
+        lines.append(f"    {name} & " + " & ".join(cells) + " \\\\")
+    out.write_text("\n".join([
+        "% Generated by nano-har/scripts/paper_results.py. Do not edit by hand.",
+        "\\begin{tabular*}{\\linewidth}{@{\\extracolsep{\\fill}}lrrrrrrrr@{}}",
+        "  \\toprule",
+        f"  & & & & \\multicolumn{{3}}{{c}}{{nRF5340}} & \\multicolumn{{2}}{{c}}{{of {n}}} \\\\",
+        "  \\cmidrule(lr){5-7}\\cmidrule(l){8-9}",
+        "  Model & " + " & ".join(h for h, *_ in cols) + " \\\\",
+        "  \\midrule",
+        *lines,
+        "  \\bottomrule",
+        "\\end{tabular*}",
+        "",
+    ]))
+
+
+def pareto(rows: list[dict], reference: str, out: Path) -> dict[str, list[str]]:
+    """figures/pareto.pdf: macro-F1 difference against latency and against peak RAM, both relative to the reference
+    on the same dataset. Small points: one per model and dataset where the model fits and its runs are finished.
+    Large markers: geometric mean of the cost ratio and mean F1 difference over those datasets. Dotted: Pareto front of
+    the large markers. Returns the front members per cost."""
+    stats = relative(rows, reference)
+    palette = dict(zip(FIGURE_MODELS, sns.color_palette(["#d4d4d4", "#a8a8a8", "#7c7c7c", "#c7d6ea", "#8eaad0", "#e08a3c"])))
+    sns.set_theme(style="ticks", context="paper", font_scale=0.62)
+    fig, axes = plt.subplots(1, 2, figsize=(3.4, 1.75), sharey=True)
+    fronts = {}
+    for ax, (key, label) in zip(axes, (("latency_tflm", "Latency"), ("ram_tflm", "Peak RAM"))):
+        agg = {}
+        for m in FIGURE_MODELS:
+            pts = stats[m][f"{key}/points"]
+            if not pts:
+                continue
+            xs, ys = [p[1] for p in pts], [p[2] for p in pts]
+            ax.scatter(xs, ys, s=4, color=palette[m], edgecolor="black", linewidth=0.15, alpha=0.75, zorder=2)
+            agg[m] = (geomean(xs), float(np.mean(ys)))
+        members = front(agg)
+        fronts[key] = members
+        line = sorted(agg[m] for m in members)
+        if len(line) > 1:
+            ax.plot(*zip(*line), color="black", linewidth=0.5, linestyle=(0, (1, 1.5)), zorder=1)
+        for m, (x, y) in agg.items():
+            ax.scatter([x], [y], s=26, marker="D", color=palette[m], edgecolor="black",
+                       linewidth=0.8 if m in members else 0.3, zorder=3)
+        ax.axhline(0, color="0.7", linewidth=0.4, zorder=0)
+        ax.axvline(1, color="0.7", linewidth=0.4, zorder=0)
+        ax.set_xscale("log")
+        low, high = ax.get_xlim()
+        ticks = (1, 2, 3, 4, 5, 10) if high / low < 12 else (0.1, 0.25, 0.5, 1, 2, 5, 10, 25, 50, 100)
+        ax.xaxis.set_major_locator(matplotlib.ticker.FixedLocator([t for t in ticks if low <= t <= high]))
+        ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda x, _: f"{x:g}$\\times$"))
+        ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+        ax.set_xlabel(f"{label} relative to {FIGURE_MODELS[reference]} $\\leftarrow$", fontsize=5.5, labelpad=1.5)
+        ax.tick_params(labelsize=5, length=1.5, pad=1)
+        sns.despine(ax=ax)
+    axes[0].set_ylabel("Macro-F1 difference (points) $\\rightarrow$", fontsize=5.5, labelpad=1.5)
+    shown = [m for m in FIGURE_MODELS if stats[m]["latency_tflm/points"] or stats[m]["ram_tflm/points"]]
+    handles = [matplotlib.lines.Line2D([], [], marker="D", linestyle="", markersize=3.5, markerfacecolor=palette[m],
+                                       markeredgecolor="black", markeredgewidth=0.3, label=FIGURE_MODELS[m]) for m in shown]
+    fig.legend(handles=handles, loc="upper center", ncol=len(shown), frameon=False, fontsize=5.5,
+               bbox_to_anchor=(0.5, 1.0), handletextpad=0.2, columnspacing=0.8)
+    fig.subplots_adjust(left=0.13, right=0.98, top=0.88, bottom=0.2, wspace=0.12)
+    fig.savefig(out)
+    plt.close(fig)
+    return fronts
 
 
 def table(rows: list[dict], comparisons: dict, baseline: str, out: Path) -> None:
@@ -213,7 +427,7 @@ def fmt_k(x: float) -> str:
     return f"{x / 1e6:.2f}M" if x >= 1e6 else f"{x / 1e3:.1f}k"
 
 
-def variables(rows: list[dict], comparisons: dict, baseline: str, out: Path) -> None:
+def variables(rows: list[dict], comparisons: dict, baseline: str, fronts: dict[str, list[str]], out: Path) -> None:
     """Every number the paper text uses, as \\nv{key}. Undefined keys render as a red ?? (see sigconf.tex)."""
     v: dict[str, str] = {}
     by = {(r["dataset"], r["model"]): r for r in rows}
@@ -270,6 +484,10 @@ def variables(rows: list[dict], comparisons: dict, baseline: str, out: Path) -> 
         significant = [d for d in done if p_values[d] < 0.05]
         names = {ds.id: ds.name for ds in DATASETS}
         v["n/significant"] = str(len(significant))
+        v["n/nonsignificant"] = str(len(done) - len(significant))
+        for m in MODELS:  # spread over seeds, mean over datasets
+            v[f"mean/{short[m]}/sd"] = f"{np.mean([by[(d, m)]['f1_sd'] for d in done]):.1f}"
+        v["n/lower/sd"] = str(sum(by[(d, other)]["f1_sd"] < by[(d, baseline)]["f1_sd"] for d in done))
         v["significant/names"] = ", ".join(names[d] for d in significant) or "none"
         delta = {d: by[(d, other)]["f1"] - by[(d, baseline)]["f1"] for d in done}
         for sign, label in ((1, "wins"), (-1, "losses")):
@@ -288,6 +506,27 @@ def variables(rows: list[dict], comparisons: dict, baseline: str, out: Path) -> 
                 v[f"group/{label}/n"] = str(len(members))
                 v[f"group/{label}/wins"] = str(sum(delta[d] > 0 for d in members))
                 v[f"group/{label}/delta"] = f"${np.mean([delta[d] for d in members]):+.1f}$"
+
+    # Summary table and Pareto figure: geometric means relative to MicroHAR (REFERENCE), front members. gm/mh/... is
+    # MicroHAR relative to LITEWAY-Light, the inverse of gm/lw/... (same datasets, so exact).
+    rel = relative(rows, REFERENCE)
+    tags = {"liteway-light": "lw", "liteway": "lwfull", "tinierhar": "tinier", "cnn-har": "cnn"}
+    ratio_text = lambda x: f"{x:.2f}" if x < 10 else f"{x:.0f}"  # noqa: E731
+    for m, tag in tags.items():
+        for key, name in (("params", "params"), ("macs", "macs"), ("latency_tflm", "latency"), ("ram_tflm", "ram"),
+                          ("flash_tflm", "flash")):
+            if np.isfinite(rel[m][key]):
+                v[f"gm/{tag}/{name}"] = ratio_text(rel[m][key])
+                v[f"gm/{tag}/{name}/n"] = str(rel[m][f"{key}/n"])
+                if m == baseline:
+                    v[f"gm/mh/{name}"] = ratio_text(1 / rel[m][key])
+    for key, name in (("latency_tflm", "latency"), ("ram_tflm", "ram")):
+        members = fronts[key]
+        v[f"pareto/{name}/front"] = ", ".join(FIGURE_MODELS[m] for m in FIGURE_MODELS if m in members)
+        v[f"pareto/{name}/front/n"] = str(len(members))
+    v["pareto/models/n"] = str(sum(bool(rel[m]["latency_tflm/points"]) for m in FIGURE_MODELS))
+    v["board/arena/kb"] = f"{arena_capacity_kb():.0f}"
+    v["board/budget/s"] = f"{BUDGET_MS / 1000:.1f}"
 
     # Cost ratios over all datasets (costs do not need finished runs).
     names = {ds.id: ds.name for ds in DATASETS}
@@ -329,7 +568,9 @@ def main() -> None:
         writer.writerows(rows)
     plot(rows, args.paper_dir / "figures" / "results.pdf")
     table(rows, comparisons, args.baseline, args.paper_dir / "tables" / "results.tex")
-    variables(rows, comparisons, args.baseline, args.paper_dir / "variables.tex")
+    summary(rows, REFERENCE, args.paper_dir / "tables" / "summary.tex")
+    fronts = pareto(rows, REFERENCE, args.paper_dir / "figures" / "pareto.pdf")
+    variables(rows, comparisons, args.baseline, fronts, args.paper_dir / "variables.tex")
     print(f"{len(comparisons)} of {len(DATASETS)} datasets finished for every model: {', '.join(comparisons)}")
 
 

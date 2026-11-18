@@ -2,7 +2,7 @@
 
     uv run python mcu/paper_mcu.py --paper-dir ../NanoHAR
 
-Writes `variables-mcu.tex` (keys `mcu/...`, used as \\nv{mcu/...}) and `tables/kernels.tex`. Every number comes from
+Writes `variables-mcu.tex` (keys `mcu/...`, used as \\nv{mcu/...}), `tables/kernels.tex`, and `tables/deployment.tex`. Every number comes from
 mcu/results/*.csv (on-device cycles, nRF5340 application core at 128 MHz) and the fitted coefficients in
 src/nano_har/latency.py (refit with mcu/fit_latency.py --write).
 """
@@ -23,7 +23,6 @@ from nano_har import latency  # noqa: E402
 
 RESULTS = Path(__file__).parent / "results"
 MHZ = latency.CLOCK_MHZ
-VALIDATE = ("liteway", "nanohar")  # the models the paper validates the latency model on
 DATASETS = {"wisdm": "WISDM", "uci_har": "UCI-HAR", "hugadb": "HuGaDB", "pamap2": "PAMAP2"}
 
 # Kernel family -> (row label, what runs on the M33 in the toolchain we use).
@@ -34,8 +33,7 @@ KERNELS = [
     ("DW mult1", "Depthwise, multiplier 1", "\\texttt{arm\\_depthwise\\_conv\\_s8\\_opt}"),
     ("DW mult4k", "Depthwise, multiplier $4n$", "\\texttt{arm\\_depthwise\\_conv\\_s8}"),
     ("DW multX", "Depthwise, other multiplier", "\\texttt{arm\\_depthwise\\_conv\\_s8}"),
-    # FC is left out: the firmware passed the output count in the wrong field until 2026-11-17, so the FC
-    # measurements computed one output per row. Re-measure before adding it back.
+    ("FC", "Fully connected", "\\texttt{arm\\_fully\\_connected\\_s8}"),
     ("ADD", "Elementwise add", "\\texttt{arm\\_elementwise\\_add\\_s8}"),
     ("MUL", "Elementwise multiply", "\\texttt{arm\\_elementwise\\_mul\\_s8}"),
     ("MAXPOOL", "Max pooling", "\\texttt{arm\\_max\\_pool\\_s8}"),
@@ -60,34 +58,299 @@ def rows_of(path: Path) -> list[dict]:
     return list(csv.DictReader(path.open()))
 
 
+# Held-out models: (model in the CSV, operator list from the latency model, label for the per-model keys).
+HELD_OUT = [
+    ("microhar", lambda ds: latency.micro_har_ops(ds.T, ds.C, ds.K), "mh"),
+    ("lwlight_fold", lambda ds: latency.liteway_ops(ds.T, ds.C, ds.K, fold=True), "lwfold"),
+    ("lwlight", lambda ds: latency.liteway_ops(ds.T, ds.C, ds.K, fold=False), "lw"),
+    ("cnnhar", lambda ds: latency.cnn_har_ops(ds.T, ds.C, ds.K), "cnn"),
+]
+
+
+def validation(v: dict[str, str]) -> None:
+    """Held-out validation of the latency model on whole models the fit never saw: MicroHAR, LITEWAY-Light in the
+    deployment layout and as released, and CNN-HAR, on every dataset where all their operators were measured
+    (results/nrf5340_cmsisnn_micro.csv and _baselines.csv). Errors are prediction / measurement - 1."""
+    from nano_har.benchmark import DATASETS as ALL
+    cyc = {}
+    for name in ("nrf5340_cmsisnn_micro.csv", "nrf5340_cmsisnn_baselines.csv"):
+        cyc.update({(r["model"], r["dataset"], r["name"]): int(r["median_cycles"]) for r in rows_of(RESULTS / name)})
+    totals, op_err, n_ops = {}, [], 0
+    for model, ops_of, tag in HELD_OUT:
+        errs, measured_ms = [], {}
+        for ds in ALL:
+            ops = ops_of(ds)
+            if not all((model, ds.id, o.name) in cyc for o in ops):
+                continue
+            meas = [cyc[(model, ds.id, o.name)] for o in ops]
+            n_ops += len(ops)
+            op_err += [abs(latency.cycles(o) / m - 1) for o, m in zip(ops, meas)]
+            errs.append(sum(latency.cycles(o) for o in ops) / sum(meas) - 1)
+            measured_ms[ds.id] = sum(meas) / MHZ / 1e3
+        totals[tag] = (errs, measured_ms)
+        v[f"mcu/val/{tag}/n"] = str(len(errs))
+        v[f"mcu/val/{tag}/err/lo"] = f"{100 * min(errs):+.1f}".replace("-", "$-$")
+        v[f"mcu/val/{tag}/err/hi"] = f"{100 * max(errs):+.1f}".replace("-", "$-$")
+        v[f"mcu/val/{tag}/abserr/max"] = f"{100 * max(abs(e) for e in errs):.1f}"
+        v[f"mcu/val/{tag}/abserr/min"] = f"{100 * min(abs(e) for e in errs):.1f}"
+    all_errs = [abs(e) for errs, _ in totals.values() for e in errs]
+    v["mcu/heldout/n"] = fmt(n_ops, 0)
+    v["mcu/val/models/n"] = str(len(all_errs))
+    v["mcu/val/total/maxerr"] = pct(max(all_errs))
+    v["mcu/val/total/mederr"] = f"{100 * statistics.median(all_errs):.1f}"
+    v["mcu/val/op/mederr"] = f"{100 * statistics.median(op_err):.1f}"
+    # Measured against measured: MicroHAR and CNN-HAR relative to LITEWAY-Light in the deployment layout.
+    lw = totals["lwfold"][1]
+    names = {d.id: d.name for d in ALL}
+    for tag in ("mh", "cnn"):
+        r = {d: totals[tag][1][d] / lw[d] for d in totals[tag][1] if d in lw}
+        lo, hi = min(r, key=r.get), max(r, key=r.get)
+        v[f"mcu/meas/{tag}/lw/n"] = str(len(r))
+        v[f"mcu/meas/{tag}/lw/min"], v[f"mcu/meas/{tag}/lw/max"] = fmt(r[lo], 2), fmt(r[hi], 2)
+        v[f"mcu/meas/{tag}/lw/min/dataset"], v[f"mcu/meas/{tag}/lw/max/dataset"] = names[lo], names[hi]
+        v[f"mcu/meas/{tag}/lw/median"] = fmt(statistics.median(r.values()), 2)
+
+
+TFLM = Path(__file__).parent / "tflm_results"
+
+
+def tflm(v: dict[str, str]) -> None:
+    """Full TFLite Micro deployments (mcu/tflm/run.py with HARena's pipeline: int8, -Os, 128 MHz), all datasets.
+
+    Kernel-level latency for the overhead ratio: the operator lists measured in results/*_micro.csv (MicroHAR) and
+    *_baselines.csv (LITEWAY-Light as released, `lwlight`), which are the operators the export contains.
+    """
+    import json
+
+    from nano_har.benchmark import DATASETS as ALL
+    exp = TFLM / "main" / "experiments"
+    load = lambda m, d: json.loads((exp / m / f"{d}.json").read_text())  # noqa: E731
+    cyc = {}
+    for name in ("nrf5340_cmsisnn_micro.csv", "nrf5340_cmsisnn_baselines.csv"):
+        cyc.update({(r["model"], r["dataset"], r["name"]): int(r["median_cycles"]) for r in rows_of(RESULTS / name)})
+    names = {d.id: d.name for d in ALL}
+    ms, arena, flash, over = defaultdict(dict), defaultdict(dict), defaultdict(dict), defaultdict(dict)
+    for ds in ALL:
+        for tag, model, kmodel, ops in (
+                ("mh", "micro-har", "microhar", latency.micro_har_ops(ds.T, ds.C, ds.K)),
+                ("lw", "liteway-light", "lwlight", latency.liteway_ops(ds.T, ds.C, ds.K, fold=False))):
+            r = load(model, ds.id)
+            if r["status"] != "runs_within_window":
+                raise SystemExit(f"TFLM {model} {ds.id}: {r['status']}")
+            ms[tag][ds.id] = r["mean_ms"]
+            arena[tag][ds.id] = r["memory"]["tensor_arena_used_bytes"]
+            flash[tag][ds.id] = r["flash_bytes"]
+            if all((kmodel, ds.id, o.name) in cyc for o in ops):
+                over[tag][ds.id] = r["mean_ms"] / (sum(cyc[(kmodel, ds.id, o.name)] for o in ops) / MHZ / 1e3)
+    kb = lambda b: fmt(b / 1024, 1)  # noqa: E731
+    v["mcu/tflm/n"] = str(len(ms["mh"]))
+    ratio = {d: ms["mh"][d] / ms["lw"][d] for d in ms["mh"]}
+    lo, hi = min(ratio, key=ratio.get), max(ratio, key=ratio.get)
+    v["mcu/tflm/ratio/min"], v["mcu/tflm/ratio/max"] = fmt(ratio[lo], 2), fmt(ratio[hi], 2)
+    v["mcu/tflm/ratio/min/dataset"], v["mcu/tflm/ratio/max/dataset"] = names[lo], names[hi]
+    v["mcu/tflm/ratio/median"] = fmt(statistics.median(ratio.values()), 2)
+    for tag in ("mh", "lw"):
+        v[f"mcu/tflm/{tag}/ms/min"] = fmt(min(ms[tag].values()))
+        v[f"mcu/tflm/{tag}/ms/max"] = fmt(max(ms[tag].values()), 0)
+        v[f"mcu/tflm/{tag}/arena/min"], v[f"mcu/tflm/{tag}/arena/max"] = kb(min(arena[tag].values())), kb(max(arena[tag].values()))
+        v[f"mcu/tflm/{tag}/flash/min"], v[f"mcu/tflm/{tag}/flash/max"] = kb(min(flash[tag].values())), kb(max(flash[tag].values()))
+        v[f"mcu/tflm/{tag}/over/min"] = fmt(min(over[tag].values()))
+        v[f"mcu/tflm/{tag}/over/max"] = fmt(max(over[tag].values()))
+        for d in ("hapt", "uci_har", "uma_fall", "pamap2"):
+            v[f"mcu/tflm/{tag}/{d}/ms"] = fmt(ms[tag][d])
+            v[f"mcu/tflm/{tag}/{d}/arena"] = kb(arena[tag][d])
+            v[f"mcu/tflm/{tag}/{d}/flash"] = kb(flash[tag][d])
+    ar = {d: arena["mh"][d] / arena["lw"][d] for d in arena["mh"]}
+    v["mcu/tflm/arena/ratio/min"], v["mcu/tflm/arena/ratio/max"] = fmt(min(ar.values()), 2), fmt(max(ar.values()), 2)
+    v["mcu/tflm/flash/smaller/n"] = str(sum(flash["mh"][d] < flash["lw"][d] for d in flash["mh"]))
+    v["mcu/tflm/flash/larger/names"] = " and ".join(names[d] for d in flash["mh"] if flash["mh"][d] >= flash["lw"][d])
+    budget = 1500.0  # half of a 3 s window (50 % overlap), Sec. 5.4
+    late = [names[d] for d in ms["lw"] if ms["lw"][d] > budget]
+    v["mcu/tflm/lw/late"] = ", ".join(late) or "none"
+    v["mcu/tflm/mh/late/n"] = str(sum(x > budget for x in ms["mh"].values()))
+    # The other neural baselines: on how many datasets they fit the board (RAM and flash) and meet the budget.
+    for tag, model in (("lwfull", "liteway"), ("cnn", "cnn-har"), ("tinier", "tinierhar")):
+        res = {d.id: load(model, d.id) for d in ALL}
+        ok = {d: r for d, r in res.items() if r["status"] in ("runs_within_window", "runs_slower_than_window")}
+        v[f"mcu/tflm/{tag}/fit/n"] = str(len(ok))
+        v[f"mcu/tflm/{tag}/nofit/n"] = str(sum(r["status"] == "memory_does_not_fit" for r in res.values()))
+        late_b = [names[d] for d, r in ok.items() if r["mean_ms"] > budget]
+        v[f"mcu/tflm/{tag}/late/n"] = str(len(late_b))
+        v[f"mcu/tflm/{tag}/ms/min"] = fmt(min(r["mean_ms"] for r in ok.values()), 0)
+        v[f"mcu/tflm/{tag}/ms/max"] = fmt(max(r["mean_ms"] for r in ok.values()), 0)
+    v["mcu/tflm/lwfull/late"] = " and ".join(names[d] for d in ms["mh"] if load("liteway", d)["mean_ms"] > budget)
+    v["mcu/tflm/lw/late/n"] = str(len(late))
+
+    # Deployment layout against the direct export of the same trained MicroHAR, as full TFLM deployments.
+    direct = {d: load("micro-har-direct", d)["mean_ms"] / ms["mh"][d] for d in ("wisdm", "hapt", "uci_har", "pamap2")}
+    v["mcu/tflm/direct/n"] = str(len(direct))
+    v["mcu/tflm/direct/min"], v["mcu/tflm/direct/max"] = fmt(min(direct.values()), 2), fmt(max(direct.values()), 2)
+    # Build sensitivity on HAPT: -O3 instead of HARena's -Os.
+    o3 = TFLM / "smoke_O3" / "experiments"
+    for tag, model in (("mh", "micro-har"), ("lw", "liteway-light")):
+        v[f"mcu/tflm/o3/{tag}/hapt/ms"] = fmt(json.loads((o3 / model / "hapt.json").read_text())["mean_ms"])
+
+
+def memory(v: dict[str, str]) -> None:
+    """Which tensors set the peak RAM of the full deployments (tflm_results/main/peak_tensors.csv, written by
+    mcu/tflm/peak_tensors.py from the deployed model.tflite): planned activations at the peak against the measured
+    arena. The rest of the arena is the interpreter's tensor and operator structures and kernel scratch buffers."""
+    import numpy as np
+
+    from nano_har.benchmark import DATASETS as ALL
+    channels = {d.id: d.C for d in ALL}
+    rows = [r for r in rows_of(TFLM / "main" / "peak_tensors.csv") if r["arena_bytes"]]
+    by = {(r["model"], r["dataset"]): r for r in rows}
+    kb = lambda b: fmt(b / 1024, 1)  # noqa: E731
+    for tag, model in (("mh", "micro-har"), ("lw", "liteway-light"), ("lwfull", "liteway"), ("tinier", "tinierhar"),
+                       ("cnn", "cnn-har")):
+        rs = [r for r in rows if r["model"] == model]
+        over = [int(r["arena_bytes"]) - int(r["peak_bytes"]) for r in rs]
+        share = [int(r["peak_bytes"]) / int(r["arena_bytes"]) for r in rs]
+        v[f"mcu/mem/{tag}/over/min"], v[f"mcu/mem/{tag}/over/max"] = kb(min(over)), kb(max(over))
+        v[f"mcu/mem/{tag}/share/min"], v[f"mcu/mem/{tag}/share/max"] = pct(min(share)), pct(max(share))
+        v[f"mcu/mem/{tag}/ops/min"] = str(min(int(r["n_ops"]) for r in rs))
+        v[f"mcu/mem/{tag}/ops/max"] = str(max(int(r["n_ops"]) for r in rs))
+        slope, _ = np.polyfit([channels[r["dataset"]] for r in rs], over, 1)
+        v[f"mcu/mem/{tag}/over/perchannel"] = fmt(slope, 0)
+    # Where the peak lies. LITEWAY-Light: its LeakyReLU runs in float32 (the quantizer leaves it there), so input and
+    # output of the activation after Stem 2 are live at 4 bytes per value, with the int8 Stem 1 output kept for the
+    # shortcut. MicroHAR: the float32 input window and its int8 copy; inside the network, the explicit PAD that the
+    # converter puts before a strided depthwise convolution, which copies its input.
+    lw_at = {r["int8_op"] for r in rows if r["model"] == "liteway-light"}
+    mh_at = {r["op"] for r in rows if r["model"] == "micro-har"} | {r["int8_op"] for r in rows if r["model"] == "micro-har"}
+    if lw_at != {"LEAKY_RELU"} or mh_at != {"QUANTIZE", "PAD"}:
+        raise SystemExit(f"peak operators changed: LITEWAY-Light {lw_at}, MicroHAR {mh_at}; reread Sec. 3.5")
+    lw_share = [int(r["peak_bytes"]) / int(r["arena_bytes"]) for r in rows if r["model"] == "liteway-light"]
+    v["mcu/mem/lw/share/median"] = pct(statistics.median(lw_share))
+    for ds in ("uci_har", "pamap2"):
+        mh, lw = by[("micro-har", ds)], by[("liteway-light", ds)]
+        v[f"mcu/mem/mh/{ds}/peak"] = fmt(int(mh["peak_bytes"]), 0)
+        v[f"mcu/mem/mh/{ds}/input"] = fmt(int(mh["float_input_bytes"]), 0)
+        v[f"mcu/mem/mh/{ds}/int8peak"] = fmt(int(mh["int8_peak_bytes"]), 0)
+        v[f"mcu/mem/mh/{ds}/arena"] = fmt(int(mh["arena_bytes"]), 0)
+        v[f"mcu/mem/lw/{ds}/peak"] = fmt(int(lw["peak_bytes"]), 0)
+        v[f"mcu/mem/lw/{ds}/arena"] = fmt(int(lw["arena_bytes"]), 0)
+        v[f"mcu/mem/lw/{ds}/peak/kb"] = kb(int(lw["peak_bytes"]))
+        v[f"mcu/mem/lw/{ds}/arena/kb"] = kb(int(lw["arena_bytes"]))
+        v[f"mcu/mem/lw/{ds}/share"] = pct(int(lw["peak_bytes"]) / int(lw["arena_bytes"]))
+    ratio = [int(by[("micro-har", d)]["int8_peak_bytes"]) / int(by[("liteway-light", d)]["int8_peak_bytes"])
+             for d in channels]
+    v["mcu/mem/int8/ratio/min"], v["mcu/mem/int8/ratio/max"] = fmt(min(ratio), 2), fmt(max(ratio), 2)
+
+
+def deployment_table(paper_dir: Path) -> None:
+    """tables/deployment.tex: latency, arena, and flash of every full TFLM deployment per dataset."""
+    import json
+
+    from nano_har.benchmark import DATASETS as ALL
+    exp = TFLM / "main" / "experiments"
+    models = [("micro-har", "MicroHAR"), ("liteway-light", "LITEWAY-Light"), ("liteway", "LITEWAY"),
+              ("tinierhar", "TinierHAR"), ("cnn-har", "CNN-HAR")]
+    num = lambda x: fmt(x, 0) if x >= 100 else fmt(x, 1)  # noqa: E731
+    lines = []
+    for ds in sorted(ALL, key=lambda d: (d.C, d.T)):
+        values, cells = {}, {}
+        for model, _ in models:
+            r = json.loads((exp / model / f"{ds.id}.json").read_text())
+            if r["status"] in ("runs_within_window", "runs_slower_than_window"):
+                values[model] = (r["mean_ms"], r["memory"]["tensor_arena_used_bytes"] / 1024, r["flash_bytes"] / 1024)
+            elif r["status"] == "memory_does_not_fit":  # RAM or flash, Sec. 6.3 names which
+                cells[model] = "-- & -- & --"
+            else:
+                raise SystemExit(f"TFLM {model} {ds.id}: {r['status']}")
+        # Bold: the lowest value per metric among the deployments that fit (compared as printed).
+        best = [min(float(num(x[i]).replace("{,}", "")) for x in values.values()) for i in range(3)]
+        for model, x in values.items():
+            parts = []
+            for i, value in enumerate(x):
+                text = num(value)
+                if float(text.replace("{,}", "")) == best[i]:
+                    text = f"\\textbf{{{text}}}"
+                if i == 0 and value > 1500:
+                    text += "$^\\dagger$"
+                parts.append(text)
+            cells[model] = " & ".join(parts)
+        lines.append(f"    {ds.name} & {ds.C} & " + " & ".join(cells[m] for m, _ in models) + " \\\\")
+    head = " & ".join(f"\\multicolumn{{3}}{{c}}{{{name}}}" for _, name in models)
+    rules = "".join(f"\\cmidrule(lr){{{3 + 3 * i}-{5 + 3 * i}}}" for i in range(len(models)))
+    sub = " & ".join(["Lat. & RAM & Flash"] * len(models))
+    table = "\n".join([
+        "% Generated by nano-har/mcu/paper_mcu.py. Do not edit.",
+        "\\begin{tabular*}{\\textwidth}{@{\\extracolsep{\\fill}}lr" + "rrr" * len(models) + "@{}}",
+        "  \\toprule",
+        f"  & & {head} \\\\",
+        f"  {rules}",
+        f"  Dataset & $C$ & {sub} \\\\",
+        "  \\midrule",
+        *lines,
+        "  \\bottomrule",
+        "\\end{tabular*}",
+        "",
+    ])
+    (paper_dir / "tables" / "deployment.tex").write_text(table)
+
+
+def micro_har(v: dict[str, str]) -> None:
+    """MicroHAR measured on all paper datasets (mcu/results/nrf5340_cmsisnn_micro.csv, `gen_ops.py --set micro`).
+
+    MicroHAR was not used to fit the latency model, so these totals are a held-out test of it. Both layouts are
+    measured: the deployment layout (`microhar`) and the direct export (`microhar_unfold`, Sec. 7 memory layout).
+    """
+    from nano_har.benchmark import DATASETS as ALL
+    rows = rows_of(RESULTS / "nrf5340_cmsisnn_micro.csv")
+    cyc = {(r["model"], r["dataset"], r["name"]): int(r["median_cycles"]) for r in rows}
+    err, op_err, speedup, stem1 = {}, [], {}, [0.0, 0.0]
+    ms = lambda c: c / MHZ / 1e3  # noqa: E731
+    for ds in ALL:
+        tot = {}
+        for model, fold in (("microhar", True), ("microhar_unfold", False)):
+            ops = latency.micro_har_ops(ds.T, ds.C, ds.K, fold=fold)
+            meas = [cyc[(model, ds.id, o.name)] for o in ops]
+            tot[model] = (sum(meas), sum(latency.cycles(o) for o in ops))
+            if fold:
+                op_err += [abs(latency.cycles(o) / m - 1) for o, m in zip(ops, meas)]
+                for o, m in zip(ops, meas):
+                    if o.name.startswith("stem1"):
+                        stem1[0] += m
+                        stem1[1] += latency.cycles(o)
+        m, p = tot["microhar"]
+        err[ds.id] = p / m - 1
+        speedup[ds.id] = tot["microhar_unfold"][0] / m
+        if ds.id == "uci_har":  # same window and channels as the running example of the paper
+            v["mcu/mh/uci_har/ms"] = fmt(ms(m))
+            v["mcu/mh/uci_har/est"] = fmt(ms(p))
+            v["mcu/mh/uci_har/unfold/ms"] = fmt(ms(tot["microhar_unfold"][0]))
+    if any(e > 0 for e in err.values()):
+        raise SystemExit("the latency model overestimates MicroHAR somewhere: reword 'underestimates' in Sec. 3.3")
+    names = {d.id: d.name for d in ALL}
+    v["mcu/mh/datasets/n"] = str(len(err))
+    v["mcu/mh/ops/n"] = fmt(sum(1 for r in rows if r["model"] == "microhar"), 0)
+    v["mcu/mh/err/min"] = f"{100 * min(abs(e) for e in err.values()):.1f}"
+    v["mcu/mh/err/max"] = f"{100 * max(abs(e) for e in err.values()):.1f}"
+    v["mcu/mh/err/mean"] = f"{100 * statistics.mean(abs(e) for e in err.values()):.1f}"
+    v["mcu/mh/op/mederr"] = f"{100 * statistics.median(op_err):.1f}"
+    v["mcu/mh/stem1/err"] = pct(1 - stem1[1] / stem1[0])
+    lo, hi = min(speedup, key=speedup.get), max(speedup, key=speedup.get)
+    v["mcu/mh/fold/min"], v["mcu/mh/fold/max"] = fmt(speedup[lo], 2), fmt(speedup[hi], 2)
+    v["mcu/mh/fold/min/dataset"], v["mcu/mh/fold/max/dataset"] = names[lo], names[hi]
+    v["mcu/mh/fold/mean"] = fmt(statistics.mean(speedup.values()), 2)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--paper-dir", type=Path, default=Path("../NanoHAR"))
     args = ap.parse_args()
 
     grid = measured(RESULTS / "nrf5340_cmsisnn_grid.csv", gen_ops.grid())
-    models = measured(RESULTS / "nrf5340_cmsisnn_ops.csv", gen_ops.models())
     ops = rows_of(RESULTS / "nrf5340_cmsisnn_ops.csv")
     v: dict[str, str] = {}
 
     v["mcu/clock"] = str(MHZ)
     v["mcu/runs"] = "9"
-    v["mcu/grid/n"] = fmt(sum(1 for op, _, _ in grid if op.kind != "FC"), 0)
-    v["mcu/heldout/n"] = fmt(sum(1 for _, _, o in models if o.model in VALIDATE), 0)
+    v["mcu/grid/n"] = fmt(len(grid), 0)
 
-    # Held-out validation: whole-model totals of LITEWAY-Light and NanoHAR on the four datasets.
-    totals = defaultdict(lambda: [0.0, 0.0])
-    op_err = []
-    for op, cyc, o in models:
-        if o.model in VALIDATE:
-            totals[(o.model, o.dataset)][0] += cyc
-            totals[(o.model, o.dataset)][1] += latency.cycles(op)
-            op_err.append(abs(latency.cycles(op) / cyc - 1))
-    errs = [abs(p / m - 1) for m, p in totals.values()]
-    v["mcu/val/models/n"] = str(len(totals))
-    v["mcu/val/total/maxerr"] = pct(max(errs))
-    v["mcu/val/total/mederr"] = pct(statistics.median(errs))
-    v["mcu/val/op/mederr"] = pct(statistics.median(op_err))
+    validation(v)
 
     # Kernel table: fitted cost terms and measured cycles per MAC on the grid.
     per_mac = defaultdict(list)
@@ -175,11 +438,16 @@ def main() -> None:
     lw_cpm = [float(v[f"mcu/lw/{ds}/cpm"].replace("{,}", "")) for ds in DATASETS]
     v["mcu/lw/cpm/min"], v["mcu/lw/cpm/max"] = fmt(min(lw_cpm)), fmt(max(lw_cpm))
 
+    micro_har(v)
+    tflm(v)
+    memory(v)
+
     out = args.paper_dir / "variables-mcu.tex"
     out.write_text("% Generated by nano-har/mcu/paper_mcu.py. Do not edit.\n"
                    + "".join(f"\\nvdef{{{k}}}{{{val}}}\n" for k, val in v.items()))
     (args.paper_dir / "tables").mkdir(exist_ok=True)
     (args.paper_dir / "tables" / "kernels.tex").write_text(table)
+    deployment_table(args.paper_dir)
     print(f"wrote {len(v)} numbers to {out} and the kernel table to {args.paper_dir / 'tables' / 'kernels.tex'}")
 
 

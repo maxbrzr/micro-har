@@ -63,6 +63,8 @@ VARIANTS = [
     {"residual": False, "stem_act": "leaky"},
     {"residual": False, "stem1_linear": True, "relu_mid": True},
     {"relu_mid": True, "max_fused": 48.0, "fine_blocks": 1, "fine_mix": True, "n_strides": 4},
+    {"input_proj": 16},
+    {"input_proj": 16, "residual": False, "stem1_linear": True, "fusion_rule": "pow2"},
 ]
 
 
@@ -402,8 +404,8 @@ def _counted_macs(model: nn.Module, T: int, D: int) -> int:
     def hook(mod, i, o):
         if isinstance(mod, nn.Conv2d):
             total[0] += o.numel() * (mod.in_channels // mod.groups) * mod.kernel_size[0] * mod.kernel_size[1]
-        elif isinstance(mod, nn.Linear):
-            total[0] += mod.in_features * mod.out_features
+        elif isinstance(mod, nn.Linear):  # once per position (the input projection runs at every time step)
+            total[0] += o.numel() // mod.out_features * mod.in_features * mod.out_features
 
     hooks = [m.register_forward_hook(hook) for m in model.modules() if isinstance(m, (nn.Conv2d, nn.Linear))]
     with torch.no_grad():
@@ -418,7 +420,7 @@ def _counted_macs(model: nn.Module, T: int, D: int) -> int:
                                        {"n_strides": 2, "dilate": True},
                                        {"n_strides": 2, "dilate": True, "short_after": 1}, {"short_after": 1},
                                        {"fine_blocks": 1}, {"fine_blocks": 1, "fine_mix": True},
-                                       {"fine_blocks": 2, "n_strides": 4}])
+                                       {"fine_blocks": 2, "n_strides": 4}, {"input_proj": 16}])
 @pytest.mark.parametrize("T,D,C", [(150, 9, 6), (300, 52, 13), (60, 42, 11), (101, 7, 5)])
 def test_cost_model_macs_match_the_layers(T, D, C, overrides):
     assert _counted_macs(NanoHAR(D, C, T, **overrides), T, D) == nano_har(T, D, C, **overrides).macs
@@ -555,3 +557,21 @@ def test_max_fused_caps_virtual_sensors_only_on_many_channels(C, r_now, r_capped
 def test_max_fused_must_leave_one_virtual_sensor():
     with pytest.raises(ValueError):
         NanoHARConfig(max_fused=4.0)
+
+
+def test_input_proj_mixes_many_channels_and_leaves_few_alone():
+    model = NanoHAR(52, 13, 300, input_proj=16, fusion_rule="pow2", residual=False, stem1_linear=True).eval()
+    assert model.n_encoded == 16 and model.input_proj.weight.shape == (16, 52)
+    assert model.fusion is not None and model.config.virtual_sensors == 8   # r from the 16 projected channels
+    with torch.no_grad():
+        assert model(torch.randn(2, 300, 52)).shape == (2, 13)
+    torch.manual_seed(0)
+    a = NanoHAR(9, 6, 150, input_proj=16)
+    torch.manual_seed(0)
+    b = NanoHAR(9, 6, 150)
+    assert isinstance(a.input_proj, nn.Identity) and count_parameters(a) == count_parameters(b)
+    x = torch.randn(2, 150, 9)
+    with torch.no_grad():
+        assert torch.equal(a.eval()(x), b.eval()(x))
+    with pytest.raises(ValueError):
+        NanoHAR(52, 13, 300, input_proj=-1)

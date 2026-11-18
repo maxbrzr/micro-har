@@ -13,3 +13,5 @@ runs-split/
 runs_smoke/
 logs/
 .vscode/
+runs_old/
+mcu/tflm_results/

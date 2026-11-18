@@ -1,0 +1,977 @@
+model,dataset,name,group,kind,macs,min_cycles,median_cycles
+grid,grid,fc rows1 4->6,grid,FC,24,1100,1100
+grid,grid,fc rows1 4->8,grid,FC,32,1270,1270
+grid,grid,fc rows1 4->12,grid,FC,48,1609,1609
+grid,grid,fc rows1 4->32,grid,FC,128,3306,3306
+grid,grid,fc rows1 4->48,grid,FC,192,4662,4662
+grid,grid,fc rows1 16->6,grid,FC,96,1304,1304
+grid,grid,fc rows1 16->8,grid,FC,128,1541,1541
+grid,grid,fc rows1 16->12,grid,FC,192,2014,2014
+grid,grid,fc rows1 16->32,grid,FC,512,4379,4379
+grid,grid,fc rows1 16->48,grid,FC,768,6272,6272
+grid,grid,fc rows1 64->6,grid,FC,384,1939,1939
+grid,grid,fc rows1 64->8,grid,FC,512,2388,2388
+grid,grid,fc rows1 64->12,grid,FC,768,3277,3277
+grid,grid,fc rows1 64->32,grid,FC,2048,7743,7743
+grid,grid,fc rows1 64->48,grid,FC,3072,11313,11313
+grid,grid,fc rows1 108->6,grid,FC,648,2509,2509
+grid,grid,fc rows1 108->8,grid,FC,864,3150,3150
+grid,grid,fc rows1 108->12,grid,FC,1296,4420,4420
+grid,grid,fc rows1 108->32,grid,FC,3456,10795,10795
+grid,grid,fc rows1 108->48,grid,FC,5184,15894,15894
+grid,grid,fc rows1 456->6,grid,FC,2736,7085,7085
+grid,grid,fc rows1 456->8,grid,FC,3648,9248,9248
+grid,grid,fc rows1 456->12,grid,FC,5472,13574,13574
+grid,grid,fc rows1 456->32,grid,FC,14592,35198,35198
+grid,grid,fc rows1 456->48,grid,FC,21888,52497,52497
+grid,grid,fc rows18 4->6,grid,FC,432,14432,14432
+grid,grid,fc rows18 4->8,grid,FC,576,17483,17483
+grid,grid,fc rows18 4->12,grid,FC,864,23592,23592
+grid,grid,fc rows18 4->32,grid,FC,2304,54095,54095
+grid,grid,fc rows18 4->48,grid,FC,3456,78497,78497
+grid,grid,fc rows18 16->6,grid,FC,1728,18060,18060
+grid,grid,fc rows18 16->8,grid,FC,2304,22326,22326
+grid,grid,fc rows18 16->12,grid,FC,3456,30887,30887
+grid,grid,fc rows18 16->32,grid,FC,9216,73428,73428
+grid,grid,fc rows18 16->48,grid,FC,13824,107479,107479
+grid,grid,fc rows18 64->6,grid,FC,6912,29404,29404
+grid,grid,fc rows18 64->8,grid,FC,9216,37441,37441
+grid,grid,fc rows18 64->12,grid,FC,13824,53518,53518
+grid,grid,fc rows18 64->32,grid,FC,36864,133883,133883
+grid,grid,fc rows18 64->48,grid,FC,55296,198162,198162
+grid,grid,fc rows18 108->6,grid,FC,11664,39726,39726
+grid,grid,fc rows18 108->8,grid,FC,15552,51195,51195
+grid,grid,fc rows18 108->12,grid,FC,23328,74145,74145
+grid,grid,fc rows18 108->32,grid,FC,62208,188907,188907
+grid,grid,fc rows18 108->48,grid,FC,93312,280703,280703
+grid,grid,fc rows18 456->6,grid,FC,49248,122067,122067
+grid,grid,fc rows18 456->8,grid,FC,65664,160995,160995
+grid,grid,fc rows18 456->12,grid,FC,98496,238858,238858
+grid,grid,fc rows18 456->32,grid,FC,262656,628106,628106
+grid,grid,fc rows18 456->48,grid,FC,393984,939515,939515
+grid,grid,fc rows162 4->6,grid,FC,3888,127397,127397
+grid,grid,fc rows162 4->8,grid,FC,5184,154852,154852
+grid,grid,fc rows162 4->12,grid,FC,7776,209760,209760
+grid,grid,fc rows162 4->32,grid,FC,20736,484328,484328
+grid,grid,fc rows162 4->48,grid,FC,31104,704011,704011
+grid,grid,fc rows162 16->6,grid,FC,15552,159969,159969
+grid,grid,fc rows162 16->8,grid,FC,20736,198271,198271
+grid,grid,fc rows162 16->12,grid,FC,31104,274892,274892
+grid,grid,fc rows162 16->32,grid,FC,82944,658016,658016
+grid,grid,fc rows162 16->48,grid,FC,124416,964538,964538
+grid,grid,fc rows162 64->6,grid,FC,62208,262029,262029
+grid,grid,fc rows162 64->8,grid,FC,82944,334367,334367
+grid,grid,fc rows162 64->12,grid,FC,124416,479034,479034
+grid,grid,fc rows162 64->32,grid,FC,331776,1202329,1202329
+grid,grid,fc rows162 64->48,grid,FC,497664,1781003,1781003
+grid,grid,fc rows162 108->6,grid,FC,104976,357160,357160
+grid,grid,fc rows162 108->8,grid,FC,139968,461197,461197
+grid,grid,fc rows162 108->12,grid,FC,209952,669262,669262
+grid,grid,fc rows162 108->32,grid,FC,559872,1709647,1709647
+grid,grid,fc rows162 108->48,grid,FC,839808,2541978,2541978
+grid,grid,fc rows1000 4->6,grid,FC,24000,784782,784782
+grid,grid,fc rows1000 4->8,grid,FC,32000,954263,954263
+grid,grid,fc rows1000 4->12,grid,FC,48000,1293264,1293264
+grid,grid,fc rows1000 4->32,grid,FC,128000,2988183,2988183
+grid,grid,fc rows1000 4->48,grid,FC,192000,4344087,4344087
+grid,grid,fc rows1000 16->6,grid,FC,96000,985866,985866
+grid,grid,fc rows1000 16->8,grid,FC,128000,1222376,1222376
+grid,grid,fc rows1000 16->12,grid,FC,192000,1695398,1695398
+grid,grid,fc rows1000 16->32,grid,FC,512000,4060512,4060512
+grid,grid,fc rows1000 16->48,grid,FC,768000,5952622,5952622
+grid,grid,fc rows1000 64->6,grid,FC,384000,1687833,1687833
+grid,grid,fc rows1000 64->8,grid,FC,512000,2158337,2158337
+grid,grid,fc rows1000 64->12,grid,FC,768000,3099383,3099383
+grid,grid,fc rows1000 64->32,grid,FC,2048000,7804549,7804549
+grid,grid,fc rows1000 64->48,grid,FC,3072000,11568678,11568678
+lwlight_fold,wisdm,stem1 dw k5 /2,stems,DW,450,36308,36308
+lwlight_fold,wisdm,stem1 pw 1x1 mult4,stems,DW,360,43709,43709
+lwlight_fold,wisdm,stem1 leaky_relu,activations,LEAKYRELU,0,7504,7504
+lwlight_fold,wisdm,stem1 shortcut 1x1 /2 mult4,shortcuts,DW,360,43681,43681
+lwlight_fold,wisdm,stem1 add,shortcuts,ADD,0,46068,46068
+lwlight_fold,wisdm,stem2 dw k5 /2,stems,DW,900,33931,33931
+lwlight_fold,wisdm,stem2 pw 1x1,stems,CONV,1440,26404,26404
+lwlight_fold,wisdm,stem2 leaky_relu,activations,LEAKYRELU,0,7502,7502
+lwlight_fold,wisdm,stem2 shortcut 1x1 /2,shortcuts,CONV,1440,46220,46220
+lwlight_fold,wisdm,stem2 add,shortcuts,ADD,0,46087,46087
+lwlight_fold,wisdm,block0 dw k5,blocks,DW,1800,55588,55588
+lwlight_fold,wisdm,block1 dw k5,blocks,DW,1800,55583,55583
+lwlight_fold,wisdm,block2 dw k5,blocks,DW,1800,55583,55583
+lwlight_fold,wisdm,block3 dw k5,blocks,DW,1800,55588,55588
+lwlight_fold,wisdm,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,8084,8085
+lwlight_fold,wisdm,sctm dw k5,fusion,DW,1800,55583,55583
+lwlight_fold,wisdm,sctm gelu,activations,LUT,0,4075,4075
+lwlight_fold,wisdm,sctm pw 24->16 (on h),fusion,CONV,5760,30438,30438
+lwlight_fold,wisdm,sctm pw 24->16 (on x),fusion,CONV,5760,30438,30438
+lwlight_fold,wisdm,sctm elu,activations,LUT,0,2755,2755
+lwlight_fold,wisdm,attention 1x1,tail,CONV,480,5619,5619
+lwlight_fold,wisdm,attention softmax,tail,SOFTMAX,0,10895,10895
+lwlight_fold,wisdm,attention mul,tail,MUL,0,25978,25978
+lwlight_fold,wisdm,attention pool,pool,AVGPOOL,0,5045,5045
+lwlight_fold,wisdm,classifier,head,FC,192,1514,1514
+lwlight,wisdm,stem1 dw k5 /2,stems,DW,450,78582,78582
+lwlight,wisdm,stem1 pw 1x1,stems,CONV,360,21773,21773
+lwlight,wisdm,stem1 leaky_relu,activations,LEAKYRELU,0,7502,7502
+lwlight,wisdm,stem1 shortcut 1x1 /2,shortcuts,CONV,360,44462,44462
+lwlight,wisdm,stem1 add,shortcuts,ADD,0,46064,46064
+lwlight,wisdm,stem2 dw k5 /2,stems,DW,900,54803,54803
+lwlight,wisdm,stem2 pw 1x1,stems,CONV,1440,26377,26377
+lwlight,wisdm,stem2 leaky_relu,activations,LEAKYRELU,0,7502,7502
+lwlight,wisdm,stem2 shortcut 1x1 /2,shortcuts,CONV,1440,46218,46218
+lwlight,wisdm,stem2 add,shortcuts,ADD,0,46064,46064
+lwlight,wisdm,block0 dw k5,blocks,DW,1800,75853,75853
+lwlight,wisdm,block1 dw k5,blocks,DW,1800,75852,75852
+lwlight,wisdm,block2 dw k5,blocks,DW,1800,75851,75851
+lwlight,wisdm,block3 dw k5,blocks,DW,1800,75852,75852
+lwlight,wisdm,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,8084,8084
+lwlight,wisdm,sctm dw k5,fusion,DW,1800,55587,55587
+lwlight,wisdm,sctm gelu,activations,LUT,0,4075,4075
+lwlight,wisdm,sctm pw 24->16 (on h),fusion,CONV,5760,30477,30477
+lwlight,wisdm,sctm pw 24->16 (on x),fusion,CONV,5760,30467,30467
+lwlight,wisdm,sctm elu,activations,LUT,0,2755,2755
+lwlight,wisdm,attention 1x1,tail,CONV,480,5619,5619
+lwlight,wisdm,attention softmax,tail,SOFTMAX,0,10890,10890
+lwlight,wisdm,attention mul,tail,MUL,0,25978,25978
+lwlight,wisdm,attention pool,pool,AVGPOOL,0,5045,5045
+lwlight,wisdm,classifier,head,FC,192,1547,1547
+cnnhar,wisdm,conv1 k5,encoder,CONV,42000,883641,883641
+cnnhar,wisdm,pool1 k4 /2,encoder,MAXPOOL,0,177047,177047
+cnnhar,wisdm,conv2 k5,encoder,CONV,690000,1808141,1808141
+cnnhar,wisdm,pool2 k4 /2,encoder,MAXPOOL,0,53581,53581
+cnnhar,wisdm,conv3 k3,encoder,CONV,57600,185182,185182
+cnnhar,wisdm,conv4 fusion 1xD,fusion,CONV,192000,619390,619390
+cnnhar,wisdm,pool global,pool,MAXPOOL,0,26688,26688
+cnnhar,wisdm,classifier,head,FC,2400,6352,6352
+lwlight_fold,unimib_shar,stem1 dw k5 /2,stems,DW,1125,89995,89995
+lwlight_fold,unimib_shar,stem1 pw 1x1 mult4,stems,DW,900,107987,107987
+lwlight_fold,unimib_shar,stem1 leaky_relu,activations,LEAKYRELU,0,18653,18653
+lwlight_fold,unimib_shar,stem1 shortcut 1x1 /2 mult4,shortcuts,DW,900,107987,107987
+lwlight_fold,unimib_shar,stem1 add,shortcuts,ADD,0,114591,114591
+lwlight_fold,unimib_shar,stem2 dw k5 /2,stems,DW,2280,84772,84772
+lwlight_fold,unimib_shar,stem2 pw 1x1,stems,CONV,3648,63656,63656
+lwlight_fold,unimib_shar,stem2 leaky_relu,activations,LEAKYRELU,0,18882,18883
+lwlight_fold,unimib_shar,stem2 shortcut 1x1 /2,shortcuts,CONV,3648,116103,116103
+lwlight_fold,unimib_shar,stem2 add,shortcuts,ADD,0,116110,116110
+lwlight_fold,unimib_shar,block0 dw k5,blocks,DW,4560,138660,138660
+lwlight_fold,unimib_shar,block1 dw k5,blocks,DW,4560,138660,138660
+lwlight_fold,unimib_shar,block2 dw k5,blocks,DW,4560,138660,138660
+lwlight_fold,unimib_shar,block3 dw k5,blocks,DW,4560,138660,138660
+lwlight_fold,unimib_shar,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,20320,20320
+lwlight_fold,unimib_shar,sctm dw k5,fusion,DW,4560,138660,138660
+lwlight_fold,unimib_shar,sctm gelu,activations,LUT,0,10147,10147
+lwlight_fold,unimib_shar,sctm pw 24->16 (on h),fusion,CONV,14592,69451,69451
+lwlight_fold,unimib_shar,sctm pw 24->16 (on x),fusion,CONV,14592,69451,69451
+lwlight_fold,unimib_shar,sctm elu,activations,LUT,0,6803,6803
+lwlight_fold,unimib_shar,attention 1x1,tail,CONV,1216,13187,13187
+lwlight_fold,unimib_shar,attention softmax,tail,SOFTMAX,0,26914,26914
+lwlight_fold,unimib_shar,attention mul,tail,MUL,0,65358,65358
+lwlight_fold,unimib_shar,attention pool,pool,AVGPOOL,0,10918,10918
+lwlight_fold,unimib_shar,classifier,head,FC,544,3241,3241
+lwlight,unimib_shar,stem1 dw k5 /2,stems,DW,1125,196615,196615
+lwlight,unimib_shar,stem1 pw 1x1,stems,CONV,900,52778,52778
+lwlight,unimib_shar,stem1 leaky_relu,activations,LEAKYRELU,0,18653,18653
+lwlight,unimib_shar,stem1 shortcut 1x1 /2,shortcuts,CONV,900,110216,110216
+lwlight,unimib_shar,stem1 add,shortcuts,ADD,0,114587,114587
+lwlight,unimib_shar,stem2 dw k5 /2,stems,DW,2280,138356,138356
+lwlight,unimib_shar,stem2 pw 1x1,stems,CONV,3648,63653,63653
+lwlight,unimib_shar,stem2 leaky_relu,activations,LEAKYRELU,0,18881,18881
+lwlight,unimib_shar,stem2 shortcut 1x1 /2,shortcuts,CONV,3648,116122,116122
+lwlight,unimib_shar,stem2 add,shortcuts,ADD,0,116110,116110
+lwlight,unimib_shar,block0 dw k5,blocks,DW,4560,191860,191860
+lwlight,unimib_shar,block1 dw k5,blocks,DW,4560,191864,191864
+lwlight,unimib_shar,block2 dw k5,blocks,DW,4560,191865,191865
+lwlight,unimib_shar,block3 dw k5,blocks,DW,4560,191863,191863
+lwlight,unimib_shar,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,20320,20320
+lwlight,unimib_shar,sctm dw k5,fusion,DW,4560,138660,138660
+lwlight,unimib_shar,sctm gelu,activations,LUT,0,10147,10147
+lwlight,unimib_shar,sctm pw 24->16 (on h),fusion,CONV,14592,69454,69454
+lwlight,unimib_shar,sctm pw 24->16 (on x),fusion,CONV,14592,69489,69489
+lwlight,unimib_shar,sctm elu,activations,LUT,0,6805,6805
+lwlight,unimib_shar,attention 1x1,tail,CONV,1216,13191,13191
+lwlight,unimib_shar,attention softmax,tail,SOFTMAX,0,26918,26918
+lwlight,unimib_shar,attention mul,tail,MUL,0,65356,65356
+lwlight,unimib_shar,attention pool,pool,AVGPOOL,0,10918,10918
+lwlight,unimib_shar,classifier,head,FC,544,3247,3247
+cnnhar,unimib_shar,conv1 k5,encoder,CONV,109500,2302045,2302045
+cnnhar,unimib_shar,pool1 k4 /2,encoder,MAXPOOL,0,484253,484253
+cnnhar,unimib_shar,conv2 k5,encoder,CONV,2040000,5300596,5300596
+cnnhar,unimib_shar,pool2 k4 /2,encoder,MAXPOOL,0,175736,175736
+cnnhar,unimib_shar,conv3 k3,encoder,CONV,223200,718114,718114
+cnnhar,unimib_shar,conv4 fusion 1xD,fusion,CONV,744000,2436452,2436452
+cnnhar,unimib_shar,pool global,pool,MAXPOOL,0,92330,92330
+cnnhar,unimib_shar,classifier,head,FC,6800,17115,17115
+lwlight_fold,hapt,stem1 dw k5 /2,stems,DW,2250,118277,118278
+lwlight_fold,hapt,stem1 pw 1x1 mult4,stems,DW,1800,201357,201357
+lwlight_fold,hapt,stem1 leaky_relu,activations,LEAKYRELU,0,36779,36779
+lwlight_fold,hapt,stem1 shortcut 1x1 /2 mult4,shortcuts,DW,1800,201357,201357
+lwlight_fold,hapt,stem1 add,shortcuts,ADD,0,228784,228784
+lwlight_fold,hapt,stem2 dw k5 /2,stems,DW,4560,138430,138430
+lwlight_fold,hapt,stem2 pw 1x1,stems,CONV,7296,125651,125651
+lwlight_fold,hapt,stem2 leaky_relu,activations,LEAKYRELU,0,37242,37242
+lwlight_fold,hapt,stem2 shortcut 1x1 /2,shortcuts,CONV,7296,168843,168843
+lwlight_fold,hapt,stem2 add,shortcuts,ADD,0,231831,231831
+lwlight_fold,hapt,block0 dw k5,blocks,DW,9120,246396,246396
+lwlight_fold,hapt,block1 dw k5,blocks,DW,9120,246398,246398
+lwlight_fold,hapt,block2 dw k5,blocks,DW,9120,246400,246400
+lwlight_fold,hapt,block3 dw k5,blocks,DW,9120,246400,246400
+lwlight_fold,hapt,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,32176,32176
+lwlight_fold,hapt,sctm dw k5,fusion,DW,9120,246400,246400
+lwlight_fold,hapt,sctm gelu,activations,LUT,0,20179,20179
+lwlight_fold,hapt,sctm pw 48->16 (on h),fusion,CONV,29184,87393,87393
+lwlight_fold,hapt,sctm pw 48->16 (on x),fusion,CONV,29184,87393,87393
+lwlight_fold,hapt,sctm elu,activations,LUT,0,6803,6803
+lwlight_fold,hapt,attention 1x1,tail,CONV,1216,13187,13187
+lwlight_fold,hapt,attention softmax,tail,SOFTMAX,0,26918,26918
+lwlight_fold,hapt,attention mul,tail,MUL,0,65354,65354
+lwlight_fold,hapt,attention pool,pool,AVGPOOL,0,10918,10918
+lwlight_fold,hapt,classifier,head,FC,384,2434,2434
+lwlight,hapt,stem1 dw k5 /2,stems,DW,2250,385424,385424
+lwlight,hapt,stem1 pw 1x1,stems,CONV,1800,104229,104229
+lwlight,hapt,stem1 leaky_relu,activations,LEAKYRELU,0,36779,36779
+lwlight,hapt,stem1 shortcut 1x1 /2,shortcuts,CONV,1800,155367,155367
+lwlight,hapt,stem1 add,shortcuts,ADD,0,228784,228784
+lwlight,hapt,stem2 dw k5 /2,stems,DW,4560,272386,272386
+lwlight,hapt,stem2 pw 1x1,stems,CONV,7296,125655,125655
+lwlight,hapt,stem2 leaky_relu,activations,LEAKYRELU,0,37248,37248
+lwlight,hapt,stem2 shortcut 1x1 /2,shortcuts,CONV,7296,168845,168845
+lwlight,hapt,stem2 add,shortcuts,ADD,0,231831,231831
+lwlight,hapt,block0 dw k5,blocks,DW,9120,379396,379396
+lwlight,hapt,block1 dw k5,blocks,DW,9120,379441,379441
+lwlight,hapt,block2 dw k5,blocks,DW,9120,379404,379404
+lwlight,hapt,block3 dw k5,blocks,DW,9120,379398,379398
+lwlight,hapt,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,32217,32217
+lwlight,hapt,sctm dw k5,fusion,DW,9120,246396,246396
+lwlight,hapt,sctm gelu,activations,LUT,0,20179,20179
+lwlight,hapt,sctm pw 48->16 (on h),fusion,CONV,29184,87393,87393
+lwlight,hapt,sctm pw 48->16 (on x),fusion,CONV,29184,87389,87389
+lwlight,hapt,sctm elu,activations,LUT,0,6809,6809
+lwlight,hapt,attention 1x1,tail,CONV,1216,13187,13187
+lwlight,hapt,attention softmax,tail,SOFTMAX,0,26917,26917
+lwlight,hapt,attention mul,tail,MUL,0,65354,65354
+lwlight,hapt,attention pool,pool,AVGPOOL,0,10920,10920
+lwlight,hapt,classifier,head,FC,384,2434,2434
+cnnhar,hapt,conv1 k5,encoder,CONV,219000,4592574,4592574
+cnnhar,hapt,pool1 k4 /2,encoder,MAXPOOL,0,993721,993721
+cnnhar,hapt,conv2 k5,encoder,CONV,4080000,10645519,10645519
+cnnhar,hapt,pool2 k4 /2,encoder,MAXPOOL,0,347479,347479
+cnnhar,hapt,conv3 k3,encoder,CONV,446400,1425980,1425980
+cnnhar,hapt,conv4 fusion 1xD,fusion,CONV,1488000,3927773,3927773
+cnnhar,hapt,pool global,pool,MAXPOOL,0,92332,92332
+cnnhar,hapt,classifier,head,FC,4800,12095,12095
+lwlight_fold,utd_mhad,stem1 dw k5 /2,stems,DW,2250,118275,118275
+lwlight_fold,utd_mhad,stem1 pw 1x1 mult4,stems,DW,1800,201357,201357
+lwlight_fold,utd_mhad,stem1 leaky_relu,activations,LEAKYRELU,0,36779,36779
+lwlight_fold,utd_mhad,stem1 shortcut 1x1 /2 mult4,shortcuts,DW,1800,201365,201365
+lwlight_fold,utd_mhad,stem1 add,shortcuts,ADD,0,228785,228785
+lwlight_fold,utd_mhad,stem2 dw k5 /2,stems,DW,4560,138434,138434
+lwlight_fold,utd_mhad,stem2 pw 1x1,stems,CONV,7296,125651,125651
+lwlight_fold,utd_mhad,stem2 leaky_relu,activations,LEAKYRELU,0,37242,37242
+lwlight_fold,utd_mhad,stem2 shortcut 1x1 /2,shortcuts,CONV,7296,168843,168843
+lwlight_fold,utd_mhad,stem2 add,shortcuts,ADD,0,231831,231831
+lwlight_fold,utd_mhad,block0 dw k5,blocks,DW,9120,246402,246402
+lwlight_fold,utd_mhad,block1 dw k5,blocks,DW,9120,246400,246400
+lwlight_fold,utd_mhad,block2 dw k5,blocks,DW,9120,246400,246400
+lwlight_fold,utd_mhad,block3 dw k5,blocks,DW,9120,246401,246401
+lwlight_fold,utd_mhad,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,32176,32176
+lwlight_fold,utd_mhad,sctm dw k5,fusion,DW,9120,246401,246401
+lwlight_fold,utd_mhad,sctm gelu,activations,LUT,0,20179,20179
+lwlight_fold,utd_mhad,sctm pw 48->16 (on h),fusion,CONV,29184,87395,87395
+lwlight_fold,utd_mhad,sctm pw 48->16 (on x),fusion,CONV,29184,87389,87389
+lwlight_fold,utd_mhad,sctm elu,activations,LUT,0,6803,6803
+lwlight_fold,utd_mhad,attention 1x1,tail,CONV,1216,13188,13188
+lwlight_fold,utd_mhad,attention softmax,tail,SOFTMAX,0,26922,26922
+lwlight_fold,utd_mhad,attention mul,tail,MUL,0,65354,65354
+lwlight_fold,utd_mhad,attention pool,pool,AVGPOOL,0,10918,10918
+lwlight_fold,utd_mhad,classifier,head,FC,864,4781,4781
+lwlight,utd_mhad,stem1 dw k5 /2,stems,DW,2250,385428,385428
+lwlight,utd_mhad,stem1 pw 1x1,stems,CONV,1800,104228,104228
+lwlight,utd_mhad,stem1 leaky_relu,activations,LEAKYRELU,0,36779,36779
+lwlight,utd_mhad,stem1 shortcut 1x1 /2,shortcuts,CONV,1800,155364,155364
+lwlight,utd_mhad,stem1 add,shortcuts,ADD,0,228788,228788
+lwlight,utd_mhad,stem2 dw k5 /2,stems,DW,4560,272397,272397
+lwlight,utd_mhad,stem2 pw 1x1,stems,CONV,7296,125651,125651
+lwlight,utd_mhad,stem2 leaky_relu,activations,LEAKYRELU,0,37244,37244
+lwlight,utd_mhad,stem2 shortcut 1x1 /2,shortcuts,CONV,7296,168843,168843
+lwlight,utd_mhad,stem2 add,shortcuts,ADD,0,231832,231832
+lwlight,utd_mhad,block0 dw k5,blocks,DW,9120,379400,379400
+lwlight,utd_mhad,block1 dw k5,blocks,DW,9120,379401,379401
+lwlight,utd_mhad,block2 dw k5,blocks,DW,9120,379404,379404
+lwlight,utd_mhad,block3 dw k5,blocks,DW,9120,379396,379396
+lwlight,utd_mhad,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,32176,32176
+lwlight,utd_mhad,sctm dw k5,fusion,DW,9120,246402,246402
+lwlight,utd_mhad,sctm gelu,activations,LUT,0,20179,20179
+lwlight,utd_mhad,sctm pw 48->16 (on h),fusion,CONV,29184,87390,87390
+lwlight,utd_mhad,sctm pw 48->16 (on x),fusion,CONV,29184,87395,87395
+lwlight,utd_mhad,sctm elu,activations,LUT,0,6807,6808
+lwlight,utd_mhad,attention 1x1,tail,CONV,1216,13187,13187
+lwlight,utd_mhad,attention softmax,tail,SOFTMAX,0,26921,26921
+lwlight,utd_mhad,attention mul,tail,MUL,0,65354,65354
+lwlight,utd_mhad,attention pool,pool,AVGPOOL,0,10921,10921
+lwlight,utd_mhad,classifier,head,FC,864,4774,4774
+cnnhar,utd_mhad,conv1 k5,encoder,CONV,219000,4592569,4592569
+cnnhar,utd_mhad,pool1 k4 /2,encoder,MAXPOOL,0,993720,993720
+cnnhar,utd_mhad,conv2 k5,encoder,CONV,4080000,10645517,10645517
+cnnhar,utd_mhad,pool2 k4 /2,encoder,MAXPOOL,0,347482,347482
+cnnhar,utd_mhad,conv3 k3,encoder,CONV,446400,1425980,1425980
+cnnhar,utd_mhad,conv4 fusion 1xD,fusion,CONV,1488000,3927769,3927769
+cnnhar,utd_mhad,pool global,pool,MAXPOOL,0,92330,92330
+cnnhar,utd_mhad,classifier,head,FC,10800,26694,26694
+lwlight_fold,usc_had,stem1 dw k5 /2,stems,DW,4500,235954,235954
+lwlight_fold,usc_had,stem1 pw 1x1 mult4,stems,DW,3600,401907,401907
+lwlight_fold,usc_had,stem1 leaky_relu,activations,LEAKYRELU,0,73668,73668
+lwlight_fold,usc_had,stem1 shortcut 1x1 /2 mult4,shortcuts,DW,3600,401907,401907
+lwlight_fold,usc_had,stem1 add,shortcuts,ADD,0,457173,457173
+lwlight_fold,usc_had,stem2 dw k5 /2,stems,DW,9000,271982,271982
+lwlight_fold,usc_had,stem2 pw 1x1,stems,CONV,14400,246436,246436
+lwlight_fold,usc_had,stem2 leaky_relu,activations,LEAKYRELU,0,73668,73668
+lwlight_fold,usc_had,stem2 shortcut 1x1 /2,shortcuts,CONV,14400,332659,332659
+lwlight_fold,usc_had,stem2 add,shortcuts,ADD,0,457173,457173
+lwlight_fold,usc_had,block0 dw k5,blocks,DW,18000,483718,483718
+lwlight_fold,usc_had,block1 dw k5,blocks,DW,18000,483719,483719
+lwlight_fold,usc_had,block2 dw k5,blocks,DW,18000,483718,483718
+lwlight_fold,usc_had,block3 dw k5,blocks,DW,18000,483717,483717
+lwlight_fold,usc_had,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,63404,63404
+lwlight_fold,usc_had,sctm dw k5,fusion,DW,18000,483717,483717
+lwlight_fold,usc_had,sctm gelu,activations,LUT,0,39715,39715
+lwlight_fold,usc_had,sctm pw 48->16 (on h),fusion,CONV,57600,167925,167925
+lwlight_fold,usc_had,sctm pw 48->16 (on x),fusion,CONV,57600,167905,167905
+lwlight_fold,usc_had,sctm elu,activations,LUT,0,13315,13315
+lwlight_fold,usc_had,attention 1x1,tail,CONV,2400,25364,25364
+lwlight_fold,usc_had,attention softmax,tail,SOFTMAX,0,52136,52136
+lwlight_fold,usc_had,attention mul,tail,MUL,0,128709,128709
+lwlight_fold,usc_had,attention pool,pool,AVGPOOL,0,20388,20388
+lwlight_fold,usc_had,classifier,head,FC,384,2440,2440
+lwlight,usc_had,stem1 dw k5 /2,stems,DW,4500,771828,771828
+lwlight,usc_had,stem1 pw 1x1,stems,CONV,3600,207252,207252
+lwlight,usc_had,stem1 leaky_relu,activations,LEAKYRELU,0,73670,73670
+lwlight,usc_had,stem1 shortcut 1x1 /2,shortcuts,CONV,3600,310077,310077
+lwlight,usc_had,stem1 add,shortcuts,ADD,0,457177,457177
+lwlight,usc_had,stem2 dw k5 /2,stems,DW,9000,538963,538963
+lwlight,usc_had,stem2 pw 1x1,stems,CONV,14400,246435,246435
+lwlight,usc_had,stem2 leaky_relu,activations,LEAKYRELU,0,73668,73668
+lwlight,usc_had,stem2 shortcut 1x1 /2,shortcuts,CONV,14400,332659,332659
+lwlight,usc_had,stem2 add,shortcuts,ADD,0,457203,457203
+lwlight,usc_had,block0 dw k5,blocks,DW,18000,749174,749174
+lwlight,usc_had,block1 dw k5,blocks,DW,18000,749174,749174
+lwlight,usc_had,block2 dw k5,blocks,DW,18000,749179,749179
+lwlight,usc_had,block3 dw k5,blocks,DW,18000,749174,749175
+lwlight,usc_had,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,63404,63404
+lwlight,usc_had,sctm dw k5,fusion,DW,18000,483714,483714
+lwlight,usc_had,sctm gelu,activations,LUT,0,39715,39715
+lwlight,usc_had,sctm pw 48->16 (on h),fusion,CONV,57600,167901,167901
+lwlight,usc_had,sctm pw 48->16 (on x),fusion,CONV,57600,167901,167901
+lwlight,usc_had,sctm elu,activations,LUT,0,13315,13315
+lwlight,usc_had,attention 1x1,tail,CONV,2400,25360,25360
+lwlight,usc_had,attention softmax,tail,SOFTMAX,0,52144,52144
+lwlight,usc_had,attention mul,tail,MUL,0,128706,128706
+lwlight,usc_had,attention pool,pool,AVGPOOL,0,20385,20385
+lwlight,usc_had,classifier,head,FC,384,2434,2434
+cnnhar,usc_had,conv1 k5,encoder,CONV,444000,9309915,9309915
+cnnhar,usc_had,pool1 k4 /2,encoder,MAXPOOL,0,2064570,2064570
+cnnhar,usc_had,conv2 k5,encoder,CONV,8580000,22555213,22555213
+cnnhar,usc_had,pool2 k4 /2,encoder,MAXPOOL,0,767176,767176
+cnnhar,usc_had,conv3 k3,encoder,CONV,979200,3130310,3130310
+cnnhar,usc_had,conv4 fusion 1xD,fusion,CONV,3264000,8459378,8459378
+cnnhar,usc_had,pool global,pool,MAXPOOL,0,203544,203544
+cnnhar,usc_had,classifier,head,FC,4800,12098,12098
+lwlight_fold,w_har,stem1 dw k5 /2,stems,DW,13125,639069,639069
+lwlight_fold,w_har,stem1 pw 1x1 mult4,stems,DW,10500,1159183,1159183
+lwlight_fold,w_har,stem1 leaky_relu,activations,LEAKYRELU,0,214787,214787
+lwlight_fold,w_har,stem1 shortcut 1x1 /2 mult4,shortcuts,DW,10500,1159183,1159183
+lwlight_fold,w_har,stem1 add,shortcuts,ADD,0,1332720,1332720
+lwlight_fold,w_har,stem2 dw k5 /2,stems,DW,26320,768171,768171
+lwlight_fold,w_har,stem2 pw 1x1,stems,CONV,42112,717558,717558
+lwlight_fold,w_har,stem2 leaky_relu,activations,LEAKYRELU,0,215350,215350
+lwlight_fold,w_har,stem2 shortcut 1x1 /2,shortcuts,CONV,42112,981054,981054
+lwlight_fold,w_har,stem2 add,shortcuts,ADD,0,1336270,1336270
+lwlight_fold,w_har,block0 dw k5,blocks,DW,52640,1384514,1384514
+lwlight_fold,w_har,block1 dw k5,blocks,DW,52640,1384512,1384512
+lwlight_fold,w_har,block2 dw k5,blocks,DW,52640,1384511,1384511
+lwlight_fold,w_har,block3 dw k5,blocks,DW,52640,1384508,1384508
+lwlight_fold,w_har,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,178328,178328
+lwlight_fold,w_har,sctm dw k5,fusion,DW,52640,1384522,1384522
+lwlight_fold,w_har,sctm gelu,activations,LUT,0,115926,115926
+lwlight_fold,w_har,sctm pw 56->16 (on h),fusion,CONV,168448,481103,481103
+lwlight_fold,w_har,sctm pw 56->16 (on x),fusion,CONV,168448,481107,481107
+lwlight_fold,w_har,sctm elu,activations,LUT,0,33203,33203
+lwlight_fold,w_har,attention 1x1,tail,CONV,6016,62541,62541
+lwlight_fold,w_har,attention softmax,tail,SOFTMAX,0,130397,130397
+lwlight_fold,w_har,attention mul,tail,MUL,0,322156,322156
+lwlight_fold,w_har,attention pool,pool,AVGPOOL,0,49315,49315
+lwlight_fold,w_har,classifier,head,FC,288,2047,2047
+lwlight,w_har,stem1 dw k5 /2,stems,DW,13125,2246862,2246862
+lwlight,w_har,stem1 pw 1x1,stems,CONV,10500,602329,602329
+lwlight,w_har,stem1 leaky_relu,activations,LEAKYRELU,0,214787,214787
+lwlight,w_har,stem1 shortcut 1x1 /2,shortcuts,CONV,10500,891958,891958
+lwlight,w_har,stem1 add,shortcuts,ADD,0,1332724,1332724
+lwlight,w_har,stem2 dw k5 /2,stems,DW,26320,1573310,1573310
+lwlight,w_har,stem2 pw 1x1,stems,CONV,42112,717558,717559
+lwlight,w_har,stem2 leaky_relu,activations,LEAKYRELU,0,215350,215350
+lwlight,w_har,stem2 shortcut 1x1 /2,shortcuts,CONV,42112,981041,981041
+lwlight,w_har,stem2 add,shortcuts,ADD,0,1336270,1336270
+lwlight,w_har,block0 dw k5,blocks,DW,52640,2188508,2188508
+lwlight,w_har,block1 dw k5,blocks,DW,52640,2188508,2188508
+lwlight,w_har,block2 dw k5,blocks,DW,52640,2188508,2188508
+lwlight,w_har,block3 dw k5,blocks,DW,52640,2188508,2188508
+lwlight,w_har,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,178328,178328
+lwlight,w_har,sctm dw k5,fusion,DW,52640,1384508,1384508
+lwlight,w_har,sctm gelu,activations,LUT,0,115923,115923
+lwlight,w_har,sctm pw 56->16 (on h),fusion,CONV,168448,481103,481103
+lwlight,w_har,sctm pw 56->16 (on x),fusion,CONV,168448,481103,481103
+lwlight,w_har,sctm elu,activations,LUT,0,33203,33203
+lwlight,w_har,attention 1x1,tail,CONV,6016,62537,62537
+lwlight,w_har,attention softmax,tail,SOFTMAX,0,130397,130397
+lwlight,w_har,attention mul,tail,MUL,0,322160,322160
+lwlight,w_har,attention pool,pool,AVGPOOL,0,49315,49315
+lwlight,w_har,classifier,head,FC,288,2013,2013
+cnnhar,w_har,conv3 k3,encoder,CONV,3040800,9918815,9918815
+cnnhar,w_har,conv4 fusion 1xD,fusion,CONV,10136000,25456304,25456304
+cnnhar,w_har,pool global,pool,MAXPOOL,0,548646,548646
+cnnhar,w_har,classifier,head,FC,3600,9448,9448
+lwlight_fold,uca_ehar,stem1 dw k5 /2,stems,DW,1365,67028,67028
+lwlight_fold,uca_ehar,stem1 pw 1x1 mult4,stems,DW,1092,121278,121278
+lwlight_fold,uca_ehar,stem1 leaky_relu,activations,LEAKYRELU,0,22407,22407
+lwlight_fold,uca_ehar,stem1 shortcut 1x1 /2 mult4,shortcuts,DW,1092,121278,121278
+lwlight_fold,uca_ehar,stem1 add,shortcuts,ADD,0,138943,138943
+lwlight_fold,uca_ehar,stem2 dw k5 /2,stems,DW,2800,82894,82894
+lwlight_fold,uca_ehar,stem2 pw 1x1,stems,CONV,4480,77837,77837
+lwlight_fold,uca_ehar,stem2 leaky_relu,activations,LEAKYRELU,0,22947,22947
+lwlight_fold,uca_ehar,stem2 shortcut 1x1 /2,shortcuts,CONV,4480,104935,104935
+lwlight_fold,uca_ehar,stem2 add,shortcuts,ADD,0,142498,142498
+lwlight_fold,uca_ehar,block0 dw k5,blocks,DW,5600,150044,150044
+lwlight_fold,uca_ehar,block1 dw k5,blocks,DW,5600,150044,150044
+lwlight_fold,uca_ehar,block2 dw k5,blocks,DW,5600,150044,150044
+lwlight_fold,uca_ehar,block3 dw k5,blocks,DW,5600,150095,150095
+lwlight_fold,uca_ehar,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,19066,19066
+lwlight_fold,uca_ehar,sctm dw k5,fusion,DW,5600,150048,150048
+lwlight_fold,uca_ehar,sctm gelu,activations,LUT,0,12435,12435
+lwlight_fold,uca_ehar,sctm pw 56->16 (on h),fusion,CONV,17920,56389,56389
+lwlight_fold,uca_ehar,sctm pw 56->16 (on x),fusion,CONV,17920,56390,56390
+lwlight_fold,uca_ehar,sctm elu,activations,LUT,0,3635,3635
+lwlight_fold,uca_ehar,attention 1x1,tail,CONV,640,7265,7265
+lwlight_fold,uca_ehar,attention softmax,tail,SOFTMAX,0,14373,14373
+lwlight_fold,uca_ehar,attention mul,tail,MUL,0,34539,34539
+lwlight_fold,uca_ehar,attention pool,pool,AVGPOOL,0,6319,6319
+lwlight_fold,uca_ehar,classifier,head,FC,384,2438,2438
+lwlight,uca_ehar,stem1 dw k5 /2,stems,DW,1365,232545,232545
+lwlight,uca_ehar,stem1 pw 1x1,stems,CONV,1092,63777,63777
+lwlight,uca_ehar,stem1 leaky_relu,activations,LEAKYRELU,0,22410,22410
+lwlight,uca_ehar,stem1 shortcut 1x1 /2,shortcuts,CONV,1092,93342,93343
+lwlight,uca_ehar,stem1 add,shortcuts,ADD,0,138947,138947
+lwlight,uca_ehar,stem2 dw k5 /2,stems,DW,2800,166306,166306
+lwlight,uca_ehar,stem2 pw 1x1,stems,CONV,4480,77796,77796
+lwlight,uca_ehar,stem2 leaky_relu,activations,LEAKYRELU,0,22947,22947
+lwlight,uca_ehar,stem2 shortcut 1x1 /2,shortcuts,CONV,4480,104931,104931
+lwlight,uca_ehar,stem2 add,shortcuts,ADD,0,142498,142498
+lwlight,uca_ehar,block0 dw k5,blocks,DW,5600,232316,232316
+lwlight,uca_ehar,block1 dw k5,blocks,DW,5600,232316,232316
+lwlight,uca_ehar,block2 dw k5,blocks,DW,5600,232316,232316
+lwlight,uca_ehar,block3 dw k5,blocks,DW,5600,232316,232316
+lwlight,uca_ehar,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,19064,19064
+lwlight,uca_ehar,sctm dw k5,fusion,DW,5600,150048,150048
+lwlight,uca_ehar,sctm gelu,activations,LUT,0,12435,12435
+lwlight,uca_ehar,sctm pw 56->16 (on h),fusion,CONV,17920,56386,56386
+lwlight,uca_ehar,sctm pw 56->16 (on x),fusion,CONV,17920,56387,56387
+lwlight,uca_ehar,sctm elu,activations,LUT,0,3635,3635
+lwlight,uca_ehar,attention 1x1,tail,CONV,640,7265,7265
+lwlight,uca_ehar,attention softmax,tail,SOFTMAX,0,14374,14374
+lwlight,uca_ehar,attention mul,tail,MUL,0,34539,34539
+lwlight,uca_ehar,attention pool,pool,AVGPOOL,0,6319,6319
+lwlight,uca_ehar,classifier,head,FC,384,2434,2434
+cnnhar,uca_ehar,conv1 k5,encoder,CONV,129500,2715219,2715219
+cnnhar,uca_ehar,pool1 k4 /2,encoder,MAXPOOL,0,565217,565217
+cnnhar,uca_ehar,conv2 k5,encoder,CONV,2240000,5817043,5817043
+cnnhar,uca_ehar,pool2 k4 /2,encoder,MAXPOOL,0,184116,184116
+cnnhar,uca_ehar,conv3 k3,encoder,CONV,218400,701497,701497
+cnnhar,uca_ehar,conv4 fusion 1xD,fusion,CONV,728000,1903345,1903345
+cnnhar,uca_ehar,pool global,pool,MAXPOOL,0,40958,40958
+cnnhar,uca_ehar,classifier,head,FC,4800,12095,12095
+lwlight_fold,uci_har,stem1 dw k5 /2,stems,DW,3375,145279,145279
+lwlight_fold,uci_har,stem1 pw 1x1 mult4,stems,DW,2700,294737,294737
+lwlight_fold,uci_har,stem1 leaky_relu,activations,LEAKYRELU,0,55170,55170
+lwlight_fold,uci_har,stem1 shortcut 1x1 /2 mult4,shortcuts,DW,2700,294732,294732
+lwlight_fold,uci_har,stem1 add,shortcuts,ADD,0,342977,342977
+lwlight_fold,uci_har,stem2 dw k5 /2,stems,DW,6840,192088,192088
+lwlight_fold,uci_har,stem2 pw 1x1,stems,CONV,10944,187739,187739
+lwlight_fold,uci_har,stem2 leaky_relu,activations,LEAKYRELU,0,55914,55914
+lwlight_fold,uci_har,stem2 shortcut 1x1 /2,shortcuts,CONV,10944,240143,240143
+lwlight_fold,uci_har,stem2 add,shortcuts,ADD,0,347548,347548
+lwlight_fold,uci_har,block0 dw k5,blocks,DW,13680,354132,354132
+lwlight_fold,uci_har,block1 dw k5,blocks,DW,13680,354132,354132
+lwlight_fold,uci_har,block2 dw k5,blocks,DW,13680,354137,354137
+lwlight_fold,uci_har,block3 dw k5,blocks,DW,13680,354136,354136
+lwlight_fold,uci_har,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,44040,44040
+lwlight_fold,uci_har,sctm dw k5,fusion,DW,13680,354132,354132
+lwlight_fold,uci_har,sctm gelu,activations,LUT,0,30211,30211
+lwlight_fold,uci_har,sctm pw 72->16 (on h),fusion,CONV,43776,118106,118106
+lwlight_fold,uci_har,sctm pw 72->16 (on x),fusion,CONV,43776,118106,118106
+lwlight_fold,uci_har,sctm elu,activations,LUT,0,6803,6803
+lwlight_fold,uci_har,attention 1x1,tail,CONV,1216,13193,13193
+lwlight_fold,uci_har,attention softmax,tail,SOFTMAX,0,26958,26958
+lwlight_fold,uci_har,attention mul,tail,MUL,0,65354,65354
+lwlight_fold,uci_har,attention pool,pool,AVGPOOL,0,10922,10922
+lwlight_fold,uci_har,classifier,head,FC,192,1514,1514
+lwlight,uci_har,stem1 dw k5 /2,stems,DW,3375,574235,574235
+lwlight,uci_har,stem1 pw 1x1,stems,CONV,2700,155824,155824
+lwlight,uci_har,stem1 leaky_relu,activations,LEAKYRELU,0,55164,55164
+lwlight,uci_har,stem1 shortcut 1x1 /2,shortcuts,CONV,2700,213263,213263
+lwlight,uci_har,stem1 add,shortcuts,ADD,0,342979,342979
+lwlight,uci_har,stem2 dw k5 /2,stems,DW,6840,406408,406408
+lwlight,uci_har,stem2 pw 1x1,stems,CONV,10944,187677,187677
+lwlight,uci_har,stem2 leaky_relu,activations,LEAKYRELU,0,55911,55911
+lwlight,uci_har,stem2 shortcut 1x1 /2,shortcuts,CONV,10944,240141,240141
+lwlight,uci_har,stem2 add,shortcuts,ADD,0,347544,347544
+lwlight,uci_har,block0 dw k5,blocks,DW,13680,566936,566936
+lwlight,uci_har,block1 dw k5,blocks,DW,13680,566936,566936
+lwlight,uci_har,block2 dw k5,blocks,DW,13680,566936,566936
+lwlight,uci_har,block3 dw k5,blocks,DW,13680,566938,566938
+lwlight,uci_har,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,44032,44032
+lwlight,uci_har,sctm dw k5,fusion,DW,13680,354136,354136
+lwlight,uci_har,sctm gelu,activations,LUT,0,30211,30211
+lwlight,uci_har,sctm pw 72->16 (on h),fusion,CONV,43776,118111,118111
+lwlight,uci_har,sctm pw 72->16 (on x),fusion,CONV,43776,118110,118110
+lwlight,uci_har,sctm elu,activations,LUT,0,6803,6803
+lwlight,uci_har,attention 1x1,tail,CONV,1216,13187,13187
+lwlight,uci_har,attention softmax,tail,SOFTMAX,0,26919,26919
+lwlight,uci_har,attention mul,tail,MUL,0,65354,65354
+lwlight,uci_har,attention pool,pool,AVGPOOL,0,10918,10918
+lwlight,uci_har,classifier,head,FC,192,1514,1514
+cnnhar,uci_har,conv1 k5,encoder,CONV,328500,6883090,6883090
+cnnhar,uci_har,pool1 k4 /2,encoder,MAXPOOL,0,1505013,1505013
+cnnhar,uci_har,conv2 k5,encoder,CONV,6120000,16045115,16045115
+cnnhar,uci_har,pool2 k4 /2,encoder,MAXPOOL,0,532770,532770
+cnnhar,uci_har,conv3 k3,encoder,CONV,669600,2140828,2140828
+cnnhar,uci_har,conv4 fusion 1xD,fusion,CONV,2232000,5419094,5419094
+cnnhar,uci_har,pool global,pool,MAXPOOL,0,92330,92330
+cnnhar,uci_har,classifier,head,FC,2400,6402,6402
+lwlight_fold,daphnet,stem1 dw k5 /2,stems,DW,4320,185779,185779
+lwlight_fold,daphnet,stem1 pw 1x1 mult4,stems,DW,3456,377035,377035
+lwlight_fold,daphnet,stem1 leaky_relu,activations,LEAKYRELU,0,70765,70765
+lwlight_fold,daphnet,stem1 shortcut 1x1 /2 mult4,shortcuts,DW,3456,377035,377035
+lwlight_fold,daphnet,stem1 add,shortcuts,ADD,0,438902,438902
+lwlight_fold,daphnet,stem2 dw k5 /2,stems,DW,8640,242021,242021
+lwlight_fold,daphnet,stem2 pw 1x1,stems,CONV,13824,236648,236648
+lwlight_fold,daphnet,stem2 leaky_relu,activations,LEAKYRELU,0,70769,70769
+lwlight_fold,daphnet,stem2 shortcut 1x1 /2,shortcuts,CONV,13824,303181,303181
+lwlight_fold,daphnet,stem2 add,shortcuts,ADD,0,438948,438948
+lwlight_fold,daphnet,block0 dw k5,blocks,DW,17280,446298,446298
+lwlight_fold,daphnet,block1 dw k5,blocks,DW,17280,446295,446295
+lwlight_fold,daphnet,block2 dw k5,blocks,DW,17280,446292,446292
+lwlight_fold,daphnet,block3 dw k5,blocks,DW,17280,446292,446292
+lwlight_fold,daphnet,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,55597,55597
+lwlight_fold,daphnet,sctm dw k5,fusion,DW,17280,446292,446292
+lwlight_fold,daphnet,sctm gelu,activations,LUT,0,38131,38131
+lwlight_fold,daphnet,sctm pw 72->16 (on h),fusion,CONV,55296,147374,147374
+lwlight_fold,daphnet,sctm pw 72->16 (on x),fusion,CONV,55296,147374,147374
+lwlight_fold,daphnet,sctm elu,activations,LUT,0,8563,8563
+lwlight_fold,daphnet,attention 1x1,tail,CONV,1536,16477,16477
+lwlight_fold,daphnet,attention softmax,tail,SOFTMAX,0,33899,33899
+lwlight_fold,daphnet,attention mul,tail,MUL,0,82484,82484
+lwlight_fold,daphnet,attention pool,pool,AVGPOOL,0,13482,13482
+lwlight_fold,daphnet,classifier,head,FC,96,1095,1095
+lwlight,daphnet,stem1 dw k5 /2,stems,DW,4320,735536,735536
+lwlight,daphnet,stem1 pw 1x1,stems,CONV,3456,199011,199011
+lwlight,daphnet,stem1 leaky_relu,activations,LEAKYRELU,0,70763,70763
+lwlight,daphnet,stem1 shortcut 1x1 /2,shortcuts,CONV,3456,272797,272797
+lwlight,daphnet,stem1 add,shortcuts,ADD,0,438901,438901
+lwlight,daphnet,stem2 dw k5 /2,stems,DW,8640,514533,514533
+lwlight,daphnet,stem2 pw 1x1,stems,CONV,13824,236652,236652
+lwlight,daphnet,stem2 leaky_relu,activations,LEAKYRELU,0,70763,70763
+lwlight,daphnet,stem2 shortcut 1x1 /2,shortcuts,CONV,13824,303180,303180
+lwlight,daphnet,stem2 add,shortcuts,ADD,0,438901,438901
+lwlight,daphnet,block0 dw k5,blocks,DW,17280,716376,716376
+lwlight,daphnet,block1 dw k5,blocks,DW,17280,716378,716378
+lwlight,daphnet,block2 dw k5,blocks,DW,17280,716377,716377
+lwlight,daphnet,block3 dw k5,blocks,DW,17280,716376,716376
+lwlight,daphnet,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,55592,55592
+lwlight,daphnet,sctm dw k5,fusion,DW,17280,446296,446296
+lwlight,daphnet,sctm gelu,activations,LUT,0,38131,38131
+lwlight,daphnet,sctm pw 72->16 (on h),fusion,CONV,55296,147379,147379
+lwlight,daphnet,sctm pw 72->16 (on x),fusion,CONV,55296,147416,147416
+lwlight,daphnet,sctm elu,activations,LUT,0,8563,8563
+lwlight,daphnet,attention 1x1,tail,CONV,1536,16478,16478
+lwlight,daphnet,attention softmax,tail,SOFTMAX,0,33901,33901
+lwlight,daphnet,attention mul,tail,MUL,0,82484,82484
+lwlight,daphnet,attention pool,pool,AVGPOOL,0,13482,13482
+lwlight,daphnet,classifier,head,FC,96,1100,1100
+cnnhar,daphnet,conv1 k5,encoder,CONV,423000,8862893,8862893
+cnnhar,daphnet,pool1 k4 /2,encoder,MAXPOOL,0,1953938,1953938
+cnnhar,daphnet,conv2 k5,encoder,CONV,8010000,21061028,21061028
+cnnhar,daphnet,pool2 k4 /2,encoder,MAXPOOL,0,702464,702464
+cnnhar,daphnet,conv3 k3,encoder,CONV,885600,2829968,2829968
+cnnhar,daphnet,conv4 fusion 1xD,fusion,CONV,2952000,7133906,7133906
+cnnhar,daphnet,pool global,pool,MAXPOOL,0,121086,121086
+cnnhar,daphnet,classifier,head,FC,1200,3701,3701
+lwlight_fold,motion_sense,stem1 dw k5 /2,stems,DW,6750,224567,224567
+lwlight_fold,motion_sense,stem1 pw 1x1 mult4,stems,DW,5400,574862,574862
+lwlight_fold,motion_sense,stem1 leaky_relu,activations,LEAKYRELU,0,110579,110579
+lwlight_fold,motion_sense,stem1 shortcut 1x1 /2 mult4,shortcuts,DW,5400,574861,574861
+lwlight_fold,motion_sense,stem1 add,shortcuts,ADD,0,685597,685597
+lwlight_fold,motion_sense,stem2 dw k5 /2,stems,DW,13680,353062,353062
+lwlight_fold,motion_sense,stem2 pw 1x1,stems,CONV,21888,373730,373730
+lwlight_fold,motion_sense,stem2 leaky_relu,activations,LEAKYRELU,0,112024,112024
+lwlight_fold,motion_sense,stem2 shortcut 1x1 /2,shortcuts,CONV,21888,416907,416908
+lwlight_fold,motion_sense,stem2 add,shortcuts,ADD,0,694705,694705
+lwlight_fold,motion_sense,block0 dw k5,blocks,DW,27360,677340,677340
+lwlight_fold,motion_sense,block1 dw k5,blocks,DW,27360,677340,677340
+lwlight_fold,motion_sense,block2 dw k5,blocks,DW,27360,677340,677340
+lwlight_fold,motion_sense,block3 dw k5,blocks,DW,27360,677340,677340
+lwlight_fold,motion_sense,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,79601,79601
+lwlight_fold,motion_sense,sctm dw k5,fusion,DW,27360,677340,677340
+lwlight_fold,motion_sense,sctm gelu,activations,LUT,0,60307,60307
+lwlight_fold,motion_sense,sctm pw 144->16 (on h),fusion,CONV,87552,184727,184727
+lwlight_fold,motion_sense,sctm pw 144->16 (on x),fusion,CONV,87552,184727,184727
+lwlight_fold,motion_sense,sctm elu,activations,LUT,0,6803,6803
+lwlight_fold,motion_sense,attention 1x1,tail,CONV,1216,13187,13187
+lwlight_fold,motion_sense,attention softmax,tail,SOFTMAX,0,26914,26914
+lwlight_fold,motion_sense,attention mul,tail,MUL,0,65358,65358
+lwlight_fold,motion_sense,attention pool,pool,AVGPOOL,0,10918,10918
+lwlight_fold,motion_sense,classifier,head,FC,192,1514,1514
+lwlight,motion_sense,stem1 dw k5 /2,stems,DW,6750,1140673,1140673
+lwlight,motion_sense,stem1 pw 1x1,stems,CONV,5400,310292,310292
+lwlight,motion_sense,stem1 leaky_relu,activations,LEAKYRELU,0,110579,110579
+lwlight,motion_sense,stem1 shortcut 1x1 /2,shortcuts,CONV,5400,361411,361411
+lwlight,motion_sense,stem1 add,shortcuts,ADD,0,685567,685567
+lwlight,motion_sense,stem2 dw k5 /2,stems,DW,13680,808497,808497
+lwlight,motion_sense,stem2 pw 1x1,stems,CONV,21888,373724,373724
+lwlight,motion_sense,stem2 leaky_relu,activations,LEAKYRELU,0,112019,112019
+lwlight,motion_sense,stem2 shortcut 1x1 /2,shortcuts,CONV,21888,416946,416946
+lwlight,motion_sense,stem2 add,shortcuts,ADD,0,694702,694702
+lwlight,motion_sense,block0 dw k5,blocks,DW,27360,1129540,1129540
+lwlight,motion_sense,block1 dw k5,blocks,DW,27360,1129542,1129542
+lwlight,motion_sense,block2 dw k5,blocks,DW,27360,1129545,1129545
+lwlight,motion_sense,block3 dw k5,blocks,DW,27360,1129546,1129546
+lwlight,motion_sense,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,79678,79678
+lwlight,motion_sense,sctm dw k5,fusion,DW,27360,677343,677343
+lwlight,motion_sense,sctm gelu,activations,LUT,0,60307,60307
+lwlight,motion_sense,sctm pw 144->16 (on h),fusion,CONV,87552,184727,184727
+lwlight,motion_sense,sctm pw 144->16 (on x),fusion,CONV,87552,184752,184752
+lwlight,motion_sense,sctm elu,activations,LUT,0,6806,6806
+lwlight,motion_sense,attention 1x1,tail,CONV,1216,13187,13187
+lwlight,motion_sense,attention softmax,tail,SOFTMAX,0,26918,26918
+lwlight,motion_sense,attention mul,tail,MUL,0,65357,65357
+lwlight,motion_sense,attention pool,pool,AVGPOOL,0,10918,10918
+lwlight,motion_sense,classifier,head,FC,192,1521,1521
+cnnhar,motion_sense,conv2 k5,encoder,CONV,12240000,32243947,32243947
+cnnhar,motion_sense,pool2 k4 /2,encoder,MAXPOOL,0,1089411,1089411
+cnnhar,motion_sense,conv3 k3,encoder,CONV,1339200,4313834,4313834
+cnnhar,motion_sense,pool global,pool,MAXPOOL,0,92330,92330
+cnnhar,motion_sense,classifier,head,FC,2400,6351,6351
+lwlight_fold,mhealth,stem1 dw k5 /2,stems,DW,8625,273171,273171
+lwlight_fold,mhealth,stem1 pw 1x1 mult4,stems,DW,6900,730486,730486
+lwlight_fold,mhealth,stem1 leaky_relu,activations,LEAKYRELU,0,141093,141093
+lwlight_fold,mhealth,stem1 shortcut 1x1 /2 mult4,shortcuts,DW,6900,730504,730504
+lwlight_fold,mhealth,stem1 add,shortcuts,ADD,0,875929,875938
+lwlight_fold,mhealth,stem2 dw k5 /2,stems,DW,17480,442492,442492
+lwlight_fold,mhealth,stem2 pw 1x1,stems,CONV,27968,477110,477110
+lwlight_fold,mhealth,stem2 leaky_relu,activations,LEAKYRELU,0,142997,142997
+lwlight_fold,mhealth,stem2 shortcut 1x1 /2,shortcuts,CONV,27968,529547,529547
+lwlight_fold,mhealth,stem2 add,shortcuts,ADD,0,887584,887584
+lwlight_fold,mhealth,block0 dw k5,blocks,DW,34960,856900,856900
+lwlight_fold,mhealth,block1 dw k5,blocks,DW,34960,856900,856900
+lwlight_fold,mhealth,block2 dw k5,blocks,DW,34960,856900,856900
+lwlight_fold,mhealth,block3 dw k5,blocks,DW,34960,856900,856900
+lwlight_fold,mhealth,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,99361,99361
+lwlight_fold,mhealth,sctm dw k5,fusion,DW,34960,856903,856903
+lwlight_fold,mhealth,sctm gelu,activations,LUT,0,77027,77027
+lwlight_fold,mhealth,sctm pw 184->16 (on h),fusion,CONV,111872,231678,231678
+lwlight_fold,mhealth,sctm pw 184->16 (on x),fusion,CONV,111872,231678,231678
+lwlight_fold,mhealth,sctm elu,activations,LUT,0,6803,6803
+lwlight_fold,mhealth,attention 1x1,tail,CONV,1216,13188,13188
+lwlight_fold,mhealth,attention softmax,tail,SOFTMAX,0,26918,26918
+lwlight_fold,mhealth,attention mul,tail,MUL,0,65354,65354
+lwlight_fold,mhealth,attention pool,pool,AVGPOOL,0,10918,10918
+lwlight_fold,mhealth,classifier,head,FC,416,2632,2632
+lwlight,mhealth,stem1 dw k5 /2,stems,DW,8625,1455353,1455353
+lwlight,mhealth,stem1 pw 1x1,stems,CONV,6900,396238,396238
+lwlight,mhealth,stem1 leaky_relu,activations,LEAKYRELU,0,141093,141093
+lwlight,mhealth,stem1 shortcut 1x1 /2,shortcuts,CONV,6900,453718,453718
+lwlight,mhealth,stem1 add,shortcuts,ADD,0,875908,875908
+lwlight,mhealth,stem2 dw k5 /2,stems,DW,17480,1031876,1031876
+lwlight,mhealth,stem2 pw 1x1,stems,CONV,27968,477114,477114
+lwlight,mhealth,stem2 leaky_relu,activations,LEAKYRELU,0,142997,142997
+lwlight,mhealth,stem2 shortcut 1x1 /2,shortcuts,CONV,27968,529588,529588
+lwlight,mhealth,stem2 add,shortcuts,ADD,0,887584,887584
+lwlight,mhealth,block0 dw k5,blocks,DW,34960,1442103,1442103
+lwlight,mhealth,block1 dw k5,blocks,DW,34960,1442104,1442104
+lwlight,mhealth,block2 dw k5,blocks,DW,34960,1442100,1442100
+lwlight,mhealth,block3 dw k5,blocks,DW,34960,1442100,1442100
+lwlight,mhealth,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,99361,99361
+lwlight,mhealth,sctm dw k5,fusion,DW,34960,856951,856951
+lwlight,mhealth,sctm gelu,activations,LUT,0,77029,77029
+lwlight,mhealth,sctm pw 184->16 (on h),fusion,CONV,111872,231682,231682
+lwlight,mhealth,sctm pw 184->16 (on x),fusion,CONV,111872,231678,231678
+lwlight,mhealth,sctm elu,activations,LUT,0,6807,6807
+lwlight,mhealth,attention 1x1,tail,CONV,1216,13191,13191
+lwlight,mhealth,attention softmax,tail,SOFTMAX,0,26914,26914
+lwlight,mhealth,attention mul,tail,MUL,0,65356,65356
+lwlight,mhealth,attention pool,pool,AVGPOOL,0,10920,10920
+lwlight,mhealth,classifier,head,FC,416,2632,2632
+cnnhar,mhealth,conv2 k5,encoder,CONV,15640000,41243301,41243301
+cnnhar,mhealth,pool2 k4 /2,encoder,MAXPOOL,0,1398312,1398312
+cnnhar,mhealth,conv3 k3,encoder,CONV,1711200,5541314,5541314
+cnnhar,mhealth,pool global,pool,MAXPOOL,0,92330,92330
+cnnhar,mhealth,classifier,head,FC,5200,13281,13281
+lwlight_fold,hugadb,stem1 dw k5 /2,stems,DW,17100,481764,481765
+lwlight_fold,hugadb,stem1 pw 1x1 mult4,stems,DW,13680,1436667,1436667
+lwlight_fold,hugadb,stem1 leaky_relu,activations,LEAKYRELU,0,279579,279579
+lwlight_fold,hugadb,stem1 shortcut 1x1 /2 mult4,shortcuts,DW,13680,1436667,1436667
+lwlight_fold,hugadb,stem1 add,shortcuts,ADD,0,1736235,1736235
+lwlight_fold,hugadb,stem2 dw k5 /2,stems,DW,34200,839458,839458
+lwlight_fold,hugadb,stem2 pw 1x1,stems,CONV,54720,931845,931845
+lwlight_fold,hugadb,stem2 leaky_relu,activations,LEAKYRELU,0,279579,279579
+lwlight_fold,hugadb,stem2 shortcut 1x1 /2,shortcuts,CONV,54720,983173,983173
+lwlight_fold,hugadb,stem2 add,shortcuts,ADD,0,1736235,1736235
+lwlight_fold,hugadb,block0 dw k5,blocks,DW,68400,1649694,1649694
+lwlight_fold,hugadb,block1 dw k5,blocks,DW,68400,1649696,1649696
+lwlight_fold,hugadb,block2 dw k5,blocks,DW,68400,1649698,1649698
+lwlight_fold,hugadb,block3 dw k5,blocks,DW,68400,1649698,1649698
+lwlight_fold,hugadb,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,187845,187845
+lwlight_fold,hugadb,sctm dw k5,fusion,DW,68400,1649698,1649698
+lwlight_fold,hugadb,sctm gelu,activations,LUT,0,150595,150595
+lwlight_fold,hugadb,sctm pw 304->16 (on h),fusion,CONV,218880,408644,408644
+lwlight_fold,hugadb,sctm pw 304->16 (on x),fusion,CONV,218880,408644,408644
+lwlight_fold,hugadb,sctm elu,activations,LUT,0,8035,8035
+lwlight_fold,hugadb,attention 1x1,tail,CONV,1440,15490,15490
+lwlight_fold,hugadb,attention softmax,tail,SOFTMAX,0,31818,31818
+lwlight_fold,hugadb,attention mul,tail,MUL,0,77346,77346
+lwlight_fold,hugadb,attention pool,pool,AVGPOOL,0,12714,12714
+lwlight_fold,hugadb,classifier,head,FC,384,2434,2434
+lwlight,hugadb,stem1 dw k5 /2,stems,DW,17100,2881328,2881328
+lwlight,hugadb,stem1 pw 1x1,stems,CONV,13680,784301,784301
+lwlight,hugadb,stem1 leaky_relu,activations,LEAKYRELU,0,279579,279579
+lwlight,hugadb,stem1 shortcut 1x1 /2,shortcuts,CONV,13680,845791,845791
+lwlight,hugadb,stem1 add,shortcuts,ADD,0,1736235,1736235
+lwlight,hugadb,stem2 dw k5 /2,stems,DW,34200,2020356,2020356
+lwlight,hugadb,stem2 pw 1x1,stems,CONV,54720,931849,931849
+lwlight,hugadb,stem2 leaky_relu,activations,LEAKYRELU,0,279585,279585
+lwlight,hugadb,stem2 shortcut 1x1 /2,shortcuts,CONV,54720,983175,983175
+lwlight,hugadb,stem2 add,shortcuts,ADD,0,1736235,1736235
+lwlight,hugadb,block0 dw k5,blocks,DW,68400,2819338,2819338
+lwlight,hugadb,block1 dw k5,blocks,DW,68400,2819383,2819383
+lwlight,hugadb,block2 dw k5,blocks,DW,68400,2819346,2819346
+lwlight,hugadb,block3 dw k5,blocks,DW,68400,2819340,2819340
+lwlight,hugadb,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,187893,187893
+lwlight,hugadb,sctm dw k5,fusion,DW,68400,1649694,1649694
+lwlight,hugadb,sctm gelu,activations,LUT,0,150595,150595
+lwlight,hugadb,sctm pw 304->16 (on h),fusion,CONV,218880,408673,408673
+lwlight,hugadb,sctm pw 304->16 (on x),fusion,CONV,218880,408642,408642
+lwlight,hugadb,sctm elu,activations,LUT,0,8041,8041
+lwlight,hugadb,attention 1x1,tail,CONV,1440,15490,15490
+lwlight,hugadb,attention softmax,tail,SOFTMAX,0,31817,31817
+lwlight,hugadb,attention mul,tail,MUL,0,77346,77346
+lwlight,hugadb,attention pool,pool,AVGPOOL,0,12716,12716
+lwlight,hugadb,classifier,head,FC,384,2434,2434
+cnnhar,hugadb,conv3 k3,encoder,CONV,3465600,11308788,11308788
+cnnhar,hugadb,pool global,pool,MAXPOOL,0,112312,112312
+cnnhar,hugadb,classifier,head,FC,4800,12095,12095
+lwlight_fold,uma_fall,stem1 dw k5 /2,stems,DW,58500,1685162,1685162
+lwlight_fold,uma_fall,stem1 pw 1x1 mult4,stems,DW,46800,4911508,4911508
+lwlight_fold,uma_fall,stem1 leaky_relu,activations,LEAKYRELU,0,1016198,1016198
+lwlight_fold,uma_fall,stem1 shortcut 1x1 /2 mult4,shortcuts,DW,46800,4918918,4918918
+lwlight_fold,uma_fall,stem2 dw k5 /2,stems,DW,117000,2896363,2896363
+lwlight_fold,uma_fall,stem2 pw 1x1,stems,CONV,187200,3198843,3198843
+lwlight_fold,uma_fall,stem2 leaky_relu,activations,LEAKYRELU,0,1016198,1016198
+lwlight_fold,uma_fall,stem2 shortcut 1x1 /2,shortcuts,CONV,187200,3424657,3424657
+lwlight_fold,uma_fall,block0 dw k5,blocks,DW,234000,5678536,5678536
+lwlight_fold,uma_fall,block1 dw k5,blocks,DW,234000,5678537,5678537
+lwlight_fold,uma_fall,block2 dw k5,blocks,DW,234000,5678540,5678540
+lwlight_fold,uma_fall,block3 dw k5,blocks,DW,234000,5678540,5678540
+lwlight_fold,uma_fall,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,703169,703169
+lwlight_fold,uma_fall,sctm dw k5,fusion,DW,234000,5678540,5678540
+lwlight_fold,uma_fall,sctm gelu,activations,LUT,0,576579,576579
+lwlight_fold,uma_fall,sctm pw 312->16 (on h),fusion,CONV,748800,1484727,1484727
+lwlight_fold,uma_fall,sctm pw 312->16 (on x),fusion,CONV,748800,1484727,1484727
+lwlight_fold,uma_fall,sctm elu,activations,LUT,0,26515,26515
+lwlight_fold,uma_fall,attention 1x1,tail,CONV,4800,50035,50035
+lwlight_fold,uma_fall,attention softmax,tail,SOFTMAX,0,103917,103917
+lwlight_fold,uma_fall,attention mul,tail,MUL,0,257114,257114
+lwlight_fold,uma_fall,attention pool,pool,AVGPOOL,0,39584,39584
+lwlight_fold,uma_fall,classifier,head,FC,480,2942,2942
+lwlight,uma_fall,stem1 dw k5 /2,stems,DW,58500,9917803,9917803
+lwlight,uma_fall,stem1 pw 1x1,stems,CONV,46800,2680312,2680312
+lwlight,uma_fall,stem1 leaky_relu,activations,LEAKYRELU,0,1016198,1016198
+lwlight,uma_fall,stem1 shortcut 1x1 /2,shortcuts,CONV,46800,2926712,2926712
+lwlight,uma_fall,stem2 dw k5 /2,stems,DW,117000,6966015,6966015
+lwlight,uma_fall,stem2 pw 1x1,stems,CONV,187200,3198885,3198885
+lwlight,uma_fall,stem2 leaky_relu,activations,LEAKYRELU,0,1016198,1016198
+lwlight,uma_fall,stem2 shortcut 1x1 /2,shortcuts,CONV,187200,3424661,3424661
+lwlight,uma_fall,block0 dw k5,blocks,DW,234000,9736633,9736633
+lwlight,uma_fall,block1 dw k5,blocks,DW,234000,9736632,9736632
+lwlight,uma_fall,block2 dw k5,blocks,DW,234000,9736632,9736632
+lwlight,uma_fall,block3 dw k5,blocks,DW,234000,9736671,9736671
+lwlight,uma_fall,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,703174,703174
+lwlight,uma_fall,sctm dw k5,fusion,DW,234000,5678536,5678536
+lwlight,uma_fall,sctm gelu,activations,LUT,0,576581,576581
+lwlight,uma_fall,sctm pw 312->16 (on h),fusion,CONV,748800,1484723,1484723
+lwlight,uma_fall,sctm pw 312->16 (on x),fusion,CONV,748800,1484727,1484727
+lwlight,uma_fall,sctm elu,activations,LUT,0,26515,26515
+lwlight,uma_fall,attention 1x1,tail,CONV,4800,50035,50035
+lwlight,uma_fall,attention softmax,tail,SOFTMAX,0,103919,103919
+lwlight,uma_fall,attention mul,tail,MUL,0,257114,257114
+lwlight,uma_fall,attention pool,pool,AVGPOOL,0,39584,39584
+lwlight,uma_fall,classifier,head,FC,480,2939,2939
+cnnhar,uma_fall,pool global,pool,MAXPOOL,0,432596,432596
+cnnhar,uma_fall,classifier,head,FC,6000,15194,15194
+lwlight_fold,up_fall,stem1 dw k5 /2,stems,DW,6300,175776,175776
+lwlight_fold,up_fall,stem1 pw 1x1 mult4,stems,DW,5040,529253,529253
+lwlight_fold,up_fall,stem1 leaky_relu,activations,LEAKYRELU,0,103091,103091
+lwlight_fold,up_fall,stem1 shortcut 1x1 /2 mult4,shortcuts,DW,5040,529227,529227
+lwlight_fold,up_fall,stem1 add,shortcuts,ADD,0,639897,639897
+lwlight_fold,up_fall,stem2 dw k5 /2,stems,DW,12600,311217,311217
+lwlight_fold,up_fall,stem2 pw 1x1,stems,CONV,20160,344345,344345
+lwlight_fold,up_fall,stem2 leaky_relu,activations,LEAKYRELU,0,103091,103091
+lwlight_fold,up_fall,stem2 shortcut 1x1 /2,shortcuts,CONV,20160,360798,360798
+lwlight_fold,up_fall,stem2 add,shortcuts,ADD,0,639898,639898
+lwlight_fold,up_fall,block0 dw k5,blocks,DW,25200,618353,618353
+lwlight_fold,up_fall,block1 dw k5,blocks,DW,25200,618353,618353
+lwlight_fold,up_fall,block2 dw k5,blocks,DW,25200,618353,618353
+lwlight_fold,up_fall,block3 dw k5,blocks,DW,25200,618357,618357
+lwlight_fold,up_fall,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,68925,68925
+lwlight_fold,up_fall,sctm dw k5,fusion,DW,25200,618357,618357
+lwlight_fold,up_fall,sctm gelu,activations,LUT,0,55555,55555
+lwlight_fold,up_fall,sctm pw 336->16 (on h),fusion,CONV,80640,166047,166047
+lwlight_fold,up_fall,sctm pw 336->16 (on x),fusion,CONV,80640,166047,166047
+lwlight_fold,up_fall,sctm elu,activations,LUT,0,2755,2755
+lwlight_fold,up_fall,attention 1x1,tail,CONV,480,5619,5619
+lwlight_fold,up_fall,attention softmax,tail,SOFTMAX,0,10894,10894
+lwlight_fold,up_fall,attention mul,tail,MUL,0,25978,25978
+lwlight_fold,up_fall,attention pool,pool,AVGPOOL,0,5045,5045
+lwlight_fold,up_fall,classifier,head,FC,352,2326,2326
+lwlight,up_fall,stem1 dw k5 /2,stems,DW,6300,1053656,1053656
+lwlight,up_fall,stem1 pw 1x1,stems,CONV,5040,289678,289678
+lwlight,up_fall,stem1 leaky_relu,activations,LEAKYRELU,0,103091,103091
+lwlight,up_fall,stem1 shortcut 1x1 /2,shortcuts,CONV,5040,309844,309844
+lwlight,up_fall,stem1 add,shortcuts,ADD,0,639897,639897
+lwlight,up_fall,stem2 dw k5 /2,stems,DW,12600,739096,739096
+lwlight,up_fall,stem2 pw 1x1,stems,CONV,20160,344371,344371
+lwlight,up_fall,stem2 leaky_relu,activations,LEAKYRELU,0,103091,103091
+lwlight,up_fall,stem2 shortcut 1x1 /2,shortcuts,CONV,20160,360802,360802
+lwlight,up_fall,stem2 add,shortcuts,ADD,0,639897,639897
+lwlight,up_fall,block0 dw k5,blocks,DW,25200,1033765,1033765
+lwlight,up_fall,block1 dw k5,blocks,DW,25200,1033765,1033765
+lwlight,up_fall,block2 dw k5,blocks,DW,25200,1033779,1033779
+lwlight,up_fall,block3 dw k5,blocks,DW,25200,1033793,1033793
+lwlight,up_fall,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,68925,68925
+lwlight,up_fall,sctm dw k5,fusion,DW,25200,618357,618357
+lwlight,up_fall,sctm gelu,activations,LUT,0,55557,55557
+lwlight,up_fall,sctm pw 336->16 (on h),fusion,CONV,80640,166048,166048
+lwlight,up_fall,sctm pw 336->16 (on x),fusion,CONV,80640,166060,166060
+lwlight,up_fall,sctm elu,activations,LUT,0,2755,2755
+lwlight,up_fall,attention 1x1,tail,CONV,480,5623,5623
+lwlight,up_fall,attention softmax,tail,SOFTMAX,0,10895,10895
+lwlight,up_fall,attention mul,tail,MUL,0,25978,25978
+lwlight,up_fall,attention pool,pool,AVGPOOL,0,5049,5049
+lwlight,up_fall,classifier,head,FC,352,2324,2324
+cnnhar,up_fall,conv2 k5,encoder,CONV,9660000,25439562,25439562
+cnnhar,up_fall,pool2 k4 /2,encoder,MAXPOOL,0,761363,761363
+cnnhar,up_fall,conv3 k3,encoder,CONV,806400,2573345,2573345
+cnnhar,up_fall,pool global,pool,MAXPOOL,0,26688,26689
+cnnhar,up_fall,classifier,head,FC,4400,11361,11361
+lwlight_fold,dsads,stem1 dw k5 /2,stems,DW,8550,239766,239766
+lwlight_fold,dsads,stem1 pw 1x1 mult4,stems,DW,6840,717449,717449
+lwlight_fold,dsads,stem1 leaky_relu,activations,LEAKYRELU,0,139829,139829
+lwlight_fold,dsads,stem1 shortcut 1x1 /2 mult4,shortcuts,DW,6840,717449,717449
+lwlight_fold,dsads,stem1 add,shortcuts,ADD,0,868296,868296
+lwlight_fold,dsads,stem2 dw k5 /2,stems,DW,17100,419848,419848
+lwlight_fold,dsads,stem2 pw 1x1,stems,CONV,27360,467021,467021
+lwlight_fold,dsads,stem2 leaky_relu,activations,LEAKYRELU,0,139829,139829
+lwlight_fold,dsads,stem2 shortcut 1x1 /2,shortcuts,CONV,27360,492457,492457
+lwlight_fold,dsads,stem2 add,shortcuts,ADD,0,868298,868298
+lwlight_fold,dsads,block0 dw k5,blocks,DW,34200,833008,833008
+lwlight_fold,dsads,block1 dw k5,blocks,DW,34200,833008,833008
+lwlight_fold,dsads,block2 dw k5,blocks,DW,34200,833008,833008
+lwlight_fold,dsads,block3 dw k5,blocks,DW,34200,833008,833008
+lwlight_fold,dsads,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,93205,93205
+lwlight_fold,dsads,sctm dw k5,fusion,DW,34200,833009,833009
+lwlight_fold,dsads,sctm gelu,activations,LUT,0,75355,75355
+lwlight_fold,dsads,sctm pw 360->16 (on h),fusion,CONV,109440,219973,219973
+lwlight_fold,dsads,sctm pw 360->16 (on x),fusion,CONV,109440,219977,219977
+lwlight_fold,dsads,sctm elu,activations,LUT,0,3459,3459
+lwlight_fold,dsads,attention 1x1,tail,CONV,608,6936,6936
+lwlight_fold,dsads,attention softmax,tail,SOFTMAX,0,13668,13668
+lwlight_fold,dsads,attention mul,tail,MUL,0,32826,32826
+lwlight_fold,dsads,attention pool,pool,AVGPOOL,0,6062,6062
+lwlight_fold,dsads,classifier,head,FC,608,3548,3548
+lwlight,dsads,stem1 dw k5 /2,stems,DW,8550,1428038,1428038
+lwlight,dsads,stem1 pw 1x1,stems,CONV,6840,392748,392748
+lwlight,dsads,stem1 leaky_relu,activations,LEAKYRELU,0,139829,139829
+lwlight,dsads,stem1 shortcut 1x1 /2,shortcuts,CONV,6840,421679,421679
+lwlight,dsads,stem1 add,shortcuts,ADD,0,868296,868296
+lwlight,dsads,stem2 dw k5 /2,stems,DW,17100,1005051,1005051
+lwlight,dsads,stem2 pw 1x1,stems,CONV,27360,467021,467021
+lwlight,dsads,stem2 leaky_relu,activations,LEAKYRELU,0,139829,139829
+lwlight,dsads,stem2 shortcut 1x1 /2,shortcuts,CONV,27360,492482,492482
+lwlight,dsads,stem2 add,shortcuts,ADD,0,868301,868301
+lwlight,dsads,block0 dw k5,blocks,DW,34200,1404828,1404828
+lwlight,dsads,block1 dw k5,blocks,DW,34200,1404832,1404832
+lwlight,dsads,block2 dw k5,blocks,DW,34200,1404828,1404828
+lwlight,dsads,block3 dw k5,blocks,DW,34200,1404828,1404828
+lwlight,dsads,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,93205,93205
+lwlight,dsads,sctm dw k5,fusion,DW,34200,833009,833009
+lwlight,dsads,sctm gelu,activations,LUT,0,75357,75357
+lwlight,dsads,sctm pw 360->16 (on h),fusion,CONV,109440,219999,219999
+lwlight,dsads,sctm pw 360->16 (on x),fusion,CONV,109440,219972,219972
+lwlight,dsads,sctm elu,activations,LUT,0,3459,3459
+lwlight,dsads,attention 1x1,tail,CONV,608,6940,6940
+lwlight,dsads,attention softmax,tail,SOFTMAX,0,13667,13667
+lwlight,dsads,attention mul,tail,MUL,0,32826,32826
+lwlight,dsads,attention pool,pool,AVGPOOL,0,6094,6094
+lwlight,dsads,classifier,head,FC,608,3549,3550
+cnnhar,dsads,conv2 k5,encoder,CONV,13500000,35601406,35601406
+cnnhar,dsads,pool2 k4 /2,encoder,MAXPOOL,0,1154709,1154709
+cnnhar,dsads,conv3 k3,encoder,CONV,1296000,4176930,4176930
+cnnhar,dsads,pool global,pool,MAXPOOL,0,38104,38104
+cnnhar,dsads,classifier,head,FC,7600,19027,19027
+lwlight_fold,pamap2,stem1 dw k5 /2,stems,DW,39000,1033963,1033963
+lwlight_fold,pamap2,stem1 pw 1x1 mult4,stems,DW,31200,3265407,3265407
+lwlight_fold,pamap2,stem1 leaky_relu,activations,LEAKYRELU,0,666854,666854
+lwlight_fold,pamap2,stem1 shortcut 1x1 /2 mult4,shortcuts,DW,31200,3265409,3265409
+lwlight_fold,pamap2,stem1 add,shortcuts,ADD,0,3966934,3966934
+lwlight_fold,pamap2,stem2 dw k5 /2,stems,DW,78000,1906753,1906753
+lwlight_fold,pamap2,stem2 pw 1x1,stems,CONV,124800,2123203,2123203
+lwlight_fold,pamap2,stem2 leaky_relu,activations,LEAKYRELU,0,666854,666854
+lwlight_fold,pamap2,stem2 shortcut 1x1 /2,shortcuts,CONV,124800,2224512,2224512
+lwlight_fold,pamap2,stem2 add,shortcuts,ADD,0,3966934,3966934
+lwlight_fold,pamap2,block0 dw k5,blocks,DW,156000,3762794,3762794
+lwlight_fold,pamap2,block1 dw k5,blocks,DW,156000,3762796,3762796
+lwlight_fold,pamap2,block2 dw k5,blocks,DW,156000,3762794,3762794
+lwlight_fold,pamap2,block3 dw k5,blocks,DW,156000,3762794,3762794
+lwlight_fold,pamap2,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,452669,452669
+lwlight_fold,pamap2,sctm dw k5,fusion,DW,156000,3762796,3762796
+lwlight_fold,pamap2,sctm gelu,activations,LUT,0,373779,373779
+lwlight_fold,pamap2,sctm pw 416->16 (on h),fusion,CONV,499200,944036,944036
+lwlight_fold,pamap2,sctm pw 416->16 (on x),fusion,CONV,499200,944033,944033
+lwlight_fold,pamap2,sctm elu,activations,LUT,0,13315,13315
+lwlight_fold,pamap2,attention 1x1,tail,CONV,2400,25360,25360
+lwlight_fold,pamap2,attention softmax,tail,SOFTMAX,0,52138,52138
+lwlight_fold,pamap2,attention mul,tail,MUL,0,128706,128706
+lwlight_fold,pamap2,attention pool,pool,AVGPOOL,0,20385,20385
+lwlight_fold,pamap2,classifier,head,FC,416,2634,2634
+lwlight,pamap2,stem1 dw k5 /2,stems,DW,39000,6575279,6575279
+lwlight,pamap2,stem1 pw 1x1,stems,CONV,31200,1787267,1787267
+lwlight,pamap2,stem1 leaky_relu,activations,LEAKYRELU,0,666859,666859
+lwlight,pamap2,stem1 shortcut 1x1 /2,shortcuts,CONV,31200,1890064,1890064
+lwlight,pamap2,stem1 add,shortcuts,ADD,0,3966936,3966936
+lwlight,pamap2,stem2 dw k5 /2,stems,DW,78000,4629997,4629997
+lwlight,pamap2,stem2 pw 1x1,stems,CONV,124800,2123203,2123203
+lwlight,pamap2,stem2 leaky_relu,activations,LEAKYRELU,0,666856,666856
+lwlight,pamap2,stem2 shortcut 1x1 /2,shortcuts,CONV,124800,2224512,2224512
+lwlight,pamap2,stem2 add,shortcuts,ADD,0,3966937,3966937
+lwlight,pamap2,block0 dw k5,blocks,DW,156000,6470482,6470482
+lwlight,pamap2,block1 dw k5,blocks,DW,156000,6470488,6470488
+lwlight,pamap2,block2 dw k5,blocks,DW,156000,6470486,6470486
+lwlight,pamap2,block3 dw k5,blocks,DW,156000,6470486,6470486
+lwlight,pamap2,transpose (axes x maps) -> (maps x axes),fusion,TRANSPOSE,0,452669,452669
+lwlight,pamap2,sctm dw k5,fusion,DW,156000,3762792,3762792
+lwlight,pamap2,sctm gelu,activations,LUT,0,373779,373779
+lwlight,pamap2,sctm pw 416->16 (on h),fusion,CONV,499200,944034,944034
+lwlight,pamap2,sctm pw 416->16 (on x),fusion,CONV,499200,944033,944033
+lwlight,pamap2,sctm elu,activations,LUT,0,13318,13318
+lwlight,pamap2,attention 1x1,tail,CONV,2400,25362,25363
+lwlight,pamap2,attention softmax,tail,SOFTMAX,0,52143,52143
+lwlight,pamap2,attention mul,tail,MUL,0,128706,128706
+lwlight,pamap2,attention pool,pool,AVGPOOL,0,20389,20389
+lwlight,pamap2,classifier,head,FC,416,2627,2627
+cnnhar,pamap2,pool global,pool,MAXPOOL,0,203547,203547
+cnnhar,pamap2,classifier,head,FC,5200,13277,13277

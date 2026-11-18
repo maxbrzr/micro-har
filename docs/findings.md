@@ -607,3 +607,358 @@ re-measured yet.
 - Unaffected: LITEWAY-Light and NanoHAR (FC only in the classifier, < 0.1 % of their time), and all other kernels.
 - Paper: `mcu/paper_mcu.py` leaves FC out of the kernel table and King out of the validation until the grid and the
   model operators are re-measured.
+
+### 8.4 MicroHAR measured on the board: latency model validation and layout ablation (2026-11-17)
+
+`uv run python mcu/gen_ops.py --set micro`: MicroHAR's operators exactly as `latency.micro_har_ops` lists them, on all
+16 datasets, deployment layout (`microhar`) and direct export (`microhar_unfold`), 464 operators, 9 runs each, no
+errors. Raw data: `mcu/results/nrf5340_cmsisnn_micro.csv` (median cycles, 128 MHz). MicroHAR was not used to fit
+the latency model, so this is a held-out test. The bench firmware now has the FC fix of 8.3.
+
+| dataset | C | estimated ms | measured ms | error | unfolded ms | fold speedup | measured / LW-Light est. |
+|---|---|---|---|---|---|---|---|
+| WISDM | 3 | 2.58 | 2.62 | -1.7 % | 3.59 | 1.37x | 0.48 |
+| UniMiB-SHAR | 3 | 5.94 | 6.19 | -4.2 % | 8.62 | 1.39x | 0.47 |
+| HAPT | 6 | 9.53 | 9.92 | -3.9 % | 15.35 | 1.55x | 0.43 |
+| UTD-MHAD | 6 | 9.53 | 9.95 | -4.1 % | 15.38 | 1.55x | 0.43 |
+| USC-HAD | 6 | 16.13 | 16.97 | -5.0 % | 26.35 | 1.55x | 0.37 |
+| W-HAR | 7 | 45.44 | 47.94 | -5.2 % | 75.41 | 1.57x | 0.37 |
+| UCA-EHAR | 7 | 5.79 | 5.99 | -3.4 % | 9.24 | 1.54x | 0.42 |
+| UCI-HAR | 9 | 13.40 | 13.94 | -3.9 % | 21.89 | 1.57x | 0.42 |
+| Daphnet | 9 | 16.91 | 17.61 | -4.0 % | 27.74 | 1.58x | 0.42 |
+| MotionSense | 18 | 26.55 | 27.39 | -3.1 % | 43.88 | 1.60x | 0.43 |
+| MHEALTH | 23 | 33.16 | 34.30 | -3.3 % | 54.99 | 1.60x | 0.43 |
+| HuGaDB | 38 | 63.70 | 66.03 | -3.5 % | 106.07 | 1.61x | 0.43 |
+| UMAFall | 39 | 188.05 | 196.79 | -4.4 % | 322.10 | 1.64x | 0.37 |
+| UP-Fall | 42 | 24.10 | 25.11 | -4.0 % | 39.67 | 1.58x | 0.44 |
+| DSADS | 45 | 32.28 | 33.60 | -3.9 % | 53.37 | 1.59x | 0.43 |
+| PAMAP2 | 52 | 124.78 | 130.79 | -4.6 % | 213.73 | 1.63x | 0.37 |
+
+- **Latency model holds out of sample.** Whole-model error -1.7 to -5.2 %, mean |error| 3.9 %, always an
+  underestimate. Median per-operator |error| 3.5 % (deployment layout), 3.1 % over both layouts.
+- **Where the error comes from (deployment layout, summed over datasets):** depthwise mult 1 is overestimated by 8 %
+  (38 % of the time), depthwise mult 4k is underestimated by 21 % (33 % of the time). Within mult 4k the fusion is
+  accurate (+2 %), but Stem 1 as DW x4 on the (T, 1, C) view is predicted 26 % too low. The grid has such shapes
+  (150 x 1 x 3/8/12, k5, /2, mult 4/8), but the shared mult-4k coefficients are dominated by the fusion shapes. 1x1 conv -2 %. The two errors
+  partly cancel. FC (classifier) is off by 5x because its coefficients come from the buggy FC data of 8.3, but it is
+  0.1 % of the time.
+- **Memory layout ablation (paper 7.5):** the deployment layout is 1.37-1.64x faster than the direct export (mean
+  1.56x), more with more channels. The latency model predicts the unfolded model as well (within 2-6 %).
+- **MicroHAR vs LITEWAY-Light:** measured MicroHAR is 0.37-0.48x LW-Light's estimated latency (LW-Light measured on
+  4 datasets in 8.1).
+- Verdict: the paper can report MicroHAR's latency as measured (not estimated) and quote the held-out error. Do not
+  refit the model with these operators while they serve as the held-out test. Open: LITEWAY (full), TinierHAR, and
+  the forest are not in the bench yet. Next: a generator for the paper (estimated vs measured, layout ablation).
+
+### 8.5 FC re-measured, LITEWAY-Light and CNN-HAR on all datasets (2026-11-17)
+
+`uv run python mcu/gen_ops.py --set baselines`: the 85 FC operators of the grid (firmware fix of 8.3), LITEWAY-Light
+in the deployment layout (`lwlight_fold`) and as released (`lwlight`), and CNN-HAR (`cnnhar`) on all 16 datasets,
+each exactly as `nano_har.latency` lists it. 976 operators, no errors. Raw data:
+`mcu/results/nrf5340_cmsisnn_baselines.csv`. Firmware changes: buffers 64 -> 96 KB (in, out, weights; RAM 81 %),
+MAX_POOL with a stride (CNN-HAR pools 4 steps with stride 2). The latency model counts pooling as output rows and
+elements read (unchanged for global pools).
+
+- **FC fixed.** The new FC rows replace the buggy ones in `nrf5340_cmsisnn_grid.csv` (old file kept only in git).
+  Refit (`mcu/fit_latency.py --write`) changes only FC: 312 + 279 / row + 78 / output + 2.25 / MAC (was 0.07 / MAC),
+  median grid error 2 %. FC is back in the kernel table. King's numbers in section 8 stay invalid (its old FC rows).
+- **LITEWAY-Light, 15 datasets** (UMAFall: two operators exceed the buffers). Deployment layout: estimate -6.8 to
+  +0.8 %. As released: -14.7 to -10.0 % (the reference operators and the per-axis kernels are underestimated).
+- **MicroHAR measured / LITEWAY-Light measured (deployment layout): 0.35 (w-HAR) to 0.45 (WISDM), median 0.41**, on
+  15 datasets. Confirms the estimated ratios.
+- **CNN-HAR** (`latency.cnn_har_ops`, without LocalResponseNorm, which has no int8 kernel: a lower bound). All
+  operators fit on 8 datasets (WISDM, UniMiB-SHAR, HAPT, UTD-MHAD, USC-HAD, UCA-EHAR, UCI-HAR, Daphnet); estimate
+  +0.1 to +0.8 %. Measured 29-335 ms, 5.1-7.7x LITEWAY-Light (deployment layout). HARena reports 25.9x as full
+  deployments; the gap would be LRN, interpreter, and float fallback, not checked.
+- **MicroHAR after the FC refit:** error -5.2 to -1.4 % (the classifier is now estimated correctly).
+- Paper: 3.3 validation rewritten on these held-out models (54 model-dataset pairs, max 15 %, median 3.7 %),
+  Figure 3 shows CNN-HAR's estimated latency, 6.3 reports the measured ratios. Keys `mcu/val/...`, `mcu/meas/...`.
+
+### 8.6 Full TFLM deployments of MicroHAR and LITEWAY-Light (2026-11-17)
+
+Pipeline: HARena's `MCUBenchmarkTFLITE` (litert-torch 0.9.4, AI Edge Quantizer static int8 per-channel, TFLM at the
+pinned commit eb85c46 with CMSIS-NN, -Os, 128 MHz, 10 runs after one warm-up), with our export swapped in by
+`mcu/tflm/run.py`: `export_case.py` (our models and dataset shapes, untrained seeded weights), `deploy.py` (MicroHAR
+in the deployment layout, BN folded, matches the training module to 6e-7), `fuse_reshapes.py` (litert-torch wraps
+each fold/unfold in TRANSPOSE -> RESHAPE -> TRANSPOSE; chains that keep the memory order become one RESHAPE,
+bit-identical output; unused opcodes dropped). Results: `mcu/tflm_results/main/experiments/`. Setup notes: needs
+`brew install make wget cmake ninja`; the TFLM tree must be generated at the pinned commit with the litert venv on
+PATH (old commit calls `python3` with numpy).
+
+- **Reproduction:** HARena's own LITEWAY-Light on HAPT 93.8 ms; our port 93.7 ms (HARena paper: 94 ms).
+- **Final MicroHAR graph (UCI-HAR):** QUANTIZE, 10 RESHAPE, 2 PAD, 7 DEPTHWISE_CONV_2D, 4 CONV_2D, 2 MAX_POOL_2D,
+  CONCATENATION (+2 QUANTIZE), FULLY_CONNECTED, DEQUANTIZE. All int8, no float fallback, no transposes. The PADs come
+  from PyTorch's symmetric padding of the strided convolutions (TFLite SAME pads asymmetrically).
+- **Latency, all 16 datasets:** MicroHAR / LITEWAY-Light 0.22 (w-HAR) to 0.30 (UP-Fall), median 0.26 (kernel level:
+  0.41). MicroHAR 6.0-486 ms, LITEWAY-Light 23.5-1,966 ms. LITEWAY-Light misses the 1.5 s budget on UMAFall.
+- **Full / kernel time:** MicroHAR 2.2-2.6x, LITEWAY-Light 2.7-3.5x (as released: LeakyReLU in float, ELU expanded
+  to EXP/SUB/SELECT, transposes). Not yet broken down per operator (needs a profiler in HARena's firmware).
+- **Build sensitivity (HAPT, -O3 instead of -Os):** MicroHAR 19.8 ms, LITEWAY-Light 74.4 ms; ratio 0.27 vs 0.25.
+- **Deployment layout vs direct export, full deployments:** direct 1.35-1.66x slower (WISDM, HAPT, UCI-HAR, PAMAP2).
+- **Arena:** MicroHAR 6.1-132 KB, LITEWAY-Light 10.2-421 KB (0.31-0.60x). UMAFall LW: 421 of ~460 KB available.
+- **Flash (firmware):** MicroHAR 135-281 KB, LITEWAY-Light 174-279 KB; MicroHAR smaller on 14/16. Larger on UMAFall
+  and PAMAP2: the folded depthwise weights and their per-channel quantization parameters (4-byte scale + 8-byte zero
+  point per channel) repeat for every sensor channel (PAMAP2: 4,493 scales, 88 KB model vs 36 KB). Possible fix:
+  per-tensor scales for the tiled depthwise layers, or a custom kernel with a channel stride (not tried).
+- Paper: 5.4 (pipeline), 6.3 (results), 4.7 (layout, flash cost), 3.4 (LW arena). Keys `mcu/tflm/...` from
+  `mcu/paper_mcu.py`. Open: per-operator profile, int8 F1 with trained weights, the other baselines.
+
+### 8.7 Full TFLM deployments of the other neural baselines (2026-11-18)
+
+Same pipeline as 8.6 (`mcu/tflm/run.py --models liteway cnn-har tinierhar`), with HARena's operator lowerings
+(global adaptive max pool -> amax, LRN -> slices/adds/POW/DIV). TinierHAR's bidirectional GRU is unrolled by
+litert-torch (about 1,400 operators on HAPT). "No fit": error 0x22 (arena allocation) or a flash overflow at link.
+
+| model | fits (of 16) | latency (fits) | over 1.5 s budget |
+|---|---|---|---|
+| MicroHAR | 16 | 6.0-486 ms | 0 |
+| LITEWAY-Light | 16 | 23.5-1,966 ms | 1 (UMAFall) |
+| LITEWAY | 16 | 51-4,097 ms | 2 (UMAFall, PAMAP2) |
+| TinierHAR | 12 (no fit: USC-HAD, PAMAP2 RAM; w-HAR, UMAFall flash) | 91-973 ms | 0 |
+| CNN-HAR | 8 (no fit on every dataset with >= 18 channels and w-HAR) | 488-5,312 ms | 6 |
+
+- CNN-HAR's arena reaches 410 KB on USC-HAD (6 channels, 300 steps); its first layers keep 50 maps at almost full
+  temporal resolution for every channel. HARena: fits 17/29.
+- Figure 3 now shows measured TFLM latency for every neural model (log axes, "no fit" marks), not estimates. The
+  estimates remain in the CSV and in the kernel-level text of 6.3. Abstract and intro use the measured ratio.
+- Keys `mcu/tflm/{lwfull,cnn,tinier}/...` in `mcu/paper_mcu.py`.
+
+### 8.8 What sets peak RAM in the full deployments (2026-11-18)
+
+`mcu/tflm/peak_tensors.py` (litert env) reads each deployed int8 `model.tflite`, plans tensor lifetimes as TFLM does
+(producer to last consumer, weights excluded), and finds the operator with the largest live set
+(`mcu/tflm_results/main/peak_tensors.csv`). Paper: 3.5, 4.7, 6.3, Table `tab:deployment` (all deployments per dataset).
+
+| model | peak at | live tensors at the peak | share of arena | rest of arena |
+|---|---|---|---|---|
+| LITEWAY-Light | LEAKY_RELU after stem 2 (every dataset) | its input and output in **float32** (quantizer leaves LeakyReLU in float: DEQUANTIZE -> LEAKY_RELU -> QUANTIZE) + int8 stem 1 output kept for the stem 2 shortcut. PAMAP2: 2 x 124.8 KB + 31.2 KB | 31-98 %, median 82 % | 7.0-10.1 KB |
+| MicroHAR | first QUANTIZE (every dataset) | float32 input window + its int8 copy (HARena feeds float). PAMAP2 62.4 + 15.6 KB | 14-86 % | 5.2-22.1 KB, ~0.3 KB per channel |
+| MicroHAR, int8 only | PAD before a strided depthwise conv | the activation + its padded copy (litert emits explicit PAD for PyTorch's symmetric padding at stride 2). UCI-HAR 5,760 B vs 4,104 B analytic (paper 4.7 corrected) | | |
+| TinierHAR | (varies) | small | 9-23 % | 63-189 KB for 647-1,972 operators (~0.1 KB per operator: interpreter structures of the unrolled GRU) |
+
+- MicroHAR's int8 activation peak is 0.22-0.25x LITEWAY-Light's on all 16 datasets: no shortcut operand, no float activation.
+- MicroHAR's arena overhead grows ~0.3 KB per sensor channel, consistent with the per-channel requantization
+  parameters of the tiled depthwise filters (same cause as the flash cost on UMAFall/PAMAP2).
+- Possible free RAM saving, not done: give the strided convolutions TFLite-SAME padding (1 before, 2 after) so that
+  litert emits no PAD (PAMAP2 int8 peak 63.2 -> ~46.8 KB). Needs retraining, so only if the model changes anyway.
+- Feeding int8 windows from the sensor driver would remove the float input from MicroHAR's peak (78.0 -> 63.2 KB on PAMAP2).
+
+### 9.1 MicroHAR vs LITEWAY-Light on all 16 datasets, 3 seeds (2026-11-18)
+
+`micro-har` (r = 2/4/8, linear stem 1, no shortcuts) finished on all 16 datasets. Pooled macro-F1, mean over seeds,
+paired subject bootstrap, Holm over 16 datasets (`scripts/paper_results.py`):
+
+| dataset | C | LW-Light | MicroHAR | Δ | 95 % CI | Holm p |
+|---|---|---|---|---|---|---|
+| WISDM | 3 | 77.8 | 78.4 | +0.7 | [−0.8, +2.0] | 1.000 |
+| UniMiB-SHAR | 3 | 53.0 | 53.9 | +0.9 | [−0.2, +2.0] | 1.000 |
+| HAPT | 6 | 78.6 | 81.9 | +3.3 | [+0.9, +5.5] | 0.059 |
+| UTD-MHAD | 6 | 69.2 | 71.5 | +2.4 | [−0.5, +5.1] | 1.000 |
+| USC-HAD | 6 | 75.6 | 76.3 | +0.7 | [−1.3, +3.3] | 1.000 |
+| w-HAR | 7 | 69.3 | 72.6 | +3.3 | [−0.5, +6.2] | 0.892 |
+| UCA-EHAR | 7 | 56.8 | 52.3 | −4.6 | [−6.4, −2.6] | 0.003 |
+| UCI-HAR | 9 | 95.9 | 94.7 | −1.2 | [−1.8, −0.5] | 0.003 |
+| Daphnet | 9 | 65.6 | 63.4 | −2.2 | [−4.8, −0.1] | 0.466 |
+| MotionSense | 18 | 91.3 | 92.0 | +0.7 | [−0.4, +1.6] | 1.000 |
+| MHEALTH | 23 | 94.0 | 94.7 | +0.7 | [−0.7, +2.0] | 1.000 |
+| HuGaDB | 38 | 46.0 | 43.8 | −2.2 | [−3.9, −0.8] | 0.060 |
+| UMAFall | 39 | 58.0 | 57.9 | −0.1 | [−2.0, +2.5] | 1.000 |
+| UP-Fall | 42 | 60.4 | 59.6 | −0.9 | [−3.6, +2.0] | 1.000 |
+| DSADS | 45 | 91.0 | 89.7 | −1.3 | [−3.9, +1.1] | 1.000 |
+| PAMAP2 | 52 | 84.1 | 81.1 | −3.0 | [−5.9, 0.0] | 0.548 |
+| mean | | 72.9 | 72.7 | −0.2 | 8 wins, 8 losses | |
+
+- **Verdict: parity, not a win.** No significant difference on 14/16, significant losses on UCA-EHAR and UCI-HAR,
+  no significant win. The goal "beat LW-Light slightly" is not met on macro-F1; the paper now claims "as accurate
+  as LITEWAY-Light" at 0.22–0.30x its measured TFLM latency (8.6).
+- **Channels:** C < 9: 6/7 wins, +0.9 on average (only loss UCA-EHAR, T = 78, the shortest window).
+  C ≥ 9: 2/9 wins, −1.1. The four clear losses with r = 8 (HuGaDB, UP-Fall, DSADS, PAMAP2) point at the fusion
+  width on many channels (cap 32 / r = 4 already lost ~2.5 points on DSADS and PAMAP2, 6.2–6.4). Paper 7.2 tests it.
+- **Seed stability:** mean seed SD 1.0 (MicroHAR) vs 1.4 (LW-Light), smaller on 10/16 (HAPT 0.7 vs 3.0).
+- **UTD-MHAD r:** r = 4 gives 71.5 (+2.4 over LW), r = 3 gave 71.8; r = 2 still untested.
+- **MHEALTH (resolved 2026-11-18):** the dataset was downloaded again before the MicroHAR runs and its subject ids
+  changed. `liteway-light` was rerun on mhealth (3 seeds: 95.0 / 94.6 / 92.3, pooled 94.0 instead of 94.4), the
+  pairing is exact now. MHEALTH Δ +0.3 -> +0.7 [−0.7, +2.0]; mean, wins, significance unchanged; mean seed SD
+  LW 1.5 vs MH 1.0, MH smaller on 11/16; C >= 9 group −1.0. Old runs in `runs_old/`.
+
+### 9.2 Results presentation (2026-11-18)
+
+Figure 3 now shows macro-F1, measured latency, and measured peak RAM (TFLM arena) per dataset, with dashed lines at
+the 1.5 s budget and the 449 KB arena of HARena's firmware. Params and MACs moved to a per-model summary table
+(`tables/summary.tex`, Sec. 6): medians over datasets, deployment medians over the datasets where a model fits.
+MicroHAR is best in every cost column (median 1.9k params, 164k MACs, 53 ms, 19 KB RAM, 156 KB flash, 16/16 fit and
+in time); LITEWAY-Light has the higher mean F1 (72.9 vs 72.7). Table 8 (`tables/deployment.tex`) bolds the lowest
+latency, RAM, and flash per dataset.
+
+- **Update (same day): geometric means relative to LITEWAY-Light.** The summary table now reports costs as the
+  geometric mean over datasets, absolute for LITEWAY-Light and relative to it for every other model on the datasets
+  where that model fits (medians over different dataset subsets were not comparable: CNN-HAR fits only the 8 small
+  ones). MicroHAR: 0.67x params, 0.49x MACs, 0.26x latency, 0.43x peak RAM, 0.87x flash. LITEWAY 2.09x latency,
+  0.74x RAM; TinierHAR 2.38x / 4.06x (12 datasets); CNN-HAR 26x / 8.2x (8 datasets; HARena reports 25.9x latency).
+  Macro-F1 stays the arithmetic mean (planned summary; the median would favour MicroHAR, 74.4 vs 72.5, and switching
+  after seeing results would be cherry-picking).
+- **Pareto figure** (`figures/pareto.pdf`, Sec. 6.4): macro-F1 difference vs latency and vs peak RAM relative to
+  LITEWAY-Light, one point per model and dataset, diamonds = geometric-mean cost ratio and mean ΔF1, dotted front.
+  With two trained models both are on both fronts. Becomes informative once LITEWAY, TinierHAR, CNN-HAR, and the
+  random forest are trained under our protocol.
+- **Update: reference switched to MicroHAR** (summary table and Pareto figure). Costs of every other model as
+  multiples of MicroHAR's on the same datasets (geometric mean): LITEWAY-Light 1.49x params, 2.03x MACs, 3.86x
+  latency, 2.33x peak RAM, 1.16x flash; LITEWAY 8.08x latency, 1.71x RAM; TinierHAR 8.86x / 8.82x (12 datasets);
+  CNN-HAR 105x / 17x (8 datasets). MicroHAR absolute: 2.1k params, 151k MACs, 52.9 ms, 21.4 KB RAM, 169 KB flash.
+  The text keeps "MicroHAR 0.26x LITEWAY-Light" (gm/mh/* = inverse of gm/lw/*, exact on the same datasets).
+
+### 9.3 Fine block on MicroHAR (`micro-har+fine_blocks=1`), interim (2026-11-18, runs still going)
+
+Screen: PAMAP2, Daphnet, HuGaDB, DSADS (expected gains), w-HAR, MotionSense (guards), 3 seeds, SSD copies (subjects
+pair exactly with the `micro-har` runs). Adopt if mean over the six >= +0.5 vs `micro-har`, no significant loss,
+w-HAR within about -2. Pooled macro-F1 per seed on the subjects finished so far:
+
+| dataset | seeds done | MicroHAR | + fine block | Δ (paired bootstrap on complete seeds) | LW-Light |
+|---|---|---|---|---|---|
+| PAMAP2 | 3/3 | 81.1 | 82.8 | **+1.7 [+0.0, +3.6], p 0.048** (+2.6 / +1.5 / +0.9) | 84.1 |
+| HuGaDB | 2/3 (+7/10 folds) | 44.0 | 43.7 | −0.4 [−2.8, +2.4] (+0.8 / −1.5; partial −0.3) | 45.7 |
+| DSADS | 2/3 (+3/8 folds) | 89.5 | 89.9 | +0.4 [−1.7, +2.5] (−0.4 / +1.2; partial +4.1 on 3 subjects) | 91.0 |
+| Daphnet | 1/3 | 61.5 | 63.2 | +1.7 (seed 0 only) | 63.9 |
+| w-HAR | 0/3 | | | not started | |
+| MotionSense | 0/3 | | | not started | |
+
+- Trend: positive on the many-channel losses, but smaller than the old B-vs-A estimate (PAMAP2 +1.7 instead of +3.5,
+  HuGaDB −0.4 instead of +1.1). Interim mean over the four with data: about +0.9 (Daphnet one seed).
+- Even with the gain, PAMAP2 (82.8 vs 84.1) and HuGaDB stay below LITEWAY-Light.
+- Not decidable yet: the guards (w-HAR lost 4.8 with the old fine block) are still to run.
+- Stopped by the user after this interim (in favour of the head screen, 9.4); the guards never ran.
+
+### 9.4 Where MicroHAR wins and loses against LITEWAY-Light (2026-11-18)
+
+Script: scratchpad `gap.py` (per dataset: traits, training/validation loss at the best epoch, val-test F1 gap,
+per-class pooled F1 over 3 seeds). Δ = MicroHAR − LITEWAY-Light pooled macro-F1.
+
+**Dataset traits (Spearman ρ with Δ over 16 datasets):** channels C ρ −0.56 (p 0.02), windows per class ρ −0.51
+(p 0.04), training-set size ρ −0.46 (p 0.07); sampling rate, window length, classes, subjects, strides, class
+imbalance all |ρ| < 0.3. Losses: C ≥ 9 (2 of 9 wins) or many windows per class (UCA-EHAR 1,015, UCI-HAR 1,043).
+Wins: few channels and few windows per class (UTD-MHAD 22, MHEALTH 255, UniMiB 324, w-HAR 417, HAPT 578).
+
+**Fit:** training loss MicroHAR − LITEWAY-Light correlates with Δ (ρ −0.55, p 0.03). Where MicroHAR loses, it fits
+the training subjects slightly worse (UCI-HAR 0.070 vs 0.054, UP-Fall 0.125 vs 0.111, UCA-EHAR 0.472 vs 0.454):
+underfitting, not overfitting. Where it wins, it fits better (UTD-MHAD 0.174 vs 0.322, w-HAR 0.058 vs 0.104).
+Exception PAMAP2: MicroHAR fits far better (0.193 vs 0.389) and still loses, i.e. it overfits the 9 subjects.
+
+**Activity types (per-class F1 difference, pooled, classes grouped by name):**
+
+| type | classes | mean Δ per class | C < 9 | C ≥ 9 |
+|---|---|---|---|---|
+| transitions (sit-to-stand, ...) | 21 | **+4.5** (81 % positive) | +5.6 | −0.3 |
+| static postures (sitting, standing, lying, elevator) | 43 | **−1.1** (63 % negative) | −0.4 | **−1.6** |
+| falls | 14 | −1.3 | −1.3 | −1.2 |
+| locomotion | 71 | −0.3 | +0.2 | −0.7 |
+
+Largest static losses: HuGaDB elevator −10, PAMAP2 standing −10, UP-Fall standing −8, UCA-EHAR standing −7, DSADS
+lying on back −6. On C ≥ 9, MicroHAR confuses static classes with each other more often than LITEWAY-Light
+(UCI-HAR 7.2 vs 6.6 %, HuGaDB 46.6 vs 43.8, UP-Fall 11.3 vs 7.2, DSADS 13.8 vs 11.5, PAMAP2 14.4 vs 12.5).
+
+**Hypothesis: MicroHAR is additive across sensor channels.** The encoder runs per channel, fusion is linear, and
+the classifier is linear. For a static window (constant over time) the max over time is the value itself, so the
+logits are a sum of per-channel terms, Σ_c g_c(x_c), without interactions between channels. Telling postures apart
+from several body-worn sensors needs such interactions (thigh orientation given an upright chest). LITEWAY-Light
+mixes all channels early (1×1 projection) and processes the mix nonlinearly. Transitions need temporal detail,
+which MicroHAR's max over a fine short view captures, hence its gains there. Fits: losses grow with C and sit in
+static classes; underfitting on many-channel data.
+
+**Candidate (targeted like r): `head_hidden=16`**, a hidden layer of 16 units with ReLU in the classifier. Adds
+cross-channel interactions after pooling at the cost of one small FC layer: params PAMAP2 5,493 -> 6,101 (LW 9.5k),
+UCI-HAR 1,062 -> 1,814. An old `nonlinear_fusion` (ReLU right after fusion, code removed) lost 8 points on
+UniMiB-SHAR (seed 0, C = 3), so the nonlinearity goes after pooling and the rule would apply only to C ≥ 9.
+Screen: UCI-HAR, HuGaDB, UP-Fall, DSADS, PAMAP2 (losses) + MotionSense (guard, C ≥ 9 win), 3 seeds, SSD.
+Adopt for C ≥ 9 if the mean over the six is >= +0.5 vs `micro-har`, no significant loss, and the static
+confusions drop (mechanism check). Separate case: UCA-EHAR (C = 7, 26 Hz, T = 78) loses transitions and drinking,
+likely the 3 Hz rate after three strides (two strides gave +1.1 on seed 0 earlier), not addressed here.
+- **Channels or body positions?** Body positions with a sensor (approximate, from the dataset descriptions, to be
+  verified): single position n = 8, mean Δ +0.35, 6 wins; several positions n = 8, mean Δ −0.69, 2 wins.
+  ρ(Δ, positions) −0.41 (p 0.11) vs ρ(Δ, C) −0.56 (p 0.02). The mechanism is about positions (interactions between
+  body parts), C is the proxy available from the input shape; they disagree on UCI-HAR (9 ch, 1 position),
+  MotionSense (18 ch, 1), w-HAR (7 ch, 2).
+- **Control needed for a channel-dependent rule:** the head screen tests only C >= 9. Few-channel control: WISDM,
+  HAPT, USC-HAD, UCA-EHAR (12 runs). If the head helps there too, use it everywhere (no channel rule); if it is
+  neutral there, the relative cost (+70 % params on UCI-HAR-sized models, +11 % on PAMAP2) argues for C >= 9 only.
+
+### 9.5 Head screen, interim (seed 0, partial; 2026-11-18)
+
+| dataset | folds | MicroHAR | head_hidden=16 | Δ | static confusions MH / head / LW | train loss MH / head |
+|---|---|---|---|---|---|---|
+| PAMAP2 | 9/9 | 81.8 | 82.7 | +0.9 | 13.2 / **10.6** / 9.1 % | 0.199 / 0.165 |
+| HuGaDB | 8/10 | 43.6 | 40.4 | −3.2 | 48.8 / 57.7 / 49.7 % | 0.280 / **0.624** (val loss 0.93 -> 7.4) |
+| DSADS | 6/8 | 88.9 | 86.0 | −2.9 | 14.1 / 19.2 / 10.5 % | 0.004 / 0.007 |
+
+- PAMAP2 behaves as the hypothesis predicts (better fit, fewer static confusions, +0.9).
+- HuGaDB and DSADS train *worse* with the head: it makes optimization harder instead of adding capacity. The plain
+  16-unit hidden layer is a bottleneck (DSADS has 19 classes, more than the hidden units) and replaces the linear
+  classifier, so it starts worse than MicroHAR.
+- Next candidate: `head_residual=true`, logits = W x + V relu(U x) with V initialized to zero, so training starts
+  from MicroHAR's linear classifier and the branch only adds interactions. Params with 16 units: PAMAP2 5,493 ->
+  7,765, HuGaDB 4,364 -> 6,620, DSADS 5,715 -> 8,083 (LW 9,492 / 7,107 / 8,514), UCI-HAR 1,062 -> 2,198 (LW 2,037).
+  Latency and RAM barely change (two small FC layers), but MicroHAR's parameter advantage shrinks on C >= 9.
+
+### 9.6 Residual head, interim (`head_hidden=16,head_residual=true`; 2026-11-18, runs still going)
+
+| dataset | seed | folds | MicroHAR | residual head | Δ | static confusions MH / head / LW | train loss MH / head / LW |
+|---|---|---|---|---|---|---|---|
+| PAMAP2 | 0 | 9/9 | 81.8 | 81.0 | −0.7 (CI −3.7 to +1.8) | 13.2 / 11.9 / 9.1 % | 0.199 / **0.090** / 0.468 |
+| PAMAP2 | 1 | 8/9 | 81.7 | 81.7 | +0.1 | 12.5 / 12.8 / 15.3 % | 0.147 / 0.132 / 0.349 |
+| HuGaDB | 0 | 10/10 | 43.8 | 42.7 | −1.1 (CI −4.7 to +1.2) | 46.6 / 50.2 / 45.6 % | 0.350 / 0.413 / 0.323 |
+| HuGaDB | 1 | 5/10 | 44.4 | 46.5 | +2.1 | 55.5 / 52.2 / 52.7 % | 0.279 / 0.292 / 0.327 |
+| DSADS | 0 | 7/8 | 89.7 | 90.0 | +0.3 | 13.4 / 12.9 / 9.4 % | 0.004 / 0.003 / 0.006 |
+
+- The residual head fixes the plain head's damage (no more −3 drops), but gives no gain: −0.7, +0.1, −1.1, +2.1
+  (half a seed), +0.3. Every difference is inside seed noise.
+- On PAMAP2 the training loss halves (0.199 -> 0.090) without any test gain. The extra capacity is used to fit the
+  training subjects, not to generalize to the held-out one. MicroHAR already fits training data better than LW
+  everywhere (LW 0.468 on PAMAP2), so the gap to LW is not underfitting and not missing channel interactions.
+- Static-posture confusions move by about 1 point either way, with no consistent direction.
+- LW itself varies strongly across seeds on PAMAP2 (85.7 vs 80.8): part of the PAMAP2 "loss" in Table 7 is seed noise.
+- Verdict (pending the remaining folds): reject the head. It costs about +2.3k params on C >= 9 for no measurable gain.
+
+### 9.7 The many-channel gap survives every post-encoder change (2026-11-18)
+
+Pooled macro-F1, mean over 3 seeds, by model version (scratchpad `versions.py`):
+
+| dataset | C | LW | NanoHAR (r sqrt, residual) | NanoHAR cap 48 | MicroHAR |
+|---|---|---|---|---|---|
+| UCI-HAR | 9 | 95.9 | 94.3 | | 94.7 |
+| Daphnet | 9 | 65.6 | 62.7 | | 63.4 |
+| HuGaDB | 38 | 46.0 | 43.1 | 42.7 | 43.8 |
+| UP-Fall | 42 | 60.4 | 58.2 | 60.1 | 59.6 |
+| DSADS | 45 | 91.0 | 90.4 | 90.3 | 89.7 |
+| UMAFall | 39 | 58.0 | 59.0 | 57.9 | 57.9 |
+| PAMAP2 | 52 | 84.1 | 84.5 | 83.1 | 81.1 |
+
+- UCI-HAR, Daphnet, HuGaDB, UP-Fall and DSADS lose to LW in every version. Fusion width (r 4 to 10, 6.4/6.5),
+  shortcuts, stem 1 activation and a classifier head (9.5/9.6) do not close it. Only PAMAP2 and UMAFall move, and
+  they move with seeds.
+- Everything after the encoder has been varied, so the remaining suspect is the encoder itself: it runs the same
+  8 filters on every channel separately, whatever the modality (acc, gyro, mag, EMG, lux, HR), and channels meet
+  only after the encoder. LW mixes all channels with a 1x1 projection before any temporal filter.
+- Candidate (untested): learned linear input projection C -> 16 for C > 16, before stem 1. It is cheaper than MicroHAR
+  on many channels (cost model: MACs HuGaDB 543k -> 339k, UP-Fall 207k -> 120k, DSADS 279k -> 155k, PAMAP2 1001k ->
+  559k; params down 1-1.5k), so it is worth having even if F1 is only neutral. It does not touch UCI-HAR or Daphnet
+  (C = 9).
+- Implemented as `input_proj=16` (bias-free `nn.Linear(C, 16)` on the sensor axis before stem 1, off when C <= 16;
+  r then follows the 16 projected channels, i.e. 8). Measured params: MotionSense 2,310 -> 2,470, MHEALTH 3,533 ->
+  3,453, HuGaDB 4,364 -> 3,564, UMAFall 4,919 -> 4,071, UP-Fall 4,491 -> 3,499, DSADS 5,715 -> 4,579, PAMAP2
+  5,493 -> 4,021. MotionSense (C 18) gets slightly more expensive. Not yet in the TFLM export or the latency model.
+- Screen: `micro-har+input_proj=16` on PAMAP2, HuGaDB, DSADS, UP-Fall (losses) + MotionSense, MHEALTH (guards),
+  3 seeds. Adopt for C > 16 if the mean over the six is >= 0 vs `micro-har` (it is cheaper, so parity is enough)
+  and no dataset loses significantly; a gain of >= +0.5 would also narrow the gap to LW.
+
+### 9.8 Input projection, interim (`input_proj=16`; 2026-11-18, runs going) — clearly worse
+
+| dataset | seed | folds | MicroHAR | input_proj=16 | Δ | train / val loss MH / proj / LW |
+|---|---|---|---|---|---|---|
+| PAMAP2 | 0 | 9/9 | 81.8 | 75.5 | **−6.2 [−11.4, −1.7], p 0.001** | 0.199 / **0.459** / 0.468 train |
+| PAMAP2 | 1 | 3/9 | 94.0 | 83.1 | −10.9 | 0.147 / 0.221 / 0.349 train |
+| HuGaDB | 0 | 9/10 | 43.6 | 40.0 | −3.6 | val 2.6 / 13.0 / 7.6 |
+| DSADS | 0 | 5/8 | 89.1 | 84.4 | −4.6 | 0.004 / 0.009 / 0.006 train |
+
+- Every finished comparison loses 3.6 to 10.9 points. On PAMAP2 and DSADS the training loss rises (PAMAP2 to LW's
+  level): mixing the raw channels down to 16 before any filter discards information the per-channel encoder used.
+- Conclusion with 9.5/9.6: neither adding interactions after pooling nor mixing channels before the encoder helps.
+  Processing each channel on its own is a strength of MicroHAR, not the cause of the many-channel gap. Reject.

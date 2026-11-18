@@ -26,6 +26,10 @@ Dropout (0.3 by default) is applied to the encoder's output on its way into bloc
 `fine_mix=True`, full mixing blocks; both with an identity shortcut.
 `short_after=n` takes the short view after n of the extra mixing blocks instead of right after the strided ones.
 `early_short=True` takes the short view after stem 2, at T/4, so the classifier sees one view at the finer resolution.
+`head_hidden=n` gives the classifier a hidden layer of n units with ReLU (cross-channel interactions after pooling),
+`head_residual=True` keeps the linear classifier and adds that layer as a branch starting at zero.
+`input_proj=m` mixes the D input channels linearly into m before stem 1 (only when D > m), so the encoder's filters
+see combinations of sensors, as in LITEWAY-Light's input projection, and blocks 1-4 run on m channels instead of D.
 """
 from __future__ import annotations
 
@@ -44,12 +48,16 @@ class NanoHAR(nn.Module):
     def __init__(self, n_channels: int, n_classes: int, n_timesteps: int, config: NanoHARConfig | None = None,
                  **overrides):
         super().__init__()
-        cfg = replace(config or NanoHARConfig(), **overrides).resolve(n_timesteps, n_channels)
-        if cfg.virtual_sensors > n_channels:
-            raise ValueError(f"virtual_sensors={cfg.virtual_sensors} exceeds the {n_channels} sensor channels")
+        cfg = replace(config or NanoHARConfig(), **overrides)
+        n_encoded = cfg.encoded_channels(n_channels)
+        cfg = cfg.resolve(n_timesteps, n_encoded)
+        if cfg.virtual_sensors > n_encoded:
+            raise ValueError(f"virtual_sensors={cfg.virtual_sensors} exceeds the {n_encoded} encoded channels")
         self.config = cfg
         self.n_channels = n_channels
         self.n_classes = n_classes
+        self.n_encoded = n_encoded
+        self.input_proj = nn.Linear(n_channels, n_encoded, bias=False) if n_encoded < n_channels else nn.Identity()
         c1, c2, k = cfg.stem_width, cfg.width, cfg.kernel
 
         fine = [DWSep(c2, c2, k=k, stride=1, identity=True, relu_mid=cfg.relu_mid) if cfg.fine_mix else DWOnly(c2, k=k)
@@ -70,9 +78,9 @@ class NanoHAR(nn.Module):
         self.pooled_dropout = cfg.dropout_site == "pooled"
         self.sensor_dropout = SensorDropout(cfg.sensor_dropout) if cfg.sensor_dropout > 0 else nn.Identity()
         if cfg.separable_fusion:
-            self.fusion = SeparableFusion(c2, n_channels, cfg.virtual_sensors)
+            self.fusion = SeparableFusion(c2, n_encoded, cfg.virtual_sensors)
         else:
-            self.fusion = SensorFusion(c2, n_channels, cfg.virtual_sensors, cfg.map_mixing)
+            self.fusion = SensorFusion(c2, n_encoded, cfg.virtual_sensors, cfg.map_mixing)
         if cfg.attention_pool:
             self.attention = AttentionPool(c2 * cfg.virtual_sensors)
         # Encoder blocks before the short view: all strided ones, or only the two stems with early_short.
@@ -82,7 +90,13 @@ class NanoHAR(nn.Module):
             # the views differ in scale, and one shared running average would fit neither at test time.
             self.long_bn = nn.BatchNorm2d(c2 * cfg.virtual_sensors)
         n_pooled = c2 * cfg.virtual_sensors * (2 if cfg.mean_pool or cfg.multi_scale else 1)
-        self.classifier = nn.Linear(n_pooled, n_classes)
+        if cfg.head_hidden and cfg.head_residual:
+            self.classifier = ResidualHead(n_pooled, cfg.head_hidden, n_classes)
+        elif cfg.head_hidden:
+            self.classifier = nn.Sequential(nn.Linear(n_pooled, cfg.head_hidden), nn.ReLU(inplace=True),
+                                            nn.Linear(cfg.head_hidden, n_classes))
+        else:
+            self.classifier = nn.Linear(n_pooled, n_classes)
 
     def features(self, x: torch.Tensor) -> torch.Tensor:
         """Embedding before the classifier, shape (B, c2 * virtual_sensors)."""
@@ -90,6 +104,7 @@ class NanoHAR(nn.Module):
             x = x.unsqueeze(1)
         if x.shape[-1] != self.n_channels:
             raise ValueError(f"expected {self.n_channels} sensor channels, got {x.shape[-1]}")
+        x = self.input_proj(x)  # (B, 1, T, D) -> (B, 1, T, m): mixes the sensor axis only
         if self.config.multi_scale:
             # Same fusion weights for both views; the classifier sees the peaks of each side by side.
             h = x
@@ -118,6 +133,21 @@ class NanoHAR(nn.Module):
 
     def extra_repr(self) -> str:
         return f"n_channels={self.n_channels}, n_classes={self.n_classes}, config={asdict(self.config)}"
+
+
+class ResidualHead(nn.Module):
+    """Linear classifier plus a hidden ReLU branch: logits = W x + V relu(U x). The branch starts at zero, so training
+    starts from the plain linear classifier and the branch only adds interactions between the pooled features."""
+
+    def __init__(self, n_in: int, hidden: int, n_out: int):
+        super().__init__()
+        self.linear = nn.Linear(n_in, n_out)
+        self.hidden = nn.Linear(n_in, hidden)
+        self.out = nn.Linear(hidden, n_out, bias=False)
+        nn.init.zeros_(self.out.weight)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.linear(x) + self.out(torch.relu(self.hidden(x)))
 
 
 def count_parameters(model: nn.Module, include_bn: bool = False) -> int:

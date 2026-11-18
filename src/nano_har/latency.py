@@ -44,6 +44,10 @@ class Op:
     def out_hw(self) -> tuple[int, int]:
         return (self.h + 2 * self.ph - self.kh) // self.s + 1, self.w + 2 * self.pw - self.kw + 1
 
+    def pool_rows(self) -> int:
+        """Output rows of MAXPOOL / AVGPOOL: stride s if s > 1, else non-overlapping windows of kh steps."""
+        return (self.h - self.kh) // (self.s if self.s > 1 else self.kh) + 1
+
     def features(self) -> tuple[int, int, int]:
         """(output pixels, output elements, MACs); pooling counts input elements, the data it reads."""
         if self.kind in ("CONV", "DW"):
@@ -51,7 +55,11 @@ class Op:
             return oh * ow, oh * ow * (self.oc if self.kind == "CONV" else self.c * self.mult), self.macs
         if self.kind == "FC":
             return self.rows, self.rows * self.n_out, self.macs
-        if self.kind in ("MAXPOOL", "AVGPOOL", "REDUCEMAX"):
+        if self.kind in ("MAXPOOL", "AVGPOOL"):
+            # windows of kh steps with stride s (s = 1 means kh, so a global pool has one output row)
+            oh = self.pool_rows()
+            return oh, oh * self.kh * self.w * self.c, 0
+        if self.kind == "REDUCEMAX":
             return 1, self.h * self.w * self.c, 0
         if self.kind == "SOFTMAX":
             return self.rows, self.rows * self.n_in, 0
@@ -86,7 +94,8 @@ def fc(name, group, rows, n_in, n_out) -> Op:
     return Op("FC", name, group, rows=rows, n_in=n_in, n_out=n_out, macs=rows * n_in * n_out)
 
 
-UNSUPPORTED = ("attention_pool", "mean_pool", "separable_fusion", "map_mixing", "dilate", "sensor_dropout")
+UNSUPPORTED = ("attention_pool", "mean_pool", "separable_fusion", "map_mixing", "dilate", "sensor_dropout",
+               "input_proj")
 
 
 def nano_har_ops(T: int, D: int, K: int, config: NanoHARConfig | None = None, *, fold: bool = True,
@@ -199,6 +208,28 @@ def liteway_ops(T: int, D: int, K: int, *, fold: bool = True, F: int = 4, H: int
     return ops
 
 
+def cnn_har_ops(T: int, D: int, K: int) -> list[Op]:
+    """CNN-HAR (baselines/cnn_har.py) as int8 TFLite operators: valid 5/5/3-step convolutions with 50/40/20 maps
+    and fused ReLU, max pools of 4 steps with stride 2, the 1 x D fusion convolution to 400 maps, a global max, and
+    the classifier as a fully connected layer. Local response normalization is left out: CMSIS-NN has no kernel for
+    it, so this is a lower bound on CNN-HAR's latency."""
+    a, t, _ = conv("conv1 k5", "encoder", T, D, 1, 50, 5, ph=0)
+    p1 = Op("MAXPOOL", "pool1 k4 /2", "encoder", t, D, 50, kh=4, s=2)
+    t = p1.pool_rows()
+    b, t, _ = conv("conv2 k5", "encoder", t, D, 50, 40, 5, ph=0)
+    p2 = Op("MAXPOOL", "pool2 k4 /2", "encoder", t, D, 40, kh=4, s=2)
+    t = p2.pool_rows()
+    c, t, _ = conv("conv3 k3", "encoder", t, D, 40, 20, 3, ph=0)
+    f, _, _ = conv("conv4 fusion 1xD", "fusion", t, D, 20, 400, 1, kw=D, ph=0)
+    return [a, p1, b, p2, c, f, Op("MAXPOOL", "pool global", "pool", t, 1, 400, kh=t),
+            fc("classifier", "head", 1, 400, K)]
+
+
+def cnn_har_ms(T: int, D: int, K: int) -> float:
+    """Estimated CNN-HAR latency in ms on the nRF5340 (kernels only, without local response normalization)."""
+    return milliseconds(cnn_har_ops(T, D, K))
+
+
 # cycles = fixed + per_pixel * pixels + per_element * elements + per_mac * MACs, fitted on the kernel grid
 # (mcu/results/nrf5340_cmsisnn_grid.csv); filled in by mcu/fit_latency.py.
 COEFFS: dict[str, tuple[float, float, float, float]] = {
@@ -210,7 +241,7 @@ COEFFS: dict[str, tuple[float, float, float, float]] = {
     "DW mult1": (5274.4, 418.38, 32.33, 18.270),
     "DW mult4k": (0.0, 363.47, 91.73, 3.539),
     "DW multX": (0.0, 425.93, 209.03, 18.787),
-    "FC": (345.4, 308.96, 0.00, 0.071),
+    "FC": (312.4, 279.30, 78.21, 2.253),
     "LEAKYRELU": (0.0, 187.14, 20.39, 0.000),
     "LUT": (0.0, 120.15, 9.00, 0.000),
     "MAXPOOL": (0.0, 1317.46, 7.95, 0.000),

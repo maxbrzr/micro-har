@@ -45,6 +45,13 @@ class NanoHARConfig:
     stem_shortcuts: str = "both"  # with residual: stems that keep their 1x1 shortcut (both, stem1, stem2, none)
     stem_act: str = "relu"     # activation of both stems: "relu" or "leaky" (slope 0.1, a separate int8 operator)
     stem1_linear: bool = False  # no activation after stem 1, so signed values reach stem 2 without a shortcut
+    head_hidden: int = 0       # classifier: 0 = one linear layer; n > 0 = hidden layer of n units with ReLU, which
+    #   lets the classifier combine sensor channels nonlinearly (fusion and pooling alone are additive across channels
+    #   for a static window)
+    head_residual: bool = False  # with head_hidden: logits = linear(x) + linear(relu(linear(x))), so the linear
+    #   classifier stays and the hidden layer only adds interactions (no bottleneck below the number of classes)
+    input_proj: int = 0        # learned linear mix of the input channels down to this many before stem 1, only when
+    #   the input has more channels (0: off); the encoder and fusion then work on the projected channels
     fusion_rule: str = "sqrt"  # automatic r: "sqrt" (fused features ~ sqrt(channels), capped at max_fused) or
     #   "pow2" (r = 2 below FEW_CHANNELS, 4 below MANY_CHANNELS, else 8: CMSIS-NN's fast depthwise multipliers)
 
@@ -65,6 +72,12 @@ class NanoHARConfig:
             raise ValueError("short_after must be >= 0 and needs multi_scale")
         if self.multi_scale and self.short_after >= self.n_mix - 1:
             raise ValueError("short_after must leave at least one extra block between the short and the long view")
+        if self.input_proj < 0:
+            raise ValueError("input_proj must be >= 0 (0: off)")
+        if self.head_hidden < 0:
+            raise ValueError("head_hidden must be >= 0")
+        if self.head_residual and not self.head_hidden:
+            raise ValueError("head_residual adds a hidden branch, so it needs head_hidden >= 1")
         if self.fine_blocks < 0:
             raise ValueError("fine_blocks must be >= 0")
         if self.fine_mix and not self.fine_blocks:
@@ -103,6 +116,10 @@ class NanoHARConfig:
         for name in ("stem_width", "width"):
             if getattr(self, name) < 1:
                 raise ValueError(f"{name} must be >= 1")
+
+    def encoded_channels(self, n_channels: int) -> int:
+        """Channels the encoder sees: the input's, or input_proj when the input has more."""
+        return self.input_proj if 0 < self.input_proj < n_channels else n_channels
 
     def stem_shortcut(self, stem: int) -> bool:
         """Whether stem 1 or 2 has its 1x1 shortcut."""

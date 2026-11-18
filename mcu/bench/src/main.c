@@ -22,10 +22,10 @@
 #define RUNS 9
 #define WARMUP 2
 
-static int8_t in_buf[64 * 1024] __aligned(16);
+static int8_t in_buf[96 * 1024] __aligned(16);
 static int8_t in2_buf[32 * 1024] __aligned(16);
-static int8_t out_buf[64 * 1024] __aligned(16);
-static int8_t w_buf[64 * 1024] __aligned(16);
+static int8_t out_buf[96 * 1024] __aligned(16);
+static int8_t w_buf[96 * 1024] __aligned(16);
 static int32_t bias[512];
 static int32_t qmult[512];
 static int32_t qshift[512];
@@ -179,8 +179,11 @@ static int run_op(const op_t *o)
 		return arm_elementwise_mul_s8(in_buf, in2_buf, 0, 0, out_buf, 0, 1 << 30, -7, -128, 127, o->elems);
 	case OP_MAXPOOL:
 	case OP_AVGPOOL: {
-		cmsis_nn_pool_params p = {.stride = {.w = 1, .h = o->kh}, .padding = {.w = 0, .h = 0}, .activation = act};
-		cmsis_nn_dims id = {1, o->h, o->w, o->c}, fd = {1, o->kh, o->kw, 1}, od = {1, 1, o->w, o->c};
+		/* stride s along time if s > 1, else non-overlapping windows of kh steps (kh = h: global pool) */
+		int sh = o->s > 1 ? o->s : o->kh;
+		cmsis_nn_pool_params p = {.stride = {.w = 1, .h = sh}, .padding = {.w = 0, .h = 0}, .activation = act};
+		cmsis_nn_dims id = {1, o->h, o->w, o->c}, fd = {1, o->kh, o->kw, 1},
+			      od = {1, (o->h - o->kh) / sh + 1, o->w, o->c};
 		if (o->kind == OP_MAXPOOL) {
 			return arm_max_pool_s8(&ctx, &p, &id, in_buf, &fd, &od, out_buf);
 		}

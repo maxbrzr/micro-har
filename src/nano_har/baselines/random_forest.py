@@ -16,7 +16,6 @@ from __future__ import annotations
 import numpy as np
 import torch
 import torch.nn as nn
-from sklearn.ensemble import RandomForestClassifier
 
 FEATURES = ("sum_values", "median", "mean", "length", "standard_deviation", "variance", "root_mean_square",
             "maximum", "absolute_maximum", "minimum")
@@ -48,6 +47,8 @@ class RandomForestHAR(nn.Module):
     def __init__(self, n_channels: int, n_classes: int, n_timesteps: int, seed: int = 0, n_jobs: int = -1):
         super().__init__()
         self.n_channels, self.n_classes, self.n_timesteps = n_channels, n_classes, n_timesteps
+        from sklearn.ensemble import RandomForestClassifier  # only the forest needs scikit-learn
+
         self.forest = RandomForestClassifier(**FOREST, random_state=seed, n_jobs=n_jobs)
 
     def fit(self, x: np.ndarray, y: np.ndarray) -> RandomForestHAR:
