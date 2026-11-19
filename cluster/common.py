@@ -1,0 +1,89 @@
+"""Shared by cluster/train.py and cluster/prepare.py: dataset access that is safe for parallel Slurm tasks.
+
+whar-datasets caches its work on disk. Download, parsing and windowing do not depend on the seed, the per-fold
+sample caches do (the folds come from the seed). Two tasks that build the same cache at the same time can corrupt
+it, so each build runs under an exclusive file lock: one lock per dataset for the preprocessing, one per dataset
+and seed for the fold caches. Training itself runs outside the locks, so tasks on the same data still train in
+parallel. Locks are `flock` on files next to the data, which works on the shared file systems of HAICORE.
+"""
+from __future__ import annotations
+
+import fcntl
+import os
+import shutil
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+import torch
+
+from nano_har.data import WharData
+
+
+@contextmanager
+def locked(path: Path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+class LockedData:
+    """WharData whose construction and fold loading hold the dataset's locks; everything else is passed through."""
+
+    def __init__(self, dataset: str, datasets_dir: str | Path, window_time: float, seed: int, num_folds: int,
+                 val_fraction: float):
+        root = Path(datasets_dir) / dataset
+        self._fold_lock = root / f".lock-folds-seed{seed}"
+        with locked(root / ".lock-preprocessing"):
+            self._data = WharData(dataset, datasets_dir, window_time, seed, num_folds, val_fraction)
+
+    def fold(self, split, batch_size: int):
+        with locked(self._fold_lock):
+            return self._data.fold(split, batch_size)
+
+    def __getattr__(self, name):
+        return getattr(self._data, name)
+
+
+def stage(datasets_dir: str | Path, dataset: str, mode: str, fold_caches: bool) -> Path:
+    """Copy one dataset to the node-local disk ($TMPDIR) and return the datasets folder to read from there.
+
+    The shared file system is slow for the many small reads of training; the node-local SSD is not. Copied: the
+    download, the parsed sessions and the windows, whose hashes stay valid, so nothing is downloaded or recomputed.
+    Not copied by default: the fold caches (`samples`, per seed, up to tens of GB), which the task rebuilds on the
+    local disk. mode: "auto" stages inside Slurm jobs only, "true" whenever $TMPDIR is set, "false" never. Falls
+    back to the shared copy if the local disk is too small. The local copy disappears with the job.
+    """
+    src_root = Path(datasets_dir)
+    tmp = os.environ.get("TMPDIR")
+    if mode == "false" or not tmp or (mode == "auto" and "SLURM_JOB_ID" not in os.environ):
+        return src_root
+    src, dst_root = src_root / dataset, Path(tmp) / "nano-har" / "datasets"
+    skip = {"samples"} if not fold_caches else set()
+    # Everything else is copied as it is, with its modification times: whar-datasets fingerprints the extracted
+    # files by name, size and mtime, and a different listing would make it extract, parse and window again.
+    ignore = lambda d, names: [n for n in names if n in skip or n.startswith((".lock", "._.lock"))]  # noqa: E731
+    size = sum(f.stat().st_size for f in src.rglob("*") if f.is_file()
+               and not any(part in skip for part in f.relative_to(src).parts))
+    free = shutil.disk_usage(tmp).free
+    if size > 0.9 * free:
+        print(f"stage: {dataset} needs {size / 1e9:.1f} GB, {tmp} has {free / 1e9:.1f} GB free; reading from "
+              f"{src_root}", flush=True)
+        return src_root
+    start = time.time()
+    shutil.copytree(src, dst_root / dataset, ignore=ignore, dirs_exist_ok=True)
+    print(f"stage: copied {dataset} ({size / 1e9:.1f} GB{'' if fold_caches else ', without fold caches'}) to "
+          f"{dst_root} in {time.time() - start:.0f} s", flush=True)
+    return dst_root
+
+
+def use_slurm_cpus() -> None:
+    """Use the CPUs Slurm granted, not every core of the node (torch and scikit-learn default to all)."""
+    cpus = os.environ.get("SLURM_CPUS_PER_TASK")
+    if cpus:
+        torch.set_num_threads(int(cpus))
+        os.environ.setdefault("LOKY_MAX_CPU_COUNT", cpus)  # the random forest's n_jobs=-1

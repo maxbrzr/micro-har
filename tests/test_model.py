@@ -64,6 +64,7 @@ VARIANTS = [
     {"residual": False, "stem1_linear": True, "relu_mid": True},
     {"relu_mid": True, "max_fused": 48.0, "fine_blocks": 1, "fine_mix": True, "n_strides": 4},
     {"input_proj": 16},
+    {"view_pool": "attention", "residual": False, "stem1_linear": True, "fusion_rule": "pow2"},
     {"input_proj": 16, "residual": False, "stem1_linear": True, "fusion_rule": "pow2"},
 ]
 
@@ -575,3 +576,14 @@ def test_input_proj_mixes_many_channels_and_leaves_few_alone():
         assert torch.equal(a.eval()(x), b.eval()(x))
     with pytest.raises(ValueError):
         NanoHAR(52, 13, 300, input_proj=-1)
+
+
+def test_attention_view_adds_one_score_per_fused_feature():
+    torch.manual_seed(0)
+    base = NanoHAR(52, 13, 300, residual=False, stem1_linear=True, fusion_rule="pow2")
+    att = NanoHAR(52, 13, 300, residual=False, stem1_linear=True, fusion_rule="pow2", view_pool="attention")
+    assert count_parameters(att) - count_parameters(base) == att.config.width * att.config.virtual_sensors
+    t = 19  # long view length at T = 300 with 4 strides
+    extra = 2 * att.config.width * att.config.virtual_sensors * t  # score + weighted sum (cost model convention)
+    assert _counted_macs(att, 300, 52) + extra // 2 == nano_har(300, 52, 13, residual=False, stem1_linear=True,
+                                                                  fusion_rule="pow2", view_pool="attention").macs

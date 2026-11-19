@@ -8,7 +8,7 @@ the initial ones.
     micro-har         MicroHAR in the deployment layout (deploy.py)
     micro-har-direct  MicroHAR exported directly from the training module (per-channel layout, REDUCE_MAX)
     liteway-light     LITEWAY-Light as released (nano_har.baselines)
-    liteway, tinierhar, cnn-har   the other neural baselines as released (nano_har.baselines)
+    liteway, tinierhar, cnn-har, tinyhar, mlp-har   the other neural baselines as released (nano_har.baselines)
 
 Baselines go through HARena's equivalent lowerings (global adaptive max pool -> amax, LocalResponseNorm channel
 average -> slices and adds), as HARena does, because TFLite has no builtin for the original operators.
@@ -33,7 +33,7 @@ from nano_har.model import count_parameters  # noqa: E402
 from nano_har.registry import build_model  # noqa: E402
 
 CONSTRUCTION = "nano_har.registry.build_model (mcu/tflm/export_case.py)"
-MODELS = ("micro-har", "micro-har-direct", "liteway-light", "liteway", "tinierhar", "cnn-har")
+MODELS = ("micro-har", "micro-har-direct", "liteway-light", "liteway", "tinierhar", "cnn-har", "tinyhar", "mlp-har")
 HARENA = Path(__file__).resolve().parents[3] / "harena-benchmarking"
 
 parser = argparse.ArgumentParser(description=__doc__)

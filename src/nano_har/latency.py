@@ -163,8 +163,16 @@ def nano_har_ops(T: int, D: int, K: int, config: NanoHARConfig | None = None, *,
     for label, tv in views:
         a, _, _ = dw(f"fusion {label} 1xD mult{r}".replace("  ", " "), "fusion", tv, D, c2, 1, kw=D, mult=r, ph=0)
         ops.append(a)
-        kind = "MAXPOOL" if fold else "REDUCEMAX"
-        ops.append(Op(kind, f"pool {label}".strip(), "pool", tv, 1, c2 * r, kh=tv if fold else 1))
+        g = c2 * r
+        if label == "long" and cfg.view_pool == "attention":  # score, softmax over time, weighting, sum
+            s_op, _, _ = conv("attention score 1x1", "pool", tv, 1, g, 1, 1, ph=0)
+            ops += [s_op, Op("SOFTMAX", "attention softmax", "pool", rows=1, n_in=tv),
+                    Op("MUL", "attention mul", "pool", elems=tv * g),
+                    Op("AVGPOOL", "pool long attention", "pool", tv, 1, g, kh=tv)]
+            continue
+        mean = cfg.view_pool == "mean" or (label == "long" and cfg.view_pool == "mixed")
+        kind = "AVGPOOL" if mean and fold else "MAXPOOL" if fold else "REDUCEMAX"
+        ops.append(Op(kind, f"pool {label}".strip(), "pool", tv, 1, g, kh=tv if fold else 1))
     ops.append(fc("classifier", "head", 1, len(views) * c2 * r, K))
     return ops
 

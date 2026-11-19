@@ -342,7 +342,7 @@ def _run_folds(cfg: TrainConfig, data, run_dir: Path, device, splits, override, 
         test = evaluate(model, loaders["test"], data.n_classes, device)
         log(f"fold {index}: test F1 {test['f1']:.4f}  accuracy {test['accuracy']:.4f}")
         torch.save(
-            {k: v.cpu() for k, v in model.state_dict().items()},
+            {k: v.cpu() if isinstance(v, torch.Tensor) else v for k, v in model.state_dict().items()},  # forest: trees
             run_dir / f"model_split_{index}.pt",
         )
         done[index] = {

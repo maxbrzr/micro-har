@@ -75,3 +75,42 @@ def test_random_forest_fits_predicts_and_scores_like_a_network():
     assert scores.shape == (5, 3) and torch.equal(scores.argmax(1), torch.as_tensor(rf.predict(x[:5])))
     assert rf.n_nodes > 100 and sum(p.numel() for p in rf.parameters()) == 0
     assert "random-forest" in MODELS
+
+
+def test_random_forest_checkpoint_holds_the_trees_for_the_device(tmp_path):
+    from nano_har.baselines.random_forest import predict_flat
+    rng = np.random.default_rng(0)
+    y = rng.integers(1, 4, 300)  # label 0 never seen: the classes array maps leaf columns back to labels
+    x = y[:, None, None] + 0.8 * rng.normal(size=(300, 40, 2))
+    rf = RandomForestHAR(2, 4, 40, seed=1).fit(x, y)
+    torch.save(rf.state_dict(), tmp_path / "rf.pt")
+    loaded = RandomForestHAR(2, 4, 40)
+    loaded.load_state_dict(torch.load(tmp_path / "rf.pt"))
+    assert len(loaded.flat["feature"]) == rf.n_nodes and len(loaded.flat["roots"]) == 100
+    assert np.array_equal(predict_flat(loaded.flat, minimal_features(x)), rf.predict(x))
+
+
+def counted_macs(model: nn.Module, T: int, D: int) -> int:
+    """Matmul, conv and GRU MACs from torch's FLOP counter (2 FLOPs per MAC)."""
+    from torch.utils.flop_counter import FlopCounterMode
+    with torch.no_grad(), FlopCounterMode(display=False) as counter:
+        model.eval()(torch.zeros(1, T, D))
+    return counter.get_total_flops() // 2
+
+
+@pytest.mark.parametrize("T, D, K", SHAPES + [(750, 7, 9), (600, 39, 15)])
+def test_tiny_har_cost_model_matches_the_module(T, D, K):
+    from nano_har.baselines import TinyHARClassifier
+    m = TinyHARClassifier(D, K, T)
+    assert sum(p.numel() for p in m.parameters()) - bn_params(m) == cost.tiny_har(T, D, K).params
+    assert counted_macs(m, T, D) == cost.tiny_har(T, D, K).macs
+
+
+@pytest.mark.parametrize("T, D, K", SHAPES + [(750, 7, 9), (600, 39, 15)])
+def test_mlp_har_cost_model_matches_the_module(T, D, K):
+    """The FLOP counter does not count torch.fft; the cost model counts it as the deployed DFT (2 S^2 per segment)."""
+    from nano_har.baselines import MLPHARClassifier
+    m = MLPHARClassifier(D, K, T)
+    n = m.model.num_segments
+    assert sum(p.numel() for p in m.parameters()) == cost.mlp_har(T, D, K).params
+    assert counted_macs(m, T, D) + D * n * 2 * 16 * 16 == cost.mlp_har(T, D, K).macs

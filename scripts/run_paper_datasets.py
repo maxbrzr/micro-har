@@ -11,6 +11,7 @@ deleted. If a run fails or the script is interrupted, the dataset is kept, so re
     uv run python scripts/run_paper_datasets.py                     # all 16 datasets, smallest first
     uv run python scripts/run_paper_datasets.py --only w_har dsads  # some of them
     uv run python scripts/run_paper_datasets.py --dry-run           # show what would run
+    uv run python scripts/run_paper_datasets.py --models micro-har liteway-light --only wear harmes  # extension
     uv run python scripts/run_paper_datasets.py --models "nano-har+view_pool=mixed" --seeds 0 --only uci_har  # ablation
 """
 from __future__ import annotations
@@ -24,7 +25,7 @@ import sys
 import time
 from pathlib import Path
 
-from nano_har.benchmark import DATASETS, MODELS, SEEDS
+from nano_har.benchmark import DATASETS, EXTRA_DATASETS, MODELS, SEEDS
 from nano_har.registry import canonical_model
 from nano_har.train import run_name
 
@@ -65,11 +66,11 @@ def main() -> int:
     args = ap.parse_args()
     args.models = [canonical_model(m) for m in args.models]  # same folder names as the training CLI
 
-    known = {d.id for d in DATASETS}
+    known = {d.id for d in DATASETS + EXTRA_DATASETS}
     if args.only and (unknown := set(args.only) - known):
         ap.error(f"unknown datasets: {', '.join(sorted(unknown))}; choose from {', '.join(sorted(known))}")
     if args.only:  # the order given on the command line
-        by_id = {d.id: d for d in DATASETS}
+        by_id = {d.id: d for d in DATASETS + EXTRA_DATASETS}
         datasets = [by_id[i] for i in dict.fromkeys(args.only)]
     else:  # smallest input first (time steps x channels), so many datasets finish early
         datasets = sorted(DATASETS, key=lambda d: d.T * d.C)

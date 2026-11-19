@@ -1,0 +1,53 @@
+# One task: every model in `models` on `dataset`, for every seed in `seeds` (all folds; finished runs are skipped,
+# unfinished ones resume). Sweep datasets with --multirun dataset=hapt,pamap2,... (one Slurm task per dataset).
+# Locally the basic launcher runs the sweep one after another; on the cluster pick a Slurm launcher:
+#   hydra/launcher=gpu_full (whole GPU, 16 CPUs), gpu_mig (MIG slice, 4 CPUs), cpu (no GPU).
+
+paths:
+  # Root for datasets, runs and Hydra logs. On HAICORE a workspace, e.g.
+  #   export NANO_HAR_ROOT=$(ws_find nano-har)
+  root: ${oc.env:NANO_HAR_ROOT,.}
+  datasets_dir: ${paths.root}/datasets
+  runs_dir: ${paths.root}/runs
+
+# Registry names or variant specs, trained in this order on each fold. Default: the paper's baselines without
+# results yet. Variants need quotes: models="[micro-har,'micro-har+map_mixing=true,dropout=0.15']".
+models: [cnn-har, tinierhar, liteway, tinyhar, mlp-har, random-forest]
+dataset: hapt           # whar-datasets id
+seeds: [0, 1, 2]
+splits: null            # folds to run, e.g. '0,1,4-6'; null: all
+override: false         # true: start fresh instead of resuming finished folds
+device: auto            # auto: CUDA if available (MPS on a Mac), else CPU
+
+# Copy the dataset to the node-local SSD ($TMPDIR) before training, as HARena's launchers do (cluster/common.py).
+# mode: auto (inside Slurm jobs), true (whenever $TMPDIR is set), false (read from paths.datasets_dir).
+# fold_caches: also copy the fold caches (samples/, all seeds) instead of rebuilding this task's on the local disk;
+# worth it only after cluster/prepare.py built them.
+stage:
+  mode: auto
+  fold_caches: false
+
+# Same defaults as nano-har-train (src/nano_har/cli.py), so cluster and local runs are interchangeable.
+train:
+  window_time: 3.0
+  num_folds: 10
+  epochs: 150
+  batch_size: 64
+  lr: 0.001
+  weight_decay: 0.0001
+  patience: 15
+  lr_patience: 5
+  val_fraction: 0.15
+  class_weights: true
+
+hydra:
+  job:
+    chdir: false
+  run:
+    dir: ${paths.root}/hydra/train/${now:%Y-%m-%d_%H-%M-%S}
+  sweep:
+    dir: ${paths.root}/hydra/train-sweeps/${now:%Y-%m-%d_%H-%M-%S}
+    subdir: ${hydra.job.num}_${dataset}
+  job_logging:
+    root:
+      level: INFO

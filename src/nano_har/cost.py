@@ -63,7 +63,7 @@ def nano_har(T: int, D: int, C: int, config: NanoHARConfig | None = None, **over
         step = fp
     p += fp                                                 # shared weights, both views
     m += step * (t_short + t if cfg.multi_scale else t)
-    if cfg.attention_pool:                                  # 5 optional attention instead of global max
+    if cfg.attention_pool or cfg.view_pool == "attention":  # 5 attention over the (long) view instead of max
         p += c2 * r;                m += 2 * c2 * r * t
     pooled = c2 * r * (2 if cfg.mean_pool or cfg.multi_scale else 1)
     p += pooled * C + C;            m += pooled * C         # 6 classifier
@@ -128,6 +128,46 @@ def tinierhar(T: int, D: int, C: int, F: int = 4, H: int = 16, blocks: int = 4) 
     g = 2 * H
     p += g + 1;                     m += g * t              # attention scores
     p += g * C + C;                 m += g * C              # classifier
+    return Cost(p, m)
+
+
+def tiny_har(T: int, D: int, C: int, F: int = 32) -> Cost:
+    """TinyHAR with HARena's defaults: four valid (k x 1) convs (k 5, 5, 3, 3; stride 2, 1, 2, 1) on each channel,
+    self-attention across channels at every step (projections and both attention products counted), FC channel
+    fusion D*F -> 2F, a GRU (2F units), FC temporal fusion of all steps, classifier."""
+    p = m = 0
+    t = T
+    for i, (k, s) in enumerate([(5, 2), (5, 1), (3, 2), (3, 1)]):
+        t = (t - k) // s + 1
+        c_in = 1 if i == 0 else F
+        p += k * c_in * F + F;          m += k * c_in * F * t * D
+    p += 3 * F * F + 1;                 m += (3 * D * F * F + 2 * D * D * F) * t  # attention over channels, per step
+    p += D * F * 2 * F + 2 * F;         m += D * F * 2 * F * t                    # channel fusion
+    h = 2 * F
+    p += 3 * (2 * h * h) + 6 * h;       m += 3 * (2 * h * h) * t                  # GRU, input size = hidden size
+    p += t * h * h + h;                 m += t * h * h                            # temporal fusion
+    p += h * C + C;                     m += h * C                                # classifier
+    return Cost(p, m)
+
+
+def mlp_har(T: int, D: int, C: int, F: int = 6, S: int = 16, layers: int = 2) -> Cost:
+    """MLP-HAR with HARena's defaults: segments of S steps at 50 % overlap; per segment and channel a time and an FFT
+    projection to F features (separate weights per channel; the FFT counted as the DFT matmul it is deployed as,
+    2 S^2 per segment), fusion 2F -> 2F, then mixer layers (MLP over segments x features per channel, MLP over
+    channels x features per segment, expansion 1), temporal merge, classifier. LayerNorm parameters are counted."""
+    step = S - S // 2
+    n = len(range(0, T - S + 1, step)) + (0 if (T - S) % step == 0 else 1)
+    p = m = 0
+    p += D * (S * F + F) + D * (2 * S * F + F);  m += D * n * (S * F + 2 * S * F + 2 * S * S)
+    p += 2 * 2 * F * n                                                           # LayerNorm, both branches
+    e = 2 * F
+    p += 2 * F * e + e;                 m += D * n * 2 * F * e                    # fusion
+    for _ in range(layers):
+        tok, ch = e * n, e * D
+        p += 2 * 2 * tok + 2 * (tok * tok + tok);  m += D * 2 * tok * tok        # token mixer (two LayerNorms)
+        p += 2 * (ch * ch + ch);                   m += n * 2 * ch * ch          # channel mixer
+    p += e * n * e + e + 2 * e;         m += D * e * n * e                        # temporal merge and LayerNorm
+    p += e * D * C + C;                 m += e * D * C                            # classifier
     return Cost(p, m)
 
 

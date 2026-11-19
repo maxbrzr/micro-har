@@ -962,3 +962,352 @@ Pooled macro-F1, mean over 3 seeds, by model version (scratchpad `versions.py`):
   level): mixing the raw channels down to 16 before any filter discards information the per-channel encoder used.
 - Conclusion with 9.5/9.6: neither adding interactions after pooling nor mixing channels before the encoder helps.
   Processing each channel on its own is a strength of MicroHAR, not the cause of the many-channel gap. Reject.
+
+### 9.9 MicroHAR vs King (v16, `model_king.py`): structure and cost (2026-11-18)
+
+No F1 for v16 exists in this repo or on disk (its docstring refers to `nano-har-v15+dropout=0.45` runs elsewhere).
+Registered as `king` in `registry.py` (no options) so it can be trained here. Cost: params measured from the
+module, MACs from layer hooks, latency from the fitted per-kernel model (`latency.py` COEFFS, FC fixed in 8.3;
+estimates, not TFLM measurements; the old King numbers in 8 remain invalid).
+
+| dataset | C | params King / MH / LW | MACs (k) King / MH / LW | est. ms King / MH / LW |
+|---|---|---|---|---|
+| WISDM | 3 | 2,995 / 630 / 1,029 | 42 / 13 / 27 | 3.4 / 2.6 / 5.5 |
+| HAPT | 6 | 4,297 / 1,356 / 1,731 | 189 / 64 / 132 | 13.7 / 9.6 / 23.3 |
+| UCA-EHAR | 7 | 4,585 / 1,388 / 1,899 | 115 / 40 / 81 | 8.3 / 5.8 / 14.2 |
+| UCI-HAR | 9 | 5,531 / 1,062 / 2,037 | 126 / 96 / 196 | 8.5 / 13.4 / 33.4 |
+| MHEALTH | 23 | 14,738 / 3,533 / 4,620 | 340 / 274 / 497 | 18.9 / 33.2 / 80.3 |
+| HuGaDB | 38 | 26,513 / 4,364 / 7,107 | 756 / 543 / 971 | 37.7 / 63.7 / 155.1 |
+| UP-Fall | 42 | 28,624 / 4,491 / 7,746 | 266 / 207 / 358 | 13.7 / 24.1 / 57.3 |
+| DSADS | 45 | 31,512 / 5,715 / 8,514 | 363 / 279 / 486 | 18.2 / 32.3 / 77.5 |
+| PAMAP2 | 52 | 34,674 / 5,493 / 9,492 | 1,114 / 1,001 / 2,213 | 70.8 / 124.8 / 351.1 |
+
+- Structure: both encode each axis with shared weights and then fuse. King then keeps a wide fused trunk (32-48
+  maps) and processes it *after* fusion (residual k5 conv, attention pool, three pooled views). MicroHAR fuses to
+  8 x r features and only max-pools. So King has nonlinear temporal processing after fusion, which neither the
+  post-pool head (9.5/9.6) nor the pre-encoder projection (9.8) tested.
+- Many axes (C >= 9): King's patch FC stem is about 1.7x faster than MicroHAR (estimated) at 1.1-1.4x the MACs,
+  but costs 5-6x MicroHAR's params (3-4x LW). Few axes: King's full k7 conv stem is 1.3-1.4x slower than MicroHAR.
+- Screen (dry-run checked): `king` on UCI-HAR, PAMAP2, HuGaDB, DSADS, UP-Fall, Daphnet (MH losses) and HAPT,
+  UCA-EHAR, WISDM (few-channel), 3 seeds.
+
+### 9.10 King, interim (seed 0, partial; 2026-11-18)
+
+| dataset | folds | MicroHAR | King | Δ vs MH | LW | static confusions MH / King / LW | train loss MH / King / LW |
+|---|---|---|---|---|---|---|---|
+| PAMAP2 | 6/9 | 80.4 | 84.4 | +4.0 | 87.5 | 13.1 / **6.9** / 7.1 % | 0.199 / 0.237 / 0.468 |
+| HuGaDB | 6/10 | 44.7 | 45.1 | +0.4 | 46.4 | 58.3 / 58.6 / 58.0 % | 0.350 / 0.437 / 0.323 |
+| DSADS | 5/8 | 89.1 | 86.4 | −2.7 | 89.6 | 12.7 / 10.9 / 9.9 % | 0.004 / 0.005 / 0.006 |
+
+- King stays below LW on all three so far (−3.1, −1.3, −3.2 on the same folds), so the "clearly beats LW" bar is
+  not met yet.
+- PAMAP2 is the one real signal: static-posture confusions halve to LW's level (13.1 -> 6.9 %) and F1 gains +4.0 over
+  MH. The first mechanism check that moved: processing after fusion, before pooling, does help postures there. It
+  does not carry over to HuGaDB or DSADS.
+- **Seed 0 complete:** PAMAP2 MH 81.8 / King 83.3 / LW 85.7 (King vs MH +1.6 [−3.3, +6.1]; confusions 13.2 / 6.7 /
+  9.1 %); HuGaDB 43.8 / 44.5 / 45.5 (+0.7 [−1.7, +3.9]); DSADS 89.6 / 87.7 / 91.3 (**−1.9 [−3.7, −0.5], p 0.001**).
+  King trails LW on all three by 1.0 to 3.6 points with 5-6x MicroHAR's params. Seed 1 partial points the same way
+  (PAMAP2 +2.7 on 4 folds, HuGaDB +0.1, DSADS −3.1 on 2). PAMAP2's posture confusions stay halved (below LW).
+
+### 9.11 What LW-Light and CNN-HAR have that MicroHAR lacks (2026-11-18)
+
+Correction to 9.4/9.7: LW-Light does not mix channels before its encoder. Like MicroHAR (and CNN-HAR), it runs
+shared (k x 1) convs per axis first. The differences are all at or after fusion:
+
+| | LW-Light | CNN-HAR | MicroHAR | tested where |
+|---|---|---|---|---|
+| time resolution at fusion | T/4 (no stride after the stems) | about T/4 (two pool /2) | T/8, T/16 at 100 Hz | `n_strides=2`: UCI-HAR, HAPT, UP-Fall, UniMiB (4.1-4.3); static postures gained on UCI-HAR, never on multi-position data |
+| fusion wiring | dense: all 8 maps x D axes -> 16 | dense 1 x D conv: 20 maps x D -> 400 | per map: r mixes of the D axes | UCI-HAR, older model, seed 0 (3): no gain |
+| nonlinearity after fusion, before pooling | temporal dw conv + GELU, ELU branch | ReLU + LRN | none (linear fusion -> max) | after pooling only (head, 9.5/9.6): no gain; King's post-fusion trunk (9.10): PAMAP2 postures only |
+| temporal pooling | softmax attention (weighted mean) | max | max | UCI-HAR, older model, seed 0 (2): mean views hurt |
+| width at fusion | 16 x 2 | 400 | 8 r per view (64) | r sweep (6.4/6.5): gap moves with seeds, not r |
+
+- The two untested candidates on the losing datasets are resolution at fusion and mean (attention) pooling. Both were
+  only tested on UCI-HAR (one body position, older model, seed 0).
+- Pooling fits the pattern best: MicroHAR loses on many-channel datasets by generalizing worse to new subjects, not by
+  fitting worse (PAMAP2, and the head lowered training loss without a test gain). On a static window, max over time
+  picks the noise peak of each channel, which differs between people, and the classifier sums such peaks over 38-52
+  channels. A mean estimates the orientation (gravity) level. LW averages, and King's attention view also averages
+  and halved PAMAP2's posture confusions. CNN-HAR uses max, so its F1 on these datasets would separate pooling from
+  the other differences (no CNN-HAR runs yet).
+- Cheapest test: `micro-har+view_pool=mixed` (short view max, long view mean). Same parameters (PAMAP2 5,493), the
+  long view's MAX_POOL_2D becomes AVERAGE_POOL_2D on the board. Resolution (`n_strides=2`) costs latency, since the
+  per-axis blocks run at twice the length.
+- **Correction (pooling was already tested on PAMAP2).** Older single-view model (`multi_scale=false,n_mix=1`),
+  seed 0, PAMAP2: base 84.1, `mean_pool` (max + mean) **80.3**, attention pool (LW's, wider model) 84.1, `map_mixing`
+  83.6, LW 85.7. HAPT: 80.1 / 80.9 / 79.9 / 81.7, LW 75.2. Mean pooling hurt PAMAP2 by 3.8 points and attention
+  pooling did not help, so pooling is ruled out as the fix, also on many channels. Dense wiring (`map_mixing`)
+  neither. Of 9.11's table only resolution at fusion (T/4) is untested on multi-position data, and it costs latency.
+
+### 9.12 Fusion at T/4: two ways, estimated latency (2026-11-18, not implemented)
+
+(a) `n_strides=2`: everything stays per channel at T/4 (as tested on UCI-HAR, HAPT, UP-Fall, UniMiB in 4.1-4.3).
+(b) Fuse right after stem 2 (T/4) into r virtual sensors, then run the remaining strided and mixing blocks on the
+r virtual sensors instead of the C channels (LW and King also fuse first and process the fused signal after).
+Latency model estimates (ms; MH / a / b / LW): WISDM 2.6 / 3.3 / 2.3 / 5.5, HAPT 9.6 / 12.2 / 8.2 / 23.3,
+UCI-HAR 13.4 / 16.9 / 9.9 / 33.4, MHEALTH 33.2 / 42.1 / 22.7 / 80.3, HuGaDB 63.7 / 78.8 / 38.3 / 155.1, UP-Fall
+24.1 / 29.0 / 14.0 / 57.3, DSADS 32.3 / 39.1 / 18.6 / 77.5, PAMAP2 124.8 / 176.1 / 78.9 / 351.1.
+- (a) costs 1.2-1.5x MicroHAR's latency. (b) is *cheaper* than MicroHAR everywhere (0.85-0.58x), most on many
+  channels, because only the two stems run per channel.
+- Risk of (b): the channels are fused after a receptive field of only 13 input steps (two k5 stride-2 stems), close
+  to the raw-input fusion that failed in 9.8, while LW fuses after four more per-axis k5 blocks at T/4. Prior
+  evidence on T/4: (a) helped UCI-HAR postures and HAPT, hurt UniMiB (receptive field); `early_short` (pooling a
+  linearly fused T/4 view) did not help UCI-HAR.
+- **King, 3 seeds complete** (pooled F1, mean of seeds; paired subject bootstrap):
+
+  | dataset | MicroHAR | King | LW | King − MH | King − LW | static confusions MH / King / LW* |
+  |---|---|---|---|---|---|---|
+  | PAMAP2 | 81.1 | 81.9 | 84.1 | +0.8 [−2.9, +4.2] | −2.2 [−6.1, +1.3] | 14.4 / **7.6** / 12.5 % |
+  | HuGaDB | 43.8 | 44.5 | 46.0 | +0.7 [−0.4, +2.4] | **−1.5 [−2.9, −0.1], p 0.03** | 27.9 / 27.0 / 24.2 % |
+  | DSADS | 89.7 | 88.3 | 91.0 | −1.4 [−5.3, +2.0] | **−2.6 [−4.9, −1.1], p < 0.001** | 6.6 / **2.6** / 4.7 % |
+
+  \* static classes without elevator-moving and car (other set than the interim rows above).
+  King is not better than MicroHAR on any of the three and loses to LW on all three (significantly on HuGaDB and
+  DSADS), at 5-6x MicroHAR's params. It halves the static-posture confusions on PAMAP2 and DSADS, but the F1 does
+  not follow, so the postures are not what holds MicroHAR back there either. Verdict: nothing to borrow.
+
+## 10. Extension datasets (WEAR, HARMES, Opportunity, SAD, HHAR, REALDISP, HAR70+)
+
+`EXTRA_DATASETS` in `benchmark.py`: HARena datasets with at most ~50k windows at 3 s not used so far (GOTOV and
+Hang-Time left out), plus WEAR and HARMES. Script: scratchpad `extra.py` (complete seeds, paired subject bootstrap).
+Running three terminals in parallel ran the laptop out of RAM (16 GB, datasets are loaded in memory) and disk
+(HARMES fold caches 7.5 GB, REALDISP data 12-15 GB): run one dataset at a time.
+
+### 10.1 Interim (2026-11-18)
+
+| dataset | C | seeds | MicroHAR | LW-Light | Δ (95 % CI) | per class |
+|---|---|---|---|---|---|---|
+| Opportunity | 133 | 3 | 80.2 (82.6 / 77.2 / 80.8) | 86.2 (79.2 / 87.1 / 92.5) | **−6.0 [−11.1, −0.5], p 0.011** | lie −19, stand −4 |
+| WEAR | 12 | 2 | 86.9 | 85.8 | +1.1 [−0.6, +2.6] | lunges +6, push-ups +4; stretching −2 to −3 |
+
+- Opportunity follows the many-channel pattern (most channels so far, losses on the static postures, lie −19), but it
+  has only 4 subjects and LW swings 79 to 93 across seeds.
+- WEAR (12 channels, 4 limb positions, sports exercises) is a MicroHAR win so far.
+
+### 10.2 Six of seven complete (2026-11-19; REALDISP and HARMES seed 2 running)
+
+| dataset | C | positions | MicroHAR | LW-Light | Δ (95 % CI) | per class (MH − LW) |
+|---|---|---|---|---|---|---|
+| WEAR | 12 | 4 limbs | 86.9 | 85.4 | **+1.5 [+0.2, +2.7], p 0.020** | lunges +6, push-ups +5; stretching −3 |
+| SAD | 60 | 5 | 98.8 | 98.6 | +0.1 [−0.9, +1.5] | ceiling |
+| HHAR | 6 | 1 (phones, watches) | 81.8 | 82.2 | −0.4 [−1.9, +1.2] | stand −3 |
+| HAR70+ | 6 | 2 (back, thigh) | 65.3 | 67.3 | −2.0 [−6.1, +3.5] | **stairs down −16** (35 windows), lying −4; stairs up +2, shuffling +3 (names corrected in 10.4) |
+| Opportunity | 133 | many | 80.2 | 86.2 | **−6.0 [−11.1, −0.5], p 0.011** | **lie −19**, stand −4 |
+| HARMES | 12 | 2 wrists | 57.9 | 63.6 | **−5.7 [−6.2, −5.2], p < 0.001** (3 seeds, updated 2026-11-19) | **making tea −26**, cleaning table −13, floor cleaning −12; cream hands +9 |
+
+- Out of sample, the channel rule from 9.4 does not hold: HARMES (12), HAR70+ (6) and HHAR (6) lose, SAD (60) ties.
+- What the losses share is the kind of class: static postures defined by orientation (Opportunity lie, HAR70+ lying,
+  HHAR stand, as before PAMAP2/DSADS/UP-Fall standing and lying) and slow, low-amplitude hand activities (HARMES
+  household tasks, as before UCA-EHAR drinking). The wins are vigorous, peaked movements (WEAR exercises, HAPT and
+  UTD-MHAD transitions and gestures). MicroHAR's max over time favors peaks; classes described by a sustained level
+  or a slow pattern suffer.
+- Caveat: mean pooling did not help PAMAP2 (9.11), so "max pooling" alone is not the fix; the observation is about
+  which activities MicroHAR handles, not yet about why.
+- HARMES is the largest loss so far and has only wrist sensors, so it is a clean case to study (2 channels groups,
+  15 ADL classes, 20 subjects).
+
+### 10.3 Pooling screen setup (2026-11-19)
+
+- New `view_pool="attention"`: short view max, long view weighted by a softmax over time (one score per step from a
+  1x1 conv over the fused features, LITEWAY's attention pooling). It can learn anything between max (sharp weights)
+  and mean (flat weights). Cost: +8r params (+32 to +64), +0.4 to +0.7 ms estimated (score, SOFTMAX, MUL, AVGPOOL).
+  Not yet in the TFLM export.
+- Screen: `micro-har+view_pool=mixed` and `micro-har+view_pool=attention` on HAR70+ ("sitting −16", actually stairs down, see 10.4), Opportunity
+  (lie −19), HARMES (making tea −26) and WEAR (guard: MicroHAR wins on peaky exercises), 3 seeds, one terminal after
+  REALDISP. Works if the static and slow classes gain on the first three and WEAR holds.
+- Earlier attention evidence (older single-view model, seed 0): PAMAP2 84.1 vs 84.1, HAPT 79.9 vs 80.1.
+- **CMSIS-NN coverage of the attention view** (TFLM tree in HARena's MCUBenchmarkTFLITE build): score 1x1 conv ->
+  `arm_convolve_1x1_s8` (optimized); SOFTMAX -> `arm_softmax_s8` (optimized, needs time on the last axis, RESHAPE is
+  free); weighted sum over time as AVERAGE_POOL_2D x t -> `arm_avgpool_s8` (optimized; a plain `.sum()` exports as
+  SUM, which only has the reference kernel, as in LW's export). **Not optimized: the MUL** of the (t, g) features with
+  the (t, 1) weights. It broadcasts, and TFLM's CMSIS-NN MUL then falls back to `BroadcastMul4DSlow` (reference). The
+  latency model prices it as `arm_elementwise_mul_s8`, so the +0.4-0.7 ms estimate is low (about 1.2k elements at
+  t = 19, g = 64). Fixes if attention wins: BATCH_MATMUL (1 x t) x (t x g) replaces MUL + pool (TFLM has a CMSIS-NN
+  batch_matmul kernel), or tile the weights to g channels so the MUL has equal shapes.
+- **BATCH_MATMUL route checked in the TFLM source:** `kernels/cmsis_nn/batch_matmul.cc` runs int8 through
+  `arm_batch_matmul_s8` (CMSIS-NN, fully-connected machinery, input and filter zero points supported, unlike int16).
+  The kernel wants the right-hand matrix transposed: (1 x t) weights times the (t x g) features needs the features as
+  (g x t), which TFLM produces at run time with the reference transpose (about 1.2k elements, small). So the whole
+  view is CONV 1x1 -> RESHAPE -> SOFTMAX -> BATCH_MATMUL (+ transpose), all but the transpose on CMSIS-NN kernels.
+  Not yet exported or measured: litert must emit BATCH_MATMUL for `torch.matmul(w, h)`, and the bench firmware needs
+  a BATCH_MATMUL case.
+
+### 10.4 Pooling screen, first results (2026-11-19)
+
+Macro-F1, pooled over subjects, Δ vs MicroHAR with the paired subject bootstrap.
+
+| dataset | seeds | MicroHAR | mixed | attention | LW-Light |
+|---|---|---|---|---|---|
+| HAR70+ | 3 | 65.3 | 63.1 (Δ −2.1, CI [−5.2, +1.9], p 0.35) | 63.0 (Δ −2.3, CI [−5.0, +1.5], p 0.24) | 67.3 |
+| HARMES | seed 0 | 58.5 | 62.2 (Δ +3.6, CI [+2.5, +4.8]) | 61.9 on 7/10 folds (Δ +4.0 on the same 14 subjects) | 64.2 |
+| WEAR | — | | failed, see below | failed | |
+
+- **HAR70+ class names were wrong in 10.2 and in my scripts.** whar-datasets numbers HAR70+ labels by first
+  appearance in the CSVs (`pd.factorize(..., sort=False)` in `cfg_har70.py`), but its name list and `activity_df` are
+  sorted by raw code. True order of label ids 0-6: standing, shuffling, walking, sitting, lying, stairs down, stairs
+  up (raw codes 6, 3, 1, 7, 8, 5, 4). Training and macro-F1 are unaffected, only per-class names. Supports: walking
+  13168, sitting 6340, standing 3814, lying 2677, shuffling 219, stairs down 34, stairs up 35 windows. HARMES names
+  checked against its `activity_df`: correct.
+- **Audit of all 23 datasets (2026-11-19): only HAR70+ is affected.** whar-datasets realigns parser ids to the config
+  name order by name (`_align_activity_ids_to_config`), so names go wrong only when a parser's own activity table
+  disagrees with its session ids. That happens only in `cfg_har70.py` (sessions numbered by first appearance, table
+  by sorted raw code). All other parsers build both from the same rows (`drop_duplicates` after `factorize`, or the
+  same `factorize` order for UniMiB, UMA-Fall, FallDet) or from one fixed map (WEAR, HARMES, HHAR, UCA-EHAR,
+  USC-HAD, HuGaDB, UTD-MHAD, UP-Fall, REALDISP). Selected subsets (W-HAR, Daphnet, MHEALTH, PAMAP2, Opportunity,
+  REALDISP drop one "unknown/other" class) keep the available order, and the unused output is the last one (zero
+  test windows in every result), so `selected + ["(empty)"]` is right. Supports per name are plausible everywhere
+  (HAPT transitions 16-107, Opportunity lie smallest at 502, UP-Fall falls about 230, lying recall 95-100 %).
+  So all per-class findings before 10.2 (paper datasets) stand; only the HAR70+ line in 10.2 was wrong.
+- HAR70+ per-class F1 (MicroHAR / mixed / attention / LW): stairs down 25.8 / 26.5 / 22.6 / 41.9, stairs up
+  39.9 / 29.8 / 30.6 / 37.9, lying 85.5 / 85.2 / 85.9 / 89.1, sitting 93.9 / 92.6 / 93.6 / 94.7, shuffling
+  19.2 / 16.4 / 17.0 / 15.9, walking and standing 93-99 for all.
+- So the HAR70+ macro-F1 is decided by the two stair classes with 34-35 windows each (a few subjects): one class is
+  1/7 of macro-F1, and 10 F1 points there is about 1.4 macro points from a handful of windows. That is why seeds swing
+  by 9 points. Neither pooling helps: attention and mixed lose on stairs up (−10), which is periodic and peaky, where
+  max over time is the right summary. The real static gap (lying 85.5 vs 89.1, MicroHAR confuses sitting with lying
+  in 11.7 % of sitting windows, LW 3.7 %) is not fixed by pooling either (mixed lowers sitting -> lying to 5.3 %
+  but makes lying worse).
+- HARMES: both poolings close about two thirds of the 6-point gap to LW on seed 0. This is the first change that
+  moves HARMES. Seeds 1 and 2 are pending.
+- WEAR: all 6 runs failed within seconds. The SSD copy of WEAR has only 8 of 24 subject files (an interrupted
+  earlier download), and whar-datasets' parse hash says "up to date", so it does not redownload; windowing then fails
+  with "Subject count does not match the dataset configuration". The MicroHAR and LW WEAR runs are fine (24 subjects,
+  downloaded fresh to the internal disk). Fix: delete `wear/` on the SSD and rerun WEAR.
+- Verdict so far: pooling is dataset-dependent (helps HARMES, no gain on HAR70+, where the difference is noise from stairs). Wait for HARMES seeds 1-2, Opportunity
+  and WEAR before deciding.
+
+## 11. Paper dataset swap (2026-11-19)
+
+- Decision (author): WEAR, SAD and HHAR replace UCA-EHAR, HuGaDB and Daphnet in the paper set. The paper now says
+  "16 datasets of the dataset suite in HARena", without per-dataset selection reasons. The old three stay in
+  `EXTRA_DATASETS`, so their runs and MCU measurements remain usable.
+- Effect on the recognition results: mean macro-F1 MicroHAR 79.5 vs LW-Light 79.0 (was 72.7 vs 72.9), 10 wins and
+  6 losses (was 8/8), significant after Holm only UCI-HAR (loss). Largest gain HAPT +3.3, largest loss PAMAP2 −3.0.
+  With LW-Light and MicroHAR only, MicroHAR alone is on both Pareto fronts.
+- Done 2026-11-19 (11.1, 11.2). Was pending: MCU measurements for the WEAR, SAD and HHAR shapes. The kernel
+  benchmark (`gen_ops.py --set micro baselines --datasets wear sad hhar`, 253 operators, firmware builds, RAM 81 %)
+  and the full TFLM deployments of all five models. Until then `mcu/paper_mcu.py` fails, and variables-mcu.tex,
+  tables/deployment.tex and the geometric means over measured cost (13 datasets) are from the old set.
+
+## 12. Would LW-Light's denser fusion help MicroHAR? (2026-11-19, analysis only)
+
+Board shares (nRF5340, kernel bench), PAMAP2:
+
+| | fusion share of MACs | fusion share of time | cycles per MAC |
+|---|---|---|---|
+| LW-Light (transpose + SCTM dw k5 + two dense 416 -> 16) | 52 % | 10 % | 5.3 overall; dense 1x1 1.9, SCTM dw 24 |
+| MicroHAR (1 x D depthwise, mult 8, both views) | 13 % | 4 % | 5.4 |
+
+- The dense projections are only 3 % of LW-Light's time (1.9 M of 61 M cycles). Most of its fusion time is the SCTM
+  depthwise and the transpose. MACs overstate dense fusion, so latency is not what argues against it.
+- Expressiveness: LW-Light's linear fusion is dense but narrow (all 8 maps x D axes -> 16). MicroHAR's is wider (8 r
+  per view) but each output sees one map. Neither contains the other. `map_mixing` gives every output access to all
+  maps (factorized) and was tested: UCI-HAR 94.6 -> 94.7, PAMAP2 84.1 -> 83.6 (older model, seed 0, section 3, 9.11).
+  King's dense 400-wide fusion: no gain over MicroHAR on PAMAP2, HuGaDB, DSADS (3 seeds, 9.12).
+- MicroHAR's losses on many channels are generalization, not fit (PAMAP2 train loss 0.199 vs LW 0.468), so more
+  capacity at fusion is unlikely to close them.
+- Cost of fully dense fusion at MicroHAR's width (8 D -> 8 r): PAMAP2 fusion params 3.3k -> 26.6k (total about 29k,
+  3x LW-Light), latency about +10 ms (+8 %). `map_mixing` adds only c^2 r = 512 params.
+
+## 13. Dropout placement in MicroHAR (2026-11-19, analysis only)
+
+- Current: `nn.Dropout(0.3)`, elementwise on the encoder output (maps x time x axes), right before fusion, with
+  independent masks for the short and long views. Fusion -> BatchNorm -> max follow. MicroHAR's defaults do not touch it.
+- Earlier unlogged runs (older single-view model, seed 0): `dropout=0,sensor_dropout=0.1` vs base (dropout 0.3):
+  HAPT 80.1 -> 80.4, PAMAP2 84.1 -> 84.0. No effect (and confounded: both settings change).
+- Never tested: `dropout=0.5` on the overfitting datasets, dropout shared over time (whole series of one map on one
+  axis), and recalibrating the BatchNorm statistics with dropout off (dropout before BN shifts the variance that BN
+  learns during training away from the test-time variance; can be checked on frozen checkpoints without training).
+
+### 13.1 Candidate: MicroHAR+ = `map_mixing=true,dropout_site=pooled,dropout=0.15` (cost only, not trained)
+
+- Params +128 (r = 2), +256 (r = 4), +512 (r = 8). Stays below LW-Light everywhere except UTD-MHAD (already above:
+  2,331 -> 2,587 vs 2,226). MACs +2 % (PAMAP2) to +16 % (WISDM).
+- Latency (rough: +2 cycles per mixing MAC, +14.5 cycles per transposed element, LW-Light's measured transpose):
+  +0.0 to +0.7 ms (PAMAP2 124.8 -> 125.4). The latency model does not support `map_mixing`, and TFLM has no
+  per-slot matmul: export needs either r split 1x1 convs or folding into a dense 1 x D conv (c^2 r D weights, 26.6k on
+  PAMAP2), so the real overhead is unmeasured.
+- Pooled dropout is free at inference and removes both dropout mismatches (BatchNorm variance, max peak bias).
+- Prior evidence for map mixing (older single-view model, seed 0): HAPT 80.1 -> 81.7, PAMAP2 84.1 -> 83.6, UCI-HAR
+  94.6 -> 94.7.
+
+### 13.2 BatchNorm recalibration on frozen MicroHAR checkpoints (3 seeds, 8 datasets; `scripts/bn_recalibrate.py`)
+
+BatchNorm statistics recomputed on the training windows with dropout off (cumulative average), then re-evaluated.
+No weights change. Base reproduces the saved pooled F1 exactly. Δ F1 vs base, mean of 3 seeds (per seed):
+
+| dataset | C | fusion BNs only | all BNs |
+|---|---|---|---|
+| UniMiB-SHAR | 3 | +0.5 (+0.5, +0.3, +0.8) | +0.8 |
+| HAPT | 6 | +0.7 (+1.3, −0.2, +0.9) | +0.7 |
+| UTD-MHAD | 6 | +0.6 (+0.3, +0.5, +0.9) | 0.0 |
+| USC-HAD | 6 | 0.0 | 0.0 |
+| MHEALTH | 23 | 0.0 | −0.1 |
+| UMAFall | 39 | −0.6 (−0.7, −0.4, −0.7) | −0.5 |
+| DSADS | 45 | −0.1 | −0.1 |
+| PAMAP2 | 52 | −0.1 (0.0, −0.7, +0.4) | 0.0 |
+| mean | | +0.1 | +0.1 |
+
+- Small gains on 3 of 4 few-channel datasets, a consistent loss on UMAFall, nothing on PAMAP2 or DSADS. The
+  dropout-induced variance shift is real but does not limit MicroHAR where it loses. Not adopted.
+- The max peak bias (2.1) is the other dropout mismatch and is not addressed by this. Pooled dropout (13.1) removes
+  both by construction.
+
+### 11.1 Kernel bench for the new paper shapes (2026-11-19, nRF5340)
+
+`gen_ops.py --set micro baselines --datasets wear sad hhar`, 253 operators, 9 runs each, appended to
+`mcu/results/nrf5340_cmsisnn_micro.csv` (84 rows) and `nrf5340_cmsisnn_baselines.csv` (169 rows). Sums of operator
+medians (ms): MicroHAR HHAR 10.3, WEAR 18.7, SAD 88.7; LW-Light 30.2 / 57.5 / 276.1; CNN-HAR 172.1 / 337.7 / 114.8.
+- Consistency check against HAPT (same 150 x 6 input): LW-Light and CNN-HAR operators identical (ratio 1.000), MicroHAR
+  operators 3-4 % slower than in the 2026-11-17 MicroHAR bench (e.g. stem1 297.6k vs 286.8k cycles). Clock unchanged
+  (baselines match), so likely code or memory layout of this firmware build. Slightly against MicroHAR on the three
+  new datasets in the kernel-level numbers only; the full TFLM deployments are measured separately.
+
+### 11.2 Full TFLM deployments for WEAR, SAD, HHAR (2026-11-19, `mcu/tflm/run.py --out main`)
+
+| model | HHAR ms | WEAR ms | SAD ms |
+|---|---|---|---|
+| MicroHAR | 23.5 | 43.3 | 219 |
+| LW-Light | 93.7 | 167 | 752 |
+| LITEWAY | 198 | 348 | 1,537 (late) |
+| TinierHAR | 273 | 374 | 1,173 |
+| CNN-HAR | 2,523 | 4,464 (late) | does not fit (arena needs 1.9 MB) |
+
+- MicroHAR's flash is larger than LW-Light's on SAD (235 vs 230 KB), as on UMAFall and PAMAP2.
+- Paper regenerated (variables-mcu.tex, deployment table, geometric means now over 16 datasets, Pareto). Held-out
+  latency-model error for MicroHAR now −7.5 to −1.4 % (was −5.2), from the 3-4 % slower MicroHAR kernels of 11.1.
+  `paper_mcu.py` memory() now ignores peak-tensor rows of datasets outside the paper set; lists use serial commas.
+
+### 11.3 Random forest on the MCU (2026-11-19, pipeline only)
+
+- HARena: the forest is excluded from its TFLM pipeline (the median needs a sort, which TFLM lacks). Its ExecuTorch
+  pipeline runs it with a custom C++ tree kernel, but fitted on synthetic windows, which HARena itself says distorts
+  size and cost.
+- Ours: plain C in a Zephyr app (`mcu/forest`, -Os like HARena's MinSizeRel). Per window, the ten minimal features
+  per channel (median by selection), then all 100 trees (depth <= 8), argmax of the averaged leaf probabilities.
+  Forest as const data in flash (int16 feature, float32 threshold, int16 right child or leaf row; left child = next
+  node; float32 leaf probabilities), window float32 in RAM. `gen_forest.py` writes the header from a run checkpoint.
+- `RandomForestHAR` now saves its trees in the checkpoint (`get_extra_state`), so new `random-forest` runs carry the
+  forest. Runs finished before (UMAFall, PAMAP2 seed 0, SAD seed 0 folds 0-8) have none.
+- Board check, synthetic forest (150 x 6, 6 classes, 2,428 nodes): 76.5k cycles = 0.60 ms, predicted class matches
+  Python, features within 2 ppm, model data 50 KB, firmware 83 KB flash, 18 KB RAM (Zephyr included).
+
+### 11.4 TinyHAR and MLP-HAR as baselines (2026-11-19)
+
+- Code: HARena's ports (identical files) as `baselines/tiny_har.py` and `baselines/mlp_har.py`, HARena's defaults,
+  registry names `tinyhar` and `mlp-har`. Analytic cost models `cost.tiny_har` and `cost.mlp_har` match the modules
+  exactly (params; MACs against torch's FLOP counter; MLP-HAR's FFT counted as the deployed DFT, 2 S^2 per segment).
+- Size: TinyHAR 83k-800k params, MLP-HAR 37k-5.0M (w-HAR), against LW-Light's 1-11k.
+- TFLM (int8, HARena pipeline, FFT lowered to DFT matmuls), 16 datasets:
+  - TinyHAR fits on 12 (not w-HAR, UMAFall, PAMAP2, SAD), 190 ms (WISDM) to 2,475 ms (MHEALTH), all within the
+    3 s window. Flash 303-935 KB.
+  - MLP-HAR fits on 10 (not w-HAR, UMAFall, UP-Fall, DSADS, PAMAP2, SAD; USC-HAD just fits at 1,039 KB flash), 48 ms
+    (WISDM) to 1,621 ms (MHEALTH), all within the window.
+  - MicroHAR on the same datasets: 6-87 ms, so TinyHAR is 28-38x and MLP-HAR 8-19x slower.
+- Training: not run yet (96 runs, 3 seeds x 16 datasets x 2 models).
+- Fix on the way: `train.py` saved checkpoints with `v.cpu()` for every state entry, which would have crashed every
+  new random-forest run (its trees are a dict, 11.3). Non-tensors are now saved as they are.
+- Paper (2026-11-19): both added to Sec. 2 (MLP-HAR), 5.3, 6.1 (figure, MCU paragraph), the summary table, the
+  Pareto figure and the appendix deployment table (now 7 models, \scriptsize). Geometric means relative to MicroHAR
+  where they fit: TinyHAR latency 33x, RAM 10x, flash 3.34x, params 111x; MLP-HAR latency 14x, RAM 3.66x, flash
+  3.04x, params 264x. Budget 1.5 s: TinyHAR misses it on 4 of 12, MLP-HAR on 1 of 10 (MHEALTH). F1 pending.

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from nano_har import cost, latency
-from nano_har.benchmark import DATASETS
+from nano_har.benchmark import DATASETS, EXTRA_DATASETS
 from nano_har.config import NanoHARConfig
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,7 +38,7 @@ SUPPORTED = [
 
 @pytest.mark.parametrize("overrides", SUPPORTED)
 @pytest.mark.parametrize("fold", [False, True])
-@pytest.mark.parametrize("ds", [d for d in DATASETS if d.id in ("wisdm", "uci_har", "w_har", "hugadb", "pamap2")],
+@pytest.mark.parametrize("ds", [d for d in DATASETS if d.id in ("wisdm", "uci_har", "w_har", "pamap2", "sad")],
                          ids=lambda d: d.id)
 def test_operator_macs_equal_the_cost_model(ds, fold, overrides):
     ops = latency.nano_har_ops(ds.T, ds.C, ds.K, fold=fold, **overrides)
@@ -77,7 +77,7 @@ def _gen_ops():
 @pytest.mark.parametrize("fold", [False, True])
 def test_operators_match_the_measured_firmware_lists(fold):
     g = _gen_ops()
-    by_id = {d.id: d for d in DATASETS}
+    by_id = {d.id: d for d in DATASETS + EXTRA_DATASETS}  # the kernel benchmark set predates the 2026-11-19 swap
     for i in g.BENCH_DATASETS:
         ds = by_id[i]
         cfg = NanoHARConfig(max_fused=48 if i in g.CAPPED else 120)
@@ -114,7 +114,6 @@ def test_folded_export_is_faster_and_nano_har_beats_liteway():
 
 def test_estimates_match_the_held_out_measurements():
     """MicroHAR, LITEWAY-Light (both layouts), and CNN-HAR measured on all datasets (findings 8.4, 8.5)."""
-    from nano_har.benchmark import DATASETS
     cyc = {}
     for name in ("nrf5340_cmsisnn_micro.csv", "nrf5340_cmsisnn_baselines.csv"):
         with (MCU / "results" / name).open() as f:
@@ -127,7 +126,7 @@ def test_estimates_match_the_held_out_measurements():
     }
     n = 0
     for model, ops_of in models.items():
-        for d in DATASETS:
+        for d in DATASETS + EXTRA_DATASETS:  # every measured shape, also those swapped out of the paper
             ops = ops_of(d)
             if not all((model, d.id, o.name) in cyc for o in ops):
                 continue
@@ -135,4 +134,4 @@ def test_estimates_match_the_held_out_measurements():
             predicted = sum(latency.cycles(o) for o in ops)
             assert abs(predicted / measured - 1) < 0.16, (model, d.id, measured, predicted)
             n += 1
-    assert n == 54
+    assert n == 65  # 54 shapes, plus WEAR, SAD, HHAR (2026-11-19): MicroHAR and both LW layouts 3 each, CNN-HAR 2

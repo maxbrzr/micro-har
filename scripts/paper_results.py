@@ -45,12 +45,16 @@ from nano_har.train import run_name  # noqa: E402
 MODELS = {"liteway-light": "LITEWAY-Light", "micro-har": "MicroHAR"}
 COST = {"liteway-light": cost.liteway_light, "micro-har": cost.micro_har}
 LATENCY = {"liteway-light": latency_model.liteway_ms, "micro-har": latency_model.micro_har_ms}
-# Every model of the results figure (Sec. 5.2 baselines), in plotting order. Models without code yet (random forest,
-# TinierHAR) or without runs are shown as pending, a missing cost model or latency estimate as n/a. CNN-HAR's
+# Every model of the results figure (Sec. 5.2 baselines), in plotting order. Models without finished runs are shown as
+# pending, a missing cost model, latency estimate or deployment as n/a. CNN-HAR's
 # estimate leaves out LocalResponseNorm (no int8 kernel), a lower bound. The table and the text compare MODELS only.
-FIGURE_MODELS = {"random-forest": "Random forest", "cnn-har": "CNN-HAR", "tinierhar": "TinierHAR",
-                 "liteway": "LITEWAY", "liteway-light": "LITEWAY-Light", "micro-har": "MicroHAR"}
+FIGURE_MODELS = {"random-forest": "Random forest", "cnn-har": "CNN-HAR", "tinyhar": "TinyHAR", "mlp-har": "MLP-HAR",
+                 "tinierhar": "TinierHAR", "liteway": "LITEWAY", "liteway-light": "LITEWAY-Light", "micro-har": "MicroHAR"}
+# One distinct hue per baseline, two blues for the LITEWAY family, orange for MicroHAR (same order as above).
+PALETTE = ["#e6d9a8", "#c4b3e0", "#8fcfc6", "#f2a7b8", "#a9d39e", "#c7d6ea", "#6f93c7", "#e08a3c"]
 COST["cnn-har"] = cost.cnn_har
+COST["tinyhar"] = cost.tiny_har
+COST["mlp-har"] = cost.mlp_har
 COST["tinierhar"] = cost.tinierhar
 COST["liteway"] = cost.liteway
 LATENCY["cnn-har"] = latency_model.cnn_har_ms
@@ -172,15 +176,15 @@ def collect(runs_dir: Path, seeds: list[int], baseline: str, n_boot: int):
 
 def plot(rows: list[dict], out: Path) -> None:
     sns.set_theme(style="ticks", context="paper", font_scale=0.62)
-    palette = dict(zip(FIGURE_MODELS, sns.color_palette(["#d4d4d4", "#a8a8a8", "#7c7c7c", "#c7d6ea", "#8eaad0", "#e08a3c"])))
+    palette = dict(zip(FIGURE_MODELS, sns.color_palette(PALETTE)))
     n_cols, n_rows = 8, len(DATASETS) // 8
     fig = plt.figure(figsize=(7.0, 4.6))
-    outer = fig.add_gridspec(n_rows, n_cols, hspace=0.16, wspace=0.55)
+    outer = fig.add_gridspec(n_rows, n_cols, hspace=0.09, wspace=0.22)
     by = {(r["dataset"], r["model"]): r for r in rows}
     models = list(FIGURE_MODELS)
     limits = {"latency_tflm": BUDGET_MS, "ram_tflm": arena_capacity_kb()}
     for i, ds in enumerate(DATASETS):
-        inner = outer[i // n_cols, i % n_cols].subgridspec(len(METRICS), 1, hspace=0.12)
+        inner = outer[i // n_cols, i % n_cols].subgridspec(len(METRICS), 1, hspace=0.08)
         for j, (key, label) in enumerate(METRICS):
             ax = fig.add_subplot(inner[j])
             values = [by[(ds.id, m)][key] for m in models]
@@ -192,13 +196,19 @@ def plot(rows: list[dict], out: Path) -> None:
             low = min(finite) / 4 if log else 0
             if log:
                 ax.set_yscale("log")
+
+            def value_text(v: float) -> str:
+                return f"{v:.1f}" if key == "f1" else human(v)
+
+            # Best per panel (highest macro-F1, lowest cost), in bold. Ties at the printed precision are all marked.
+            best = value_text(max(finite) if key == "f1" else min(finite)) if finite else None
             for x, (m, v, e) in enumerate(zip(models, values, errors)):
                 if np.isfinite(v):
-                    ax.bar(x, v, width=0.75, color=palette[m], edgecolor="black", linewidth=0.3,
+                    is_best = value_text(v) == best
+                    ax.bar(x, v, width=0.75, color=palette[m], edgecolor="black", linewidth=0.9 if is_best else 0.3,
                            yerr=e if np.isfinite(e) else None, error_kw={"elinewidth": 0.4, "capsize": 0})
-                    text = f"{v:.1f}" if key == "f1" else human(v)
-                    ax.text(x, low * 1.3 if log else (v * 0.04 if key != "f1" else 2), text, rotation=90, ha="center", va="bottom",
-                            fontsize=3.6)
+                    ax.text(x, low * 1.3 if log else (v * 0.04 if key != "f1" else 2), value_text(v), rotation=90, ha="center",
+                            va="bottom", fontsize=3.6, fontweight="bold" if is_best else "normal")
                 else:
                     note = "pending" if key == "f1" else by[(ds.id, m)]["tflm_status"]
                     ax.text(x, low * 1.3 if log else top * 0.05, note, rotation=90, ha="center",
@@ -221,9 +231,11 @@ def plot(rows: list[dict], out: Path) -> None:
                 ax.set_title(ds.name, fontsize=5.6, pad=2)
     handles = [matplotlib.patches.Patch(facecolor=palette[m], edgecolor="black", linewidth=0.3, label=FIGURE_MODELS[m])
                for m in models]
-    fig.legend(handles=handles, loc="lower center", ncol=len(models), frameon=False, fontsize=6,
-               bbox_to_anchor=(0.5, -0.005))
-    fig.subplots_adjust(left=0.06, right=0.995, top=0.965, bottom=0.05)
+    cols = (len(models) + 1) // 2  # two rows, read left to right (matplotlib fills column by column)
+    handles = [handles[r * cols + c] for c in range(cols) for r in range(2) if r * cols + c < len(handles)]
+    fig.legend(handles=handles, loc="lower center", ncol=cols, frameon=False, fontsize=6,
+               bbox_to_anchor=(0.5, -0.005), columnspacing=1.2, handlelength=1.4)
+    fig.subplots_adjust(left=0.045, right=0.997, top=0.968, bottom=0.075)
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out)
     plt.close(fig)
@@ -329,7 +341,7 @@ def pareto(rows: list[dict], reference: str, out: Path) -> dict[str, list[str]]:
     Large markers: geometric mean of the cost ratio and mean F1 difference over those datasets. Dotted: Pareto front of
     the large markers. Returns the front members per cost."""
     stats = relative(rows, reference)
-    palette = dict(zip(FIGURE_MODELS, sns.color_palette(["#d4d4d4", "#a8a8a8", "#7c7c7c", "#c7d6ea", "#8eaad0", "#e08a3c"])))
+    palette = dict(zip(FIGURE_MODELS, sns.color_palette(PALETTE)))
     sns.set_theme(style="ticks", context="paper", font_scale=0.62)
     fig, axes = plt.subplots(1, 2, figsize=(3.4, 1.75), sharey=True)
     fronts = {}
@@ -365,7 +377,7 @@ def pareto(rows: list[dict], reference: str, out: Path) -> dict[str, list[str]]:
     shown = [m for m in FIGURE_MODELS if stats[m]["latency_tflm/points"] or stats[m]["ram_tflm/points"]]
     handles = [matplotlib.lines.Line2D([], [], marker="D", linestyle="", markersize=3.5, markerfacecolor=palette[m],
                                        markeredgecolor="black", markeredgewidth=0.3, label=FIGURE_MODELS[m]) for m in shown]
-    fig.legend(handles=handles, loc="upper center", ncol=len(shown), frameon=False, fontsize=5.5,
+    fig.legend(handles=handles, loc="upper center", ncol=min(len(shown), 4), frameon=False, fontsize=5.5,
                bbox_to_anchor=(0.5, 1.0), handletextpad=0.2, columnspacing=0.8)
     fig.subplots_adjust(left=0.13, right=0.98, top=0.88, bottom=0.2, wspace=0.12)
     fig.savefig(out)
@@ -404,8 +416,12 @@ def table(rows: list[dict], comparisons: dict, baseline: str, out: Path) -> None
     if done:
         mean = lambda m: np.mean([by[(d, m)]["f1"] for d in done])  # noqa: E731
         wins = sum(by[(d, other)]["f1"] > by[(d, baseline)]["f1"] for d in done)
+        mb, mo = f"{mean(baseline):.1f}", f"{mean(other):.1f}"
+        top = max(mean(baseline), mean(other))
+        mb = f"\\textbf{{{mb}}}" if mean(baseline) == top else mb
+        mo = f"\\textbf{{{mo}}}" if mean(other) == top else mo
         lines += ["\\midrule",
-                  f"Mean ({len(done)} of {len(DATASETS)}) & {mean(baseline):.1f} & {mean(other):.1f} & "
+                  f"Mean ({len(done)} of {len(DATASETS)}) & {mb} & {mo} & "
                   f"${mean(other) - mean(baseline):+.1f}$ & \\multicolumn{{2}}{{l}}{{{wins} win{'' if wins == 1 else 's'}, "
                   f"{len(done) - wins} loss{'' if len(done) - wins == 1 else 'es'}}} \\\\"]
     lines += ["\\bottomrule", "\\end{tabular}"]
@@ -510,7 +526,8 @@ def variables(rows: list[dict], comparisons: dict, baseline: str, fronts: dict[s
     # Summary table and Pareto figure: geometric means relative to MicroHAR (REFERENCE), front members. gm/mh/... is
     # MicroHAR relative to LITEWAY-Light, the inverse of gm/lw/... (same datasets, so exact).
     rel = relative(rows, REFERENCE)
-    tags = {"liteway-light": "lw", "liteway": "lwfull", "tinierhar": "tinier", "cnn-har": "cnn"}
+    tags = {"liteway-light": "lw", "liteway": "lwfull", "tinierhar": "tinier", "cnn-har": "cnn", "tinyhar": "tiny",
+            "mlp-har": "mlp"}
     ratio_text = lambda x: f"{x:.2f}" if x < 10 else f"{x:.0f}"  # noqa: E731
     for m, tag in tags.items():
         for key, name in (("params", "params"), ("macs", "macs"), ("latency_tflm", "latency"), ("ram_tflm", "ram"),

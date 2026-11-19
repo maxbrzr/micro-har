@@ -20,6 +20,10 @@ nano-har-train = "nano_har.cli:main"
 nano-har-eval = "nano_har.evaluate:main"
 
 [dependency-groups]
+cluster = [
+    "hydra-core>=1.3.2",
+    "hydra-submitit-launcher>=1.2.0",
+]
 dev = [
     "pytest>=8",
 ]

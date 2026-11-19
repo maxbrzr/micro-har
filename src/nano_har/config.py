@@ -31,7 +31,8 @@ class NanoHARConfig:
     map_mixing: bool = False   # ablation: after per-map fusion, mix the maps within each virtual sensor
     mean_pool: bool = False    # ablation: concatenate the mean over time to the global max
     sensor_dropout: float = 0.0  # ablation: randomly remove whole sensors going into fusion, during training
-    view_pool: str = "max"     # multi_scale pooling: "max" (both views), "mixed" (short max, long mean), "mean"
+    view_pool: str = "max"     # multi_scale pooling: "max" (both views), "mixed" (short max, long mean), "mean",
+    #   "attention" (short max, long view weighted by a softmax over time, as LITEWAY's attention pooling)
     dropout_site: str = "fusion"  # where dropout acts: "fusion" (encoder output) or "pooled" (classifier input)
     fusion_scale: float = 1.0  # multiplies the automatic number of fused features (and its cap)
     max_fused: float = MAX_FUSED_FEATURES  # cap on fused features per view; 32 (proposed) gives r <= 4, which
@@ -62,8 +63,8 @@ class NanoHARConfig:
             raise ValueError("n_mix must be >= 1 (the first mixing block does the third stride)")
         if self.n_strides != 0 and self.n_strides < MIN_EXPLICIT_STRIDES:
             raise ValueError(f"n_strides must be 0 (automatic) or >= {MIN_EXPLICIT_STRIDES}")
-        if self.view_pool not in ("max", "mixed", "mean"):
-            raise ValueError("view_pool must be max, mixed, or mean")
+        if self.view_pool not in ("max", "mixed", "mean", "attention"):
+            raise ValueError("view_pool must be max, mixed, mean, or attention")
         if self.view_pool != "max" and not self.multi_scale:
             raise ValueError("view_pool applies to the two multi_scale views; use mean_pool without multi_scale")
         if self.early_short and not self.multi_scale:

@@ -18,7 +18,8 @@ Dropout (0.3 by default) is applied to the encoder's output on its way into bloc
 `mean_pool=True` adds the mean over time to block 5, and `sensor_dropout` removes whole sensors during training.
 `multi_scale=True` (with n_mix >= 2) fuses and pools the views before and after the extra blocks, side by side.
 `attention_pool=True` replaces block 5 with attention over time, for the ablation.
-`view_pool` pools the multi_scale views by max ("max"), max and mean ("mixed": short max, long mean), or mean.
+`view_pool` pools the multi_scale views by max ("max"), max and mean ("mixed": short max, long mean), mean, or
+max and attention ("attention": short max, long view weighted by a learned softmax over time, as in LITEWAY).
 `dropout_site="pooled"` moves dropout from the fusion input to the classifier input.
 `fusion_scale` multiplies the automatic number of fused features (r follows).
 `dilate=True` gives the extra mixing blocks dilations 2, 4, ..., so n_strides=2 keeps a long receptive field.
@@ -89,6 +90,8 @@ class NanoHAR(nn.Module):
             # Fusion weights are shared by both views, but each view needs its own BatchNorm statistics:
             # the views differ in scale, and one shared running average would fit neither at test time.
             self.long_bn = nn.BatchNorm2d(c2 * cfg.virtual_sensors)
+            if cfg.view_pool == "attention":
+                self.long_attention = AttentionPool(c2 * cfg.virtual_sensors)
         n_pooled = c2 * cfg.virtual_sensors * (2 if cfg.mean_pool or cfg.multi_scale else 1)
         if cfg.head_hidden and cfg.head_residual:
             self.classifier = ResidualHead(n_pooled, cfg.head_hidden, n_classes)
@@ -117,7 +120,10 @@ class NanoHAR(nn.Module):
             long_fused = self.long_bn(self.fusion.project(prepare(h)))
             pool = self.config.view_pool
             short_view = short_fused.mean(dim=2) if pool == "mean" else short_fused.amax(dim=2)
-            long_view = long_fused.amax(dim=2) if pool == "max" else long_fused.mean(dim=2)
+            if pool == "attention":
+                long_view = self.long_attention(long_fused)
+            else:
+                long_view = long_fused.amax(dim=2) if pool == "max" else long_fused.mean(dim=2)
             pooled = torch.cat([short_view, long_view], dim=1).flatten(1)
             return self.dropout(pooled) if self.pooled_dropout else pooled
         h = self.encoder(x)

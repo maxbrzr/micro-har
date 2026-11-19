@@ -114,6 +114,11 @@ def validation(v: dict[str, str]) -> None:
 TFLM = Path(__file__).parent / "tflm_results"
 
 
+def listing(items: list[str]) -> str:
+    """"A", "A and B", "A, B, and C" (serial comma)."""
+    return " and ".join(items) if len(items) < 3 else ", ".join(items[:-1]) + ", and " + items[-1]
+
+
 def tflm(v: dict[str, str]) -> None:
     """Full TFLite Micro deployments (mcu/tflm/run.py with HARena's pipeline: int8, -Os, 128 MHz), all datasets.
 
@@ -163,13 +168,14 @@ def tflm(v: dict[str, str]) -> None:
     ar = {d: arena["mh"][d] / arena["lw"][d] for d in arena["mh"]}
     v["mcu/tflm/arena/ratio/min"], v["mcu/tflm/arena/ratio/max"] = fmt(min(ar.values()), 2), fmt(max(ar.values()), 2)
     v["mcu/tflm/flash/smaller/n"] = str(sum(flash["mh"][d] < flash["lw"][d] for d in flash["mh"]))
-    v["mcu/tflm/flash/larger/names"] = " and ".join(names[d] for d in flash["mh"] if flash["mh"][d] >= flash["lw"][d])
+    v["mcu/tflm/flash/larger/names"] = listing([names[d] for d in flash["mh"] if flash["mh"][d] >= flash["lw"][d]])
     budget = 1500.0  # half of a 3 s window (50 % overlap), Sec. 5.4
     late = [names[d] for d in ms["lw"] if ms["lw"][d] > budget]
     v["mcu/tflm/lw/late"] = ", ".join(late) or "none"
     v["mcu/tflm/mh/late/n"] = str(sum(x > budget for x in ms["mh"].values()))
     # The other neural baselines: on how many datasets they fit the board (RAM and flash) and meet the budget.
-    for tag, model in (("lwfull", "liteway"), ("cnn", "cnn-har"), ("tinier", "tinierhar")):
+    for tag, model in (("lwfull", "liteway"), ("cnn", "cnn-har"), ("tinier", "tinierhar"), ("tiny", "tinyhar"),
+                       ("mlp", "mlp-har")):
         res = {d.id: load(model, d.id) for d in ALL}
         ok = {d: r for d, r in res.items() if r["status"] in ("runs_within_window", "runs_slower_than_window")}
         v[f"mcu/tflm/{tag}/fit/n"] = str(len(ok))
@@ -178,7 +184,7 @@ def tflm(v: dict[str, str]) -> None:
         v[f"mcu/tflm/{tag}/late/n"] = str(len(late_b))
         v[f"mcu/tflm/{tag}/ms/min"] = fmt(min(r["mean_ms"] for r in ok.values()), 0)
         v[f"mcu/tflm/{tag}/ms/max"] = fmt(max(r["mean_ms"] for r in ok.values()), 0)
-    v["mcu/tflm/lwfull/late"] = " and ".join(names[d] for d in ms["mh"] if load("liteway", d)["mean_ms"] > budget)
+    v["mcu/tflm/lwfull/late"] = listing([names[d] for d in ms["mh"] if load("liteway", d)["mean_ms"] > budget])
     v["mcu/tflm/lw/late/n"] = str(len(late))
 
     # Deployment layout against the direct export of the same trained MicroHAR, as full TFLM deployments.
@@ -199,7 +205,7 @@ def memory(v: dict[str, str]) -> None:
 
     from nano_har.benchmark import DATASETS as ALL
     channels = {d.id: d.C for d in ALL}
-    rows = [r for r in rows_of(TFLM / "main" / "peak_tensors.csv") if r["arena_bytes"]]
+    rows = [r for r in rows_of(TFLM / "main" / "peak_tensors.csv") if r["arena_bytes"] and r["dataset"] in channels]
     by = {(r["model"], r["dataset"]): r for r in rows}
     kb = lambda b: fmt(b / 1024, 1)  # noqa: E731
     for tag, model in (("mh", "micro-har"), ("lw", "liteway-light"), ("lwfull", "liteway"), ("tinier", "tinierhar"),
@@ -246,7 +252,7 @@ def deployment_table(paper_dir: Path) -> None:
     from nano_har.benchmark import DATASETS as ALL
     exp = TFLM / "main" / "experiments"
     models = [("micro-har", "MicroHAR"), ("liteway-light", "LITEWAY-Light"), ("liteway", "LITEWAY"),
-              ("tinierhar", "TinierHAR"), ("cnn-har", "CNN-HAR")]
+              ("tinierhar", "TinierHAR"), ("tinyhar", "TinyHAR"), ("mlp-har", "MLP-HAR"), ("cnn-har", "CNN-HAR")]
     num = lambda x: fmt(x, 0) if x >= 100 else fmt(x, 1)  # noqa: E731
     lines = []
     for ds in sorted(ALL, key=lambda d: (d.C, d.T)):

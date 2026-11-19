@@ -7,9 +7,11 @@ from dataclasses import replace
 import torch.nn as nn
 
 from .config import NanoHARConfig, micro_har_config
-from .baselines import CNNHAR, LITEWAYClassifier, LITEWAYLightClassifier, RandomForestHAR, TinierHARClassifier
+from .baselines import (CNNHAR, LITEWAYClassifier, LITEWAYLightClassifier, MLPHARClassifier, RandomForestHAR,
+                        TinierHARClassifier, TinyHARClassifier)
 from .micro_har import MicroHAR
 from .model import NanoHAR
+from .model_king import NanoHARv16
 
 # Each builder takes (n_timesteps, n_channels, n_classes).
 MODELS: dict[str, Callable[[int, int, int], nn.Module]] = {
@@ -17,9 +19,12 @@ MODELS: dict[str, Callable[[int, int, int], nn.Module]] = {
     "liteway-light": lambda T, D, C: LITEWAYLightClassifier(D, C, T),
     "liteway": lambda T, D, C: LITEWAYClassifier(D, C, T),
     "tinierhar": lambda T, D, C: TinierHARClassifier(D, C, T),
+    "tinyhar": lambda T, D, C: TinyHARClassifier(D, C, T),
+    "mlp-har": lambda T, D, C: MLPHARClassifier(D, C, T),
     "random-forest": lambda T, D, C: RandomForestHAR(D, C, T),  # fitted, not trained (train.py)
     "nano-har": lambda T, D, C: NanoHAR(D, C, T),
     "micro-har": lambda T, D, C: MicroHAR(D, C, T),
+    "king": lambda T, D, C: NanoHARv16(D, C, T),  # v16 from the architecture search (model_king.py)
 }
 CONFIGURABLE = {"nano-har": NanoHAR, "micro-har": MicroHAR}
 

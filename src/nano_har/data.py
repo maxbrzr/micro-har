@@ -15,7 +15,13 @@ from whar_datasets import (
     WHARDatasetID,
     get_dataset_cfg,
 )
+from whar_datasets.processing.steps import extracting_step as _extracting_step
 from whar_datasets.utils.types import NormType
+
+# On ExFAT disks macOS writes "._name" sidecar files for extended attributes. whar-datasets treats "._x.rar" as a
+# second archive (the suffix matches) and unrar fails on it, so leave those files out of the archive search.
+_find_archives = _extracting_step.find_archives
+_extracting_step.find_archives = lambda root: [p for p in _find_archives(root) if not p.name.startswith("._")]
 
 
 def _window_subjects(indices, window_df: pd.DataFrame, session_df: pd.DataFrame) -> np.ndarray:

@@ -151,6 +151,11 @@ uv run nano-har-eval --dataset hapt --seeds 0,1,2 --models liteway-light cnn-har
 
 The first model is the baseline unless `--baseline` says otherwise.
 
+## Training on the cluster
+
+Sweeps of models x datasets x seeds can run as Slurm array jobs on HAICORE (Hydra + submitit, optional dependency
+group `cluster`). The runs have the same format as local ones. See [cluster/README.md](cluster/README.md).
+
 ## Configuration and planned ablations
 
 A component stays only if removing it costs more than seed-to-seed noise in pooled macro-F1.

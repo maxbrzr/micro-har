@@ -65,3 +65,46 @@ class RandomForestHAR(nn.Module):
     @property
     def n_nodes(self) -> int:
         return sum(tree.tree_.node_count for tree in self.forest.estimators_)
+
+    def get_extra_state(self) -> dict[str, torch.Tensor]:
+        """The fitted trees as flat node arrays, so a run's checkpoint holds the forest for the MCU export."""
+        return flat_forest(self.forest) if hasattr(self.forest, "estimators_") else {}
+
+    def set_extra_state(self, state: dict[str, torch.Tensor]) -> None:
+        self.flat = state  # read by predict_flat and the MCU export; the sklearn object is not rebuilt
+
+
+def flat_forest(forest) -> dict[str, torch.Tensor]:
+    """All trees in one set of node arrays with tree-local child indices (-1 at leaves), as the device stores them.
+
+    roots: first node of each tree. feature/threshold: the split (feature -2 at leaves). value: class probabilities
+    of each node over `classes` (the labels seen in training), averaged over trees for the prediction.
+    """
+    roots, feature, threshold, left, right, value, count = [], [], [], [], [], [], 0
+    for tree in forest.estimators_:
+        t = tree.tree_
+        roots.append(count)
+        feature.append(t.feature); threshold.append(t.threshold)
+        left.append(t.children_left); right.append(t.children_right)
+        v = t.value[:, 0, :]
+        value.append(v / np.clip(v.sum(1, keepdims=True), 1e-12, None))
+        count += t.node_count
+    cat = lambda xs, dtype: torch.as_tensor(np.concatenate(xs).astype(dtype))  # noqa: E731
+    return {"roots": torch.as_tensor(np.asarray(roots, dtype=np.int32)), "feature": cat(feature, np.int32),
+            "threshold": cat(threshold, np.float32), "left": cat(left, np.int32), "right": cat(right, np.int32),
+            "value": cat(value, np.float32), "classes": torch.as_tensor(forest.classes_.astype(np.int64))}
+
+
+def predict_flat(flat: dict[str, torch.Tensor], features: np.ndarray) -> np.ndarray:
+    """Reference for the device: walk every tree on float32 features, average the leaf probabilities, take argmax."""
+    roots, feat, thr = flat["roots"].numpy(), flat["feature"].numpy(), flat["threshold"].numpy()
+    left, right, value = flat["left"].numpy(), flat["right"].numpy(), flat["value"].numpy()
+    x = np.asarray(features, dtype=np.float32)
+    out = np.zeros((len(x), value.shape[1]))
+    for i, row in enumerate(x):
+        for root in roots:
+            node = 0
+            while left[root + node] >= 0:
+                node = left[root + node] if row[feat[root + node]] <= thr[root + node] else right[root + node]
+            out[i] += value[root + node]
+    return flat["classes"].numpy()[out.argmax(1)]

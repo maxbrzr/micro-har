@@ -18,6 +18,14 @@ Stopped 2026-11-18: `micro-har+fine_blocks=1` screen (interim in findings 9.3, w
 Running: `micro-har+head_hidden=16` screen on UCI-HAR, HuGaDB, UP-Fall, DSADS, PAMAP2, MotionSense (findings 9.4).
 Architecture numbers (Section 4) come from `uv run python scripts/paper_arch.py --paper-dir ../NanoHAR`.
 
+## Later: dropout placement and map mixing (2026-11-19, findings 12, 13)
+
+- Screen `micro-har+dropout_site=pooled,dropout=0.15` and `micro-har+map_mixing=true,dropout_site=pooled,dropout=0.15`
+  on HAPT, UCI-HAR, UP-Fall, DSADS, PAMAP2, 3 seeds (dry-run checked 2026-11-19, 30 runs, one terminal):
+  `uv run python scripts/run_paper_datasets.py --keep --datasets-dir "/Volumes/Samsung SSD/nano-har/datasets" --only hapt uci_har up_fall dsads pamap2 --models "micro-har+map_mixing=true,dropout_site=pooled,dropout=0.15" "micro-har+dropout_site=pooled,dropout=0.15"`
+- If map mixing helps: decide the TFLM export (r split 1x1 convs vs folding into a dense 1 x D conv) and measure it.
+- BatchNorm recalibration was tested and not adopted (findings 13.2).
+
 ## Next architecture: MicroHAR
 
 MicroHAR (`micro-har`: no stem shortcuts, linear stem 1, r = 2 / 4 / 8) and the ablation plan:
@@ -92,3 +100,14 @@ for the paper's ablation and discussion sections.
 ## Open
 
 - Measure NanoHAR MCU latency (shown as n/a in the results figure).
+
+## Random forest on the MCU (findings 11.3)
+
+Pipeline ready (`mcu/forest`). Needs one fitted forest per paper dataset (fold 0): from `random-forest` runs trained
+after 2026-11-19 (they save the trees), then per dataset `gen_forest.py --run ... --fold 0`, build `mcu/forest`,
+flash, capture the `F,` line. Then add the forest's latency/RAM/flash to the paper (replace the n/a and the TODO in 6.1).
+
+## Cluster (2026-11-19)
+
+Baseline runs can move to HAICORE: `cluster/README.md` (Hydra + submitit, one Slurm task per dataset that trains all
+models and seeds, same run folders as local). Not tried on the cluster yet: partition, account and MIG gres follow HARena's configs.

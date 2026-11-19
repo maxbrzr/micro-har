@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 dist/
 build/
+build_forest/
 *.egg-info/
 .DS_Store
 datasets/
@@ -15,3 +16,4 @@ logs/
 .vscode/
 runs_old/
 mcu/tflm_results/
+hydra/

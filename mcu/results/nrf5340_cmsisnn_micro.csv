@@ -463,3 +463,87 @@ microhar_unfold,pamap2,pool short,pool,REDUCEMAX,0,137405,137405
 microhar_unfold,pamap2,fusion long 1xD mult8,fusion,DW,63232,339612,339612
 microhar_unfold,pamap2,pool long,pool,REDUCEMAX,0,137405,137405
 microhar_unfold,pamap2,classifier,head,FC,1664,5382,5382
+microhar,hhar,stem1 dw k5 /2 mult4,stems,DW,9000,297586,297586
+microhar,hhar,stem2 dw k5 /2,stems,DW,4560,138431,138431
+microhar,hhar,stem2 pw 1x1,stems,CONV,7296,125652,125652
+microhar,hhar,strided0 dw k5 /2,blocks,DW,4560,123589,123589
+microhar,hhar,strided0 pw 1x1,blocks,CONV,7296,70442,70442
+microhar,hhar,extra0 dw k5,blocks,DW,4560,124531,124531
+microhar,hhar,extra0 pw 1x1,blocks,CONV,7296,70414,70414
+microhar,hhar,extra1 dw k5,blocks,DW,4560,124531,124531
+microhar,hhar,extra1 pw 1x1,blocks,CONV,7296,70413,70413
+microhar,hhar,fusion short 1xD mult4,fusion,DW,3648,78789,78789
+microhar,hhar,pool short,pool,MAXPOOL,0,6195,6195
+microhar,hhar,fusion long 1xD mult4,fusion,DW,3648,78817,78817
+microhar,hhar,pool long,pool,MAXPOOL,0,6195,6195
+microhar,hhar,classifier,head,FC,384,1941,1941
+microhar_unfold,hhar,stem1 conv k5 /2,stems,CONV,9000,535074,535074
+microhar_unfold,hhar,stem2 dw k5 /2,stems,DW,4560,272385,272385
+microhar_unfold,hhar,stem2 pw 1x1,stems,CONV,7296,125656,125656
+microhar_unfold,hhar,strided0 dw k5 /2,blocks,DW,4560,190075,190075
+microhar_unfold,hhar,strided0 pw 1x1,blocks,CONV,7296,70414,70414
+microhar_unfold,hhar,extra0 dw k5,blocks,DW,4560,189512,189513
+microhar_unfold,hhar,extra0 pw 1x1,blocks,CONV,7296,70410,70410
+microhar_unfold,hhar,extra1 dw k5,blocks,DW,4560,189511,189511
+microhar_unfold,hhar,extra1 pw 1x1,blocks,CONV,7296,70410,70410
+microhar_unfold,hhar,fusion short 1xD mult4,fusion,DW,3648,78784,78784
+microhar_unfold,hhar,pool short,pool,REDUCEMAX,0,69116,69116
+microhar_unfold,hhar,fusion long 1xD mult4,fusion,DW,3648,78784,78784
+microhar_unfold,hhar,pool long,pool,REDUCEMAX,0,69116,69116
+microhar_unfold,hhar,classifier,head,FC,384,1937,1937
+microhar,wear,stem1 dw k5 /2 mult4,stems,DW,18000,580566,580566
+microhar,wear,stem2 dw k5 /2,stems,DW,9120,245747,245747
+microhar,wear,stem2 pw 1x1,stems,CONV,14592,249702,249702
+microhar,wear,strided0 dw k5 /2,blocks,DW,9120,231315,231315
+microhar,wear,strided0 pw 1x1,blocks,CONV,14592,139023,139023
+microhar,wear,extra0 dw k5,blocks,DW,9120,233531,233531
+microhar,wear,extra0 pw 1x1,blocks,CONV,14592,139024,139024
+microhar,wear,extra1 dw k5,blocks,DW,9120,233531,233531
+microhar,wear,extra1 pw 1x1,blocks,CONV,14592,139026,139026
+microhar,wear,fusion short 1xD mult4,fusion,DW,7296,92464,92464
+microhar,wear,pool short,pool,MAXPOOL,0,6195,6195
+microhar,wear,fusion long 1xD mult4,fusion,DW,7296,92464,92464
+microhar,wear,pool long,pool,MAXPOOL,0,6195,6195
+microhar,wear,classifier,head,FC,1152,4618,4618
+microhar_unfold,wear,stem1 conv k5 /2,stems,CONV,18000,1063749,1063749
+microhar_unfold,wear,stem2 dw k5 /2,stems,DW,9120,540442,540442
+microhar_unfold,wear,stem2 pw 1x1,stems,CONV,14592,249707,249707
+microhar_unfold,wear,strided0 dw k5 /2,blocks,DW,9120,377615,377615
+microhar_unfold,wear,strided0 pw 1x1,blocks,CONV,14592,139026,139026
+microhar_unfold,wear,extra0 dw k5,blocks,DW,9120,376483,376483
+microhar_unfold,wear,extra0 pw 1x1,blocks,CONV,14592,139059,139059
+microhar_unfold,wear,extra1 dw k5,blocks,DW,9120,376488,376488
+microhar_unfold,wear,extra1 pw 1x1,blocks,CONV,14592,139026,139026
+microhar_unfold,wear,fusion short 1xD mult4,fusion,DW,7296,92464,92464
+microhar_unfold,wear,pool short,pool,REDUCEMAX,0,69116,69116
+microhar_unfold,wear,fusion long 1xD mult4,fusion,DW,7296,92464,92464
+microhar_unfold,wear,pool long,pool,REDUCEMAX,0,69120,69120
+microhar_unfold,wear,classifier,head,FC,1152,4657,4657
+microhar,sad,stem1 dw k5 /2 mult4,stems,DW,90000,2844391,2844391
+microhar,sad,stem2 dw k5 /2,stems,DW,45600,1106727,1106727
+microhar,sad,stem2 pw 1x1,stems,CONV,72960,1241896,1241896
+microhar,sad,strided0 dw k5 /2,blocks,DW,45600,1095471,1095471
+microhar,sad,strided0 pw 1x1,blocks,CONV,72960,688041,688041
+microhar,sad,extra0 dw k5,blocks,DW,45600,1105501,1105501
+microhar,sad,extra0 pw 1x1,blocks,CONV,72960,688038,688038
+microhar,sad,extra1 dw k5,blocks,DW,45600,1105501,1105501
+microhar,sad,extra1 pw 1x1,blocks,CONV,72960,688038,688038
+microhar,sad,fusion short 1xD mult8,fusion,DW,72960,383396,383396
+microhar,sad,pool short,pool,MAXPOOL,0,10711,10711
+microhar,sad,fusion long 1xD mult8,fusion,DW,72960,383396,383396
+microhar,sad,pool long,pool,MAXPOOL,0,10707,10707
+microhar,sad,classifier,head,FC,896,3230,3230
+microhar_unfold,sad,stem1 conv k5 /2,stems,CONV,90000,5293184,5293197
+microhar_unfold,sad,stem2 dw k5 /2,stems,DW,45600,2687333,2687333
+microhar_unfold,sad,stem2 pw 1x1,stems,CONV,72960,1241896,1241896
+microhar_unfold,sad,strided0 dw k5 /2,blocks,DW,45600,1880171,1880171
+microhar_unfold,sad,strided0 pw 1x1,blocks,CONV,72960,688038,688038
+microhar_unfold,sad,extra0 dw k5,blocks,DW,45600,1872259,1872259
+microhar_unfold,sad,extra0 pw 1x1,blocks,CONV,72960,688038,688038
+microhar_unfold,sad,extra1 dw k5,blocks,DW,45600,1872259,1872259
+microhar_unfold,sad,extra1 pw 1x1,blocks,CONV,72960,688038,688038
+microhar_unfold,sad,fusion short 1xD mult8,fusion,DW,72960,383392,383392
+microhar_unfold,sad,pool short,pool,REDUCEMAX,0,137404,137404
+microhar_unfold,sad,fusion long 1xD mult8,fusion,DW,72960,383395,383395
+microhar_unfold,sad,pool long,pool,REDUCEMAX,0,137404,137404
+microhar_unfold,sad,classifier,head,FC,896,3228,3228
