@@ -16,5 +16,5 @@ logs/
 .vscode/
 runs_old/
 mcu/tflm_results/
-hydra/
+/hydra/
 .env
