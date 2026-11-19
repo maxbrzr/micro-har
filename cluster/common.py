@@ -4,7 +4,7 @@ whar-datasets caches its work on disk. Download, parsing and windowing do not de
 sample caches do (the folds come from the seed). Two tasks that build the same cache at the same time can corrupt
 it, so each build runs under an exclusive file lock: one lock per dataset for the preprocessing, one per dataset
 and seed for the fold caches. Training itself runs outside the locks, so tasks on the same data still train in
-parallel. Locks are `flock` on files next to the data, which works on the shared file systems of HAICORE.
+parallel. Locks are `flock` on files next to the data, which works on the shared file systems of HAICORE and bwUniCluster.
 """
 from __future__ import annotations
 
@@ -15,9 +15,58 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+import socket
+
 import torch
+import yaml
+from omegaconf import OmegaConf
 
 from nano_har.data import WharData
+
+ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+
+
+def load_env(path: Path = ENV_FILE) -> None:
+    """Read KEY=VALUE lines from the repository's .env (if there is one) into the environment, before Hydra builds
+    the config (paths.root reads NANO_HAR_ROOT, the launchers NANO_HAR_CLUSTER). Variables already set in the shell
+    win. Blank lines and # comments are skipped, `export ` prefixes and surrounding quotes are allowed."""
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.removeprefix("export ").split("=", 1)
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+            value = value[1:-1]
+        os.environ.setdefault(key.strip(), os.path.expanduser(os.path.expandvars(value)))
+
+
+load_env()
+
+# Host name prefixes of the clusters' login and compute nodes, for when NANO_HAR_CLUSTER is not set.
+HOSTS = {"haic": "haicore", "uc3": "bwuni"}
+
+
+def cluster_name() -> str:
+    name = os.environ.get("NANO_HAR_CLUSTER") or next(
+        (c for prefix, c in HOSTS.items() if socket.gethostname().startswith(prefix)), None)
+    if name is None:
+        raise SystemExit("unknown cluster: set NANO_HAR_CLUSTER to one of the profiles in cluster/clusters.yaml")
+    return name
+
+
+def cluster_setting(launcher: str, key: str):
+    """${cluster:<launcher>,<key>} in the launcher configs: the value from cluster/clusters.yaml for this cluster."""
+    profiles = yaml.safe_load((Path(__file__).parent / "clusters.yaml").read_text())
+    name = cluster_name()
+    if name not in profiles:
+        raise SystemExit(f"NANO_HAR_CLUSTER={name}: no such profile in cluster/clusters.yaml ({', '.join(profiles)})")
+    return profiles[name][launcher][key]
+
+
+OmegaConf.register_new_resolver("cluster", cluster_setting, replace=True)
 
 
 @contextmanager

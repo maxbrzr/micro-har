@@ -1,11 +1,12 @@
 # One task: every model in `models` on `dataset`, for every seed in `seeds` (all folds; finished runs are skipped,
 # unfinished ones resume). Sweep datasets with --multirun dataset=hapt,pamap2,... (one Slurm task per dataset).
 # Locally the basic launcher runs the sweep one after another; on the cluster pick a Slurm launcher:
-#   hydra/launcher=gpu_full (whole GPU, 16 CPUs), gpu_mig (MIG slice, 4 CPUs), cpu (no GPU).
+#   hydra/launcher=gpu (recommended), gpu_alt (other GPU type), cpu (no GPU); what they request on each cluster is in
+#   cluster/clusters.yaml, the cluster is picked by NANO_HAR_CLUSTER (haicore, bwuni) or the host name.
 
 paths:
-  # Root for datasets, runs and Hydra logs. On HAICORE a workspace, e.g.
-  #   export NANO_HAR_ROOT=$(ws_find nano-har)
+  # Root for datasets, runs and Hydra logs, on the shared file system (default: the repository folder). Set
+  # NANO_HAR_ROOT in the repository's .env (see .env.example) or in the shell.
   root: ${oc.env:NANO_HAR_ROOT,.}
   datasets_dir: ${paths.root}/datasets
   runs_dir: ${paths.root}/runs

@@ -153,7 +153,7 @@ The first model is the baseline unless `--baseline` says otherwise.
 
 ## Training on the cluster
 
-Sweeps of models x datasets x seeds can run as Slurm array jobs on HAICORE (Hydra + submitit, optional dependency
+Sweeps of models x datasets x seeds can run as Slurm array jobs on HAICORE or bwUniCluster 3.0 (Hydra + submitit, optional dependency
 group `cluster`). The runs have the same format as local ones. See [cluster/README.md](cluster/README.md).
 
 ## Configuration and planned ablations

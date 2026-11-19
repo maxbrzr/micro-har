@@ -1,4 +1,4 @@
-# Training on the HAICORE cluster
+# Training on a Slurm cluster (HAICORE, bwUniCluster 3.0)
 
 Hydra + submitit, after HARena's setup (`harena-benchmarking/hydra`). One Slurm array task per dataset trains every
 listed model for every listed seed (all folds) through the same `run_experiment` as `nano-har-train`. Per seed the
@@ -9,13 +9,34 @@ read by the paper scripts unchanged.
 - `cluster/train.py` – all models and seeds of one dataset; `--multirun dataset=...` gives one task per dataset.
 - `cluster/prepare.py` – download datasets on the login node (compute nodes have no internet access).
 - `cluster/config/train.yaml`, `prepare.yaml` – paths and training defaults (identical to `nano-har-train`).
-- `cluster/config/hydra/launcher/` – `gpu_full` (recommended: one A100, 38 CPUs, 120 GB, 72 h), `gpu_mig` (one
-  1g.5gb slice), `cpu` (no GPU request; see below).
+- `cluster/config/hydra/launcher/` – `gpu` (recommended), `gpu_alt` (another GPU type, if the first is busy), `cpu`.
+- `cluster/clusters.yaml` – what these launchers request on each cluster.
 
-HAICORE limits that shape the setup ([batch docs](https://www.nhr.kit.edu/userdocs/haicore/batch/)): partition
-`normal`, at most 72 h per job, at most 3 jobs per user at once, 5,000 GPU hours per user and year. Per GPU the
-partition assigns 38 CPUs and 125,400 MB by default, and every job gets a full GPU unless it asks for another one. So
-the launchers run 3 tasks at a time (`array_parallelism: 3`), and each task takes a full GPU with its CPUs and memory.
+## Which cluster
+
+Everything is the same on both clusters except the Slurm request. Set the cluster once per checkout in a `.env` file
+in the repository folder (not committed; `.env.example` lists the variables):
+
+```bash
+cp .env.example .env      # then set NANO_HAR_CLUSTER=haicore or bwuni, and NANO_HAR_ROOT if wanted
+```
+
+The cluster scripts read it before Hydra builds the config; a variable set in the shell wins over the file, e.g.
+`NANO_HAR_CLUSTER=haicore uv run ...` for one submission. Unset, the host name decides (`haic...`: HAICORE, `uc3...`: bwUniCluster). The launchers then request:
+
+| | `gpu` | `gpu_alt` | `cpu` | tasks at once |
+|---|---|---|---|---|
+| `haicore` | `normal`, 1 full A100, 38 CPUs, 120 GB, 72 h | `normal`, 1g.5gb MIG slice, 4 CPUs, 32 GB | `normal` (still gets a GPU) | 3 |
+| `bwuni` | `gpu_h100`, 1 H100, 24 CPUs, 96 GB, 72 h | `gpu_a100_il`, 1 A100, 16 CPUs, 96 GB, 48 h | `cpu`, 16 CPUs, 32 GB | 16 |
+
+- HAICORE ([batch docs](https://www.nhr.kit.edu/userdocs/haicore/batch/)): one partition, at most 3 running jobs per
+  user, 5,000 GPU hours per user and year, every job gets a full GPU unless it asks for another one. Per GPU the
+  partition assigns 38 CPUs and 125,400 MB by default, so `gpu` takes them.
+- bwUniCluster 3.0 ([batch queues](https://wiki.bwhpc.de/e/BwUniCluster3.0/Running_Jobs)): the queue is mandatory,
+  GPU nodes are shared between jobs, at most 1,920 cores per user over all running jobs (16 tasks with 24 CPUs use
+  384). Per H100 the queue assigns 24 CPUs by default, per Ice Lake A100 16.
+- Another cluster: add a profile to `cluster/clusters.yaml` (and its host name prefix to `HOSTS` in
+  `cluster/common.py`, or set `NANO_HAR_CLUSTER`).
 
 Each task first copies its dataset to the node-local SSD (`$TMPDIR`), as HARena's launchers do, and works from
 there: it extracts, parses and windows the download on its own CPUs, builds the fold caches of its seeds, and
@@ -40,10 +61,10 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 uv sync --group cluster
 ```
 
-Datasets, runs and Hydra logs go under `NANO_HAR_ROOT`, by default the repository folder (`~/nano-har/datasets`,
+Datasets, runs and Hydra logs go under `NANO_HAR_ROOT` (set it in `.env`), by default the repository folder (`~/nano-har/datasets`,
 `runs`, `hydra`). It must be on the shared file system, which the compute nodes see (home is; a login node's local
 disk is not), with about 100-200 GB free (`df -h ~`). A workspace works as well and does not count against the home
-quota, but expires: `ws_allocate nano-har 60` and `export NANO_HAR_ROOT=$(ws_find nano-har)`.
+quota, but expires: `ws_allocate nano-har 60`, then `NANO_HAR_ROOT=<path printed by ws_find nano-har>` in `.env`.
 
 Submit from `~/nano-har` with `uv run --group cluster ...`: the Slurm tasks reuse the virtual environment of the
 submitting Python, so the compute nodes need no setup.
@@ -71,7 +92,7 @@ Options:
   which makes whar-datasets preprocess again) and marks them.
 
   ```bash
-  rsync -a --exclude 'samples' "/Volumes/Samsung SSD/nano-har/datasets/" <user>@<haicore login node>:<root>/datasets/
+  rsync -a --exclude 'samples' "/Volumes/Samsung SSD/nano-har/datasets/" <user>@<login node>:<root>/datasets/
   ```
 - `mode=full folds=true seed=<n>` also builds the fold caches of a seed; training then needs
   `stage.fold_caches=true` to copy them, up to 25 GB per dataset (PAMAP2) into every task. Rarely worth it.
@@ -79,23 +100,24 @@ Options:
 ## 3. Train
 
 The baselines of the paper without results yet (the default `models`: CNN-HAR, TinierHAR, LITEWAY, TinyHAR,
-MLP-HAR, random forest) on its 16 datasets, 3 seeds: 16 tasks, one per dataset, 3 running at a time. The largest
-datasets come first, so they do not hold up the end of the sweep.
+MLP-HAR, random forest) on its 16 datasets, 3 seeds: 16 tasks, one per dataset (3 at a time on HAICORE, all 16 on
+bwUniCluster). The largest datasets come first, so they do not hold up the end of the sweep.
 
 ```bash
-uv run --group cluster python cluster/train.py --multirun hydra/launcher=gpu_full \
+uv run --group cluster python cluster/train.py --multirun hydra/launcher=gpu \
     dataset=uma_fall,pamap2,w_har,sad,dsads,mhealth,usc_had,up_fall,motion_sense,wear,uci_har,hhar,hapt,utd_mhad,unimib_shar,wisdm
 ```
 
 - Other models or seeds: `"models=[micro-har,liteway-light]"`, `"seeds=[0]"`. Quote list overrides (zsh reads
   `[...]` as a pattern). Variants need Hydra quotes inside: `"models=[micro-har,'micro-har+map_mixing=true,dropout=0.15']"`.
-- `gpu_full` gives each task 38 CPUs, which the random forest and data loading use. `gpu_mig` takes the same job
-  slot for a 5 GB slice of unknown CPU and memory share; use it only if full GPUs are all busy (`gpu_avail`).
-- A task that hits the 72 h limit is stopped by Slurm: the fold in training is lost, finished folds are kept. Submit
+- The CPUs of `gpu` serve data loading and the random forest. Use `gpu_alt` when the first GPU type is busy
+  (HAICORE: `gpu_avail`, bwUniCluster: `sinfo_t_idle`).
+- A task that hits its time limit is stopped by Slurm: the fold in training is lost, finished folds are kept. Submit
   the same command again and it continues (finished datasets end at once).
-- Every hour of a task counts against the 5,000 GPU hours per year, also while the random forest runs on the CPUs.
+- On HAICORE every hour of a task counts against the 5,000 GPU hours per year, also while the random forest runs on
+  the CPUs.
 - Launcher settings are overrides too: `hydra.launcher.account=<account>`, `hydra.launcher.timeout_min=600`,
-  `hydra.launcher.partition=advanced` (needs extra access).
+  `hydra.launcher.partition=<queue>`.
 - Single folds: `splits='0,1'`. Fresh start: `override=true`.
 - `squeue -u $USER` shows the tasks; logs are in `$NANO_HAR_ROOT/hydra/train-sweeps/<time>/<n>_<dataset>/`.
 - Do not train the same run on the cluster and locally at the same time: both would write the same folder.
@@ -103,6 +125,6 @@ uv run --group cluster python cluster/train.py --multirun hydra/launcher=gpu_ful
 ## 4. Copy the runs back
 
 ```bash
-rsync -a <user>@<haicore login node>:<workspace>/runs/ runs/
+rsync -a <user>@<login node>:<root>/runs/ runs/
 uv run --group plots python scripts/paper_results.py --paper-dir ../NanoHAR
 ```

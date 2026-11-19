@@ -1,0 +1,25 @@
+# Slurm settings per cluster, used by the launchers in cluster/config/hydra/launcher (gpu, gpu_alt, cpu).
+# Pick the cluster with NANO_HAR_CLUSTER=haicore or bwuni, in the repository's .env (see .env.example) or the shell;
+# unset, the login node's host name decides (cluster/common.py).
+# Every value can still be overridden per submission, e.g. hydra.launcher.timeout_min=600.
+#
+#   gpu      the recommended GPU per task
+#   gpu_alt  another GPU type, for when the first one is busy
+#   cpu      no GPU (dataset preparation, the random forest on its own)
+
+haicore:
+  # HAICORE (KIT), https://www.nhr.kit.edu/userdocs/haicore/batch/ (checked 2026-11-20): one partition `normal`,
+  # 72 h, at most 3 running jobs per user, 5,000 GPU hours per user and year; per GPU 38 CPUs and 125,400 MB by
+  # default, and every job gets a full GPU unless it asks for another one (so `cpu` still occupies a GPU there).
+  gpu:     {partition: normal, gres: "gpu:full:1", cpus_per_task: 38, mem_gb: 120, timeout_min: 4320, array_parallelism: 3}
+  gpu_alt: {partition: normal, gres: "gpu:1g.5gb:1", cpus_per_task: 4, mem_gb: 32, timeout_min: 4320, array_parallelism: 3}
+  cpu:     {partition: normal, gres: null, cpus_per_task: 8, mem_gb: 64, timeout_min: 540, array_parallelism: 3}
+
+bwuni:
+  # bwUniCluster 3.0 (KIT), https://wiki.bwhpc.de/e/BwUniCluster3.0/Running_Jobs (checked 2026-11-20): the queue is
+  # mandatory; gpu_h100 (4x H100 94 GB per node, 72 h, per GPU 24 CPUs and 193,300 MB by default), gpu_a100_il
+  # (4x A100 80 GB, 48 h, per GPU 16 CPUs and 127,500 MB), cpu (96 cores, 72 h). At most 1,920 cores per user over
+  # all running jobs, so 16 tasks with 24 CPUs each (384 cores) run at once.
+  gpu:     {partition: gpu_h100, gres: "gpu:1", cpus_per_task: 24, mem_gb: 96, timeout_min: 4320, array_parallelism: 16}
+  gpu_alt: {partition: gpu_a100_il, gres: "gpu:1", cpus_per_task: 16, mem_gb: 96, timeout_min: 2880, array_parallelism: 16}
+  cpu:     {partition: cpu, gres: null, cpus_per_task: 16, mem_gb: 32, timeout_min: 540, array_parallelism: 16}

@@ -1,7 +1,7 @@
 """Hydra entry point: train every listed model on one dataset, for every listed seed, locally or as one Slurm task.
 
     uv run --group cluster python cluster/train.py dataset=hapt models=[micro-har,liteway-light] seeds=[0]
-    uv run --group cluster python cluster/train.py --multirun hydra/launcher=gpu_full \\
+    uv run --group cluster python cluster/train.py --multirun hydra/launcher=gpu \\
         dataset=hapt,pamap2 models=[cnn-har,tinierhar,liteway,tinyhar,mlp-har,random-forest]
 
 One task per dataset: for each seed the dataset is loaded once, and each fold is loaded once and trained with every
