@@ -1,14 +1,14 @@
-# Download and preprocess one dataset (sessions and windows, the same for every seed), on the login node before
-# training. With folds=true also the fold caches of `seed`; by default the training tasks build those on the
-# node-local SSD. Several datasets in a row: --multirun dataset=hapt,pamap2 (basic launcher, one after another).
+# Get one dataset ready for training, on the login node (cluster/prepare.py). Several datasets in a row:
+# --multirun dataset=hapt,pamap2 (basic launcher, one after another).
 
 paths:
   root: ${oc.env:NANO_HAR_ROOT,.}
   datasets_dir: ${paths.root}/datasets
 
 dataset: hapt
-seed: 0
-folds: false            # also build the fold caches of `seed` (only useful with training's stage.fold_caches=true)
+mode: download          # download: only download (the training task preprocesses); full: also preprocess here
+seed: 0                 # full only
+folds: false            # full only: also build the fold caches of `seed` (for training's stage.fold_caches=true)
 train:
   window_time: 3.0
   num_folds: 10

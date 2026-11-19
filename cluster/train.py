@@ -23,7 +23,7 @@ import hydra
 from omegaconf import DictConfig
 
 sys.path.insert(0, str(Path(__file__).parent))
-from common import LockedData, stage, use_slurm_cpus  # noqa: E402
+from common import LockedData, stage, use_slurm_cpus, wait_prepared  # noqa: E402
 
 from nano_har.registry import canonical_model  # noqa: E402
 from nano_har.train import (TrainConfig, parse_splits, resolve_device, run_experiment, run_name,  # noqa: E402
@@ -81,6 +81,7 @@ def main(cfg: DictConfig) -> None:
         if not todo:
             continue
         if datasets_dir is None:
+            wait_prepared(cfg.paths.datasets_dir, dataset, float(cfg.prepare_wait_hours))
             datasets_dir = stage(cfg.paths.datasets_dir, dataset, str(cfg.stage.mode).lower(),
                                  bool(cfg.stage.fold_caches))
         seed_everything(seed)

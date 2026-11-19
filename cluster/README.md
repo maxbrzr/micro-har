@@ -7,7 +7,7 @@ dataset is loaded once, and each fold once for all models. Runs land in the same
 read by the paper scripts unchanged.
 
 - `cluster/train.py` – all models and seeds of one dataset; `--multirun dataset=...` gives one task per dataset.
-- `cluster/prepare.py` – download and preprocess datasets on the login node, before training.
+- `cluster/prepare.py` – download datasets on the login node (compute nodes have no internet access).
 - `cluster/config/train.yaml`, `prepare.yaml` – paths and training defaults (identical to `nano-har-train`).
 - `cluster/config/hydra/launcher/` – `gpu_full` (recommended: one A100, 38 CPUs, 120 GB, 72 h), `gpu_mig` (one
   1g.5gb slice), `cpu` (no GPU request; see below).
@@ -17,10 +17,12 @@ HAICORE limits that shape the setup ([batch docs](https://www.nhr.kit.edu/userdo
 partition assigns 38 CPUs and 125,400 MB by default, and every job gets a full GPU unless it asks for another one. So
 the launchers run 3 tasks at a time (`array_parallelism: 3`), and each task takes a full GPU with its CPUs and memory.
 
-Each task first copies its dataset to the node-local SSD (`$TMPDIR`), as HARena's launchers do, and trains from
-there: the download, the parsed sessions and the windows, but not the fold caches (`samples/`, all seeds, up to
-25 GB), which the task rebuilds locally for its own seeds. `stage.mode=false` reads from the workspace instead,
-`stage.fold_caches=true` also copies the caches (only useful after `cluster/prepare.py folds=true`). The copy keeps file names
+Each task first copies its dataset to the node-local SSD (`$TMPDIR`), as HARena's launchers do, and works from
+there: it extracts, parses and windows the download on its own CPUs, builds the fold caches of its seeds, and
+trains. Each dataset has one task, so this preprocessing runs once per dataset, and nothing heavy runs on the shared
+login node. If the dataset was preprocessed before (`prepare.py mode=full`, or copied from elsewhere), the task copies
+that too, but never the fold caches (`samples/`, all seeds, up to 25 GB). `stage.mode=false` reads from the workspace instead,
+`stage.fold_caches=true` also copies the caches (only useful after `cluster/prepare.py mode=full folds=true`). The copy keeps file names
 and modification times, because whar-datasets fingerprints the extracted files by them.
 
 A finished run is skipped at once and an interrupted one resumes at its next fold, so resubmitting the same sweep
@@ -48,26 +50,31 @@ submitting Python, so the compute nodes need no setup.
 
 ## 2. Datasets (login node)
 
-The login node has internet access: download and preprocess every dataset there once (sessions and windows, the
-same for every seed), one after another. Datasets that are already preprocessed are only checked.
+The login node has internet access, the compute nodes do not. So download every dataset there, one after another;
+only the download runs here, the preprocessing happens in the training tasks. Datasets already downloaded are only
+checked.
 
 ```bash
 uv run --group cluster python cluster/prepare.py --multirun \
     dataset=uma_fall,pamap2,w_har,sad,dsads,mhealth,usc_had,up_fall,motion_sense,wear,uci_har,hhar,hapt,utd_mhad,unimib_shar,wisdm
 ```
 
-The fold caches (per seed) are left to the training tasks: each copies its dataset without them to the node-local
-SSD and builds the caches of its seeds there, once per dataset and seed. Alternatives:
+Each downloaded dataset gets a marker file (`<dataset>/.downloaded`). Training tasks in Slurm wait for it (at most
+`prepare_wait_hours`, 12 h) before they copy their dataset, so step 3 can be started right after this one, in a
+second `tmux` window: with both in the same order (largest first), each task starts as soon as its dataset is
+downloaded. A waiting task already holds its GPU and counts GPU hours; downloads take minutes, so this is short.
 
-- Copy what is already processed on the local SSD instead of downloading (fold caches excluded), then run the
-  command above anyway: rsync may round modification times, which makes whar-datasets extract, parse and window
-  again, better once here than in every task.
+Options:
+
+- `mode=full` also preprocesses on the login node (marker `.prepared`). Useful for datasets copied from the local
+  SSD instead of downloaded, which are already preprocessed: it checks them (rsync may round modification times,
+  which makes whar-datasets preprocess again) and marks them.
 
   ```bash
   rsync -a --exclude 'samples' "/Volumes/Samsung SSD/nano-har/datasets/" <user>@<haicore login node>:<root>/datasets/
   ```
-- `folds=true seed=<n>` builds the fold caches of a seed here as well; training then needs `stage.fold_caches=true`
-  to copy them, which moves up to 25 GB per dataset (PAMAP2) into every task. Rarely worth it.
+- `mode=full folds=true seed=<n>` also builds the fold caches of a seed; training then needs
+  `stage.fold_caches=true` to copy them, up to 25 GB per dataset (PAMAP2) into every task. Rarely worth it.
 
 ## 3. Train
 

@@ -49,6 +49,38 @@ class LockedData:
         return getattr(self._data, name)
 
 
+# Written by cluster/prepare.py when a dataset is ready for training: downloaded (mode=download, the rest of the
+# preprocessing happens in the training task) or downloaded and preprocessed (mode=full).
+MARKERS = {"download": ".downloaded", "full": ".prepared"}
+
+
+def mark_prepared(datasets_dir: str | Path, dataset: str, mode: str) -> None:
+    (Path(datasets_dir) / dataset / MARKERS[mode]).write_text(time.strftime("%Y-%m-%d %H:%M:%S\n"))
+
+
+def wait_prepared(datasets_dir: str | Path, dataset: str, max_hours: float) -> None:
+    """Inside a Slurm job, wait until cluster/prepare.py has finished this dataset (either mode).
+
+    Compute nodes have no internet access, so a task must not start on a dataset that the login node is still
+    downloading; with this, prepare.py and the training sweep can be started at the same time. Outside Slurm nothing
+    is waited for (a local run downloads and preprocesses by itself). Waiting holds the job's GPU, so prepare in the
+    order of the sweep.
+    """
+    if "SLURM_JOB_ID" not in os.environ:
+        return
+    root, minutes = Path(datasets_dir) / dataset, 0
+    marker = root / MARKERS["download"]
+    while not any((root / m).exists() for m in MARKERS.values()):
+        if minutes > max_hours * 60:
+            raise SystemExit(f"{dataset}: not prepared after {max_hours} h; run cluster/prepare.py dataset={dataset}")
+        if minutes % 30 == 0:  # at the start, then every half hour
+            print(f"{dataset}: waiting for cluster/prepare.py ({marker} missing, {minutes} min so far)", flush=True)
+        time.sleep(60)
+        minutes += 1
+    if minutes:
+        print(f"{dataset}: prepared after {minutes} min of waiting", flush=True)
+
+
 def stage(datasets_dir: str | Path, dataset: str, mode: str, fold_caches: bool) -> Path:
     """Copy one dataset to the node-local disk ($TMPDIR) and return the datasets folder to read from there.
 

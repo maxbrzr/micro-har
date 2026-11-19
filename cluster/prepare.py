@@ -1,9 +1,12 @@
-"""Hydra entry point: download and preprocess datasets before training, on the login node (it has internet access).
+"""Hydra entry point: get datasets ready for training, on the login node (it has internet access, compute nodes not).
 
     uv run --group cluster python cluster/prepare.py --multirun dataset=hapt,pamap2
 
-Preprocessing (sessions, windows) is the same for every seed. The fold caches are per seed and are built by the
-training tasks on the node-local SSD; folds=true builds those of `seed` here instead (for stage.fold_caches=true).
+mode=download (default): only download. Extraction, parsing and windowing then run in each dataset's training task,
+on its CPUs and the node-local SSD, once per dataset (one task per dataset), instead of on the shared login node.
+mode=full: also preprocess here (sessions, windows), e.g. to check a dataset copied from elsewhere; folds=true then
+also builds the fold caches of `seed` (only useful with training's stage.fold_caches=true).
+Either way the dataset gets a marker file that training tasks wait for, so both can be started at the same time.
 """
 from __future__ import annotations
 
@@ -14,16 +17,27 @@ import hydra
 from omegaconf import DictConfig
 
 sys.path.insert(0, str(Path(__file__).parent))
-from common import LockedData, use_slurm_cpus  # noqa: E402
+from common import MARKERS, LockedData, locked, mark_prepared, use_slurm_cpus  # noqa: E402
+
+from nano_har.data import download  # noqa: E402
 
 
 @hydra.main(version_base=None, config_path="config", config_name="prepare")
 def main(cfg: DictConfig) -> None:
     use_slurm_cpus()
-    t = cfg.train
-    data = LockedData(str(cfg.dataset), cfg.paths.datasets_dir, float(t.window_time), int(cfg.seed),
+    t, dataset, mode = cfg.train, str(cfg.dataset), str(cfg.mode)
+    if mode not in MARKERS:
+        raise SystemExit(f"mode must be one of {', '.join(MARKERS)}")
+    if mode == "download":
+        with locked(Path(cfg.paths.datasets_dir) / dataset / ".lock-preprocessing"):
+            download(dataset, cfg.paths.datasets_dir, float(t.window_time))
+        mark_prepared(cfg.paths.datasets_dir, dataset, mode)  # training tasks waiting for it start now
+        print(f"{dataset}: downloaded to {cfg.paths.datasets_dir}", flush=True)
+        return
+    data = LockedData(dataset, cfg.paths.datasets_dir, float(t.window_time), int(cfg.seed),
                       int(t.num_folds), float(t.val_fraction))
-    print(f"{cfg.dataset}: downloaded and preprocessed in {cfg.paths.datasets_dir}", flush=True)
+    mark_prepared(cfg.paths.datasets_dir, dataset, mode)
+    print(f"{dataset}: downloaded and preprocessed in {cfg.paths.datasets_dir}", flush=True)
     if not cfg.folds:
         return
     for i, split in enumerate(data.splits):

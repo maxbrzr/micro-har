@@ -19,6 +19,10 @@ splits: null            # folds to run, e.g. '0,1,4-6'; null: all
 override: false         # true: start fresh instead of resuming finished folds
 device: auto            # auto: CUDA if available (MPS on a Mac), else CPU
 
+# In a Slurm job, wait for cluster/prepare.py to mark the dataset as prepared (compute nodes cannot download), at
+# most this long; so preparation and training can be started at the same time.
+prepare_wait_hours: 12
+
 # Copy the dataset to the node-local SSD ($TMPDIR) before training, as HARena's launchers do (cluster/common.py).
 # mode: auto (inside Slurm jobs), true (whenever $TMPDIR is set), false (read from paths.datasets_dir).
 # fold_caches: also copy the fold caches (samples/, all seeds) instead of rebuilding this task's on the local disk;

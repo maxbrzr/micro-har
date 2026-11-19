@@ -60,22 +60,34 @@ def session_val_split(split, window_df: pd.DataFrame, session_df: pd.DataFrame, 
     )
 
 
+def whar_config(dataset: str, datasets_dir: str | Path, window_time: float, seed: int = 0, num_folds: int = 10):
+    """whar-datasets configuration of one dataset as used here (window, normalization, caching)."""
+    cfg = get_dataset_cfg(WHARDatasetID(dataset))
+    # Samples are cached by split hash, not window length, so each window gets its own root.
+    cfg.datasets_dir = str(Path(datasets_dir) / dataset / f"window_{window_time:g}")
+    cfg.window_time = window_time
+    cfg.normalization = NormType.STD_GLOBALLY
+    cfg.seed = seed
+    cfg.num_folds = num_folds
+    cfg.val_percentage = 0.0  # validation comes from session_val_split
+    cfg.cache_each_split = True
+    cfg.in_memory = True
+    cfg.execution_backend = "process"
+    return cfg
+
+
+def download(dataset: str, datasets_dir: str | Path, window_time: float) -> None:
+    """Only download a dataset (no extraction, parsing or windowing), e.g. on a cluster's login node: the rest of the
+    preprocessing then runs where WharData is first created, without internet access."""
+    PreProcessingPipeline(whar_config(dataset, datasets_dir, window_time)).downloading_step.run(False)
+
+
 class WharData:
     """Leave-k-subjects-out folds of one dataset. Normalization statistics come from each fold's training set."""
 
     def __init__(self, dataset: str, datasets_dir: str | Path, window_time: float, seed: int, num_folds: int,
                  val_fraction: float = 0.15):
-        cfg = get_dataset_cfg(WHARDatasetID(dataset))
-        # Samples are cached by split hash, not window length, so each window gets its own root.
-        cfg.datasets_dir = str(Path(datasets_dir) / dataset / f"window_{window_time:g}")
-        cfg.window_time = window_time
-        cfg.normalization = NormType.STD_GLOBALLY
-        cfg.seed = seed
-        cfg.num_folds = num_folds
-        cfg.val_percentage = 0.0  # validation comes from session_val_split
-        cfg.cache_each_split = True
-        cfg.in_memory = True
-        cfg.execution_backend = "process"
+        cfg = whar_config(dataset, datasets_dir, window_time, seed, num_folds)
         self.cfg = cfg
         self.n_classes = cfg.num_of_activities
         self._pre = PreProcessingPipeline(cfg)
