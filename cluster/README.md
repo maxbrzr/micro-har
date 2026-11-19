@@ -7,7 +7,7 @@ dataset is loaded once, and each fold once for all models. Runs land in the same
 read by the paper scripts unchanged.
 
 - `cluster/train.py` – all models and seeds of one dataset; `--multirun dataset=...` gives one task per dataset.
-- `cluster/prepare.py` – optional CPU job: download, preprocess and build the fold caches of one dataset and seed.
+- `cluster/prepare.py` – download and preprocess datasets on the login node, before training.
 - `cluster/config/train.yaml`, `prepare.yaml` – paths and training defaults (identical to `nano-har-train`).
 - `cluster/config/hydra/launcher/` – `gpu_full` (recommended: one A100, 38 CPUs, 120 GB, 72 h), `gpu_mig` (one
   1g.5gb slice), `cpu` (no GPU request; see below).
@@ -20,7 +20,7 @@ the launchers run 3 tasks at a time (`array_parallelism: 3`), and each task take
 Each task first copies its dataset to the node-local SSD (`$TMPDIR`), as HARena's launchers do, and trains from
 there: the download, the parsed sessions and the windows, but not the fold caches (`samples/`, all seeds, up to
 25 GB), which the task rebuilds locally for its own seeds. `stage.mode=false` reads from the workspace instead,
-`stage.fold_caches=true` also copies the caches (only useful after `cluster/prepare.py`). The copy keeps file names
+`stage.fold_caches=true` also copies the caches (only useful after `cluster/prepare.py folds=true`). The copy keeps file names
 and modification times, because whar-datasets fingerprints the extracted files by them.
 
 A finished run is skipped at once and an interrupted one resumes at its next fold, so resubmitting the same sweep
@@ -33,42 +33,41 @@ Everything also runs locally (Hydra's basic launcher, one task after another): l
 ## 1. Set up (once, on the login node)
 
 ```bash
-ws_allocate nano-har 60                       # workspace for datasets and runs (60 days)
-export NANO_HAR_ROOT=$(ws_find nano-har)      # put this line into ~/.bashrc
 git clone <nano-har repository> ~/nano-har && cd ~/nano-har
 curl -LsSf https://astral.sh/uv/install.sh | sh
 uv sync --group cluster
 ```
 
+Datasets, runs and Hydra logs go under `NANO_HAR_ROOT`, by default the repository folder (`~/nano-har/datasets`,
+`runs`, `hydra`). It must be on the shared file system, which the compute nodes see (home is; a login node's local
+disk is not), with about 100-200 GB free (`df -h ~`). A workspace works as well and does not count against the home
+quota, but expires: `ws_allocate nano-har 60` and `export NANO_HAR_ROOT=$(ws_find nano-har)`.
+
 Submit from `~/nano-har` with `uv run --group cluster ...`: the Slurm tasks reuse the virtual environment of the
 submitting Python, so the compute nodes need no setup.
 
-## 2. Datasets
+## 2. Datasets (login node)
 
-Downloads need internet access, which the login node has. Either copy what is already processed on the local SSD
-(fold caches excluded, they are rebuilt per seed):
-
-```bash
-rsync -a --exclude 'samples' "/Volumes/Samsung SSD/nano-har/datasets/" <user>@<haicore login node>:<workspace>/datasets/
-```
-
-then check every copied dataset once on the workspace (rsync may round modification times, which makes whar-datasets
-extract, parse and window again; better once here than in every task). The same command downloads and
-preprocesses the datasets that are missing, one at a time (seed 0 is enough here):
+The login node has internet access: download and preprocess every dataset there once (sessions and windows, the
+same for every seed), one after another. Datasets that are already preprocessed are only checked.
 
 ```bash
-uv run --group cluster python cluster/prepare.py dataset=uci_har seed=0
+uv run --group cluster python cluster/prepare.py --multirun \
+    dataset=uma_fall,pamap2,w_har,sad,dsads,mhealth,usc_had,up_fall,motion_sense,wear,uci_har,hhar,hapt,utd_mhad,unimib_shar,wisdm
 ```
 
-Optionally build the fold caches before training, and train with `stage.fold_caches=true` (otherwise each task
-builds the caches of its seeds on the node-local disk). On HAICORE this costs GPU hours and job slots too (every job
-gets a GPU), so it is rarely worth it:
+The fold caches (per seed) are left to the training tasks: each copies its dataset without them to the node-local
+SSD and builds the caches of its seeds there, once per dataset and seed. Alternatives:
 
-```bash
-uv run --group cluster python cluster/prepare.py --multirun hydra/launcher=cpu \
-    dataset=wisdm,unimib_shar,hapt,utd_mhad,usc_had,hhar,w_har,uci_har,wear,motion_sense,mhealth,uma_fall,up_fall,dsads,pamap2,sad \
-    seed=0,1,2
-```
+- Copy what is already processed on the local SSD instead of downloading (fold caches excluded), then run the
+  command above anyway: rsync may round modification times, which makes whar-datasets extract, parse and window
+  again, better once here than in every task.
+
+  ```bash
+  rsync -a --exclude 'samples' "/Volumes/Samsung SSD/nano-har/datasets/" <user>@<haicore login node>:<root>/datasets/
+  ```
+- `folds=true seed=<n>` builds the fold caches of a seed here as well; training then needs `stage.fold_caches=true`
+  to copy them, which moves up to 25 GB per dataset (PAMAP2) into every task. Rarely worth it.
 
 ## 3. Train
 

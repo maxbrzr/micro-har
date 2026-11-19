@@ -1,6 +1,6 @@
-# Optional: download and preprocess one dataset and build the fold caches of one seed before training, as a CPU
-# job. Training builds them itself if they are missing (guarded by file locks), so this only moves that work off GPU
-# jobs. Sweep with --multirun dataset=hapt,pamap2 seed=0,1,2 hydra/launcher=cpu.
+# Download and preprocess one dataset (sessions and windows, the same for every seed), on the login node before
+# training. With folds=true also the fold caches of `seed`; by default the training tasks build those on the
+# node-local SSD. Several datasets in a row: --multirun dataset=hapt,pamap2 (basic launcher, one after another).
 
 paths:
   root: ${oc.env:NANO_HAR_ROOT,.}
@@ -8,6 +8,7 @@ paths:
 
 dataset: hapt
 seed: 0
+folds: false            # also build the fold caches of `seed` (only useful with training's stage.fold_caches=true)
 train:
   window_time: 3.0
   num_folds: 10

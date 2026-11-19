@@ -1,10 +1,9 @@
-"""Hydra entry point (optional): download and preprocess one dataset and build the fold caches of one seed.
+"""Hydra entry point: download and preprocess datasets before training, on the login node (it has internet access).
 
-    uv run --group cluster python cluster/prepare.py --multirun hydra/launcher=cpu dataset=hapt,pamap2 seed=0,1,2
+    uv run --group cluster python cluster/prepare.py --multirun dataset=hapt,pamap2
 
-Training builds missing caches itself (under the same locks), so this only moves that work into CPU jobs before the
-GPU jobs start. Downloads need internet access: if the compute nodes have none, run it once per dataset on the login
-node with the basic launcher (seed=0 is enough for the download), or copy the datasets folder from a local machine.
+Preprocessing (sessions, windows) is the same for every seed. The fold caches are per seed and are built by the
+training tasks on the node-local SSD; folds=true builds those of `seed` here instead (for stage.fold_caches=true).
 """
 from __future__ import annotations
 
@@ -24,6 +23,9 @@ def main(cfg: DictConfig) -> None:
     t = cfg.train
     data = LockedData(str(cfg.dataset), cfg.paths.datasets_dir, float(t.window_time), int(cfg.seed),
                       int(t.num_folds), float(t.val_fraction))
+    print(f"{cfg.dataset}: downloaded and preprocessed in {cfg.paths.datasets_dir}", flush=True)
+    if not cfg.folds:
+        return
     for i, split in enumerate(data.splits):
         data.fold(split, 64)  # builds (or verifies) the fold's sample cache
         print(f"{cfg.dataset} seed {cfg.seed}: fold {i + 1}/{len(data.splits)} cached", flush=True)
