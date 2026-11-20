@@ -1311,3 +1311,20 @@ medians (ms): MicroHAR HHAR 10.3, WEAR 18.7, SAD 88.7; LW-Light 30.2 / 57.5 / 27
   Pareto figure and the appendix deployment table (now 7 models, \scriptsize). Geometric means relative to MicroHAR
   where they fit: TinyHAR latency 33x, RAM 10x, flash 3.34x, params 111x; MLP-HAR latency 14x, RAM 3.66x, flash
   3.04x, params 264x. Budget 1.5 s: TinyHAR misses it on 4 of 12, MLP-HAR on 1 of 10 (MHEALTH). F1 pending.
+
+## 14. Per-class F1 by activity type, MicroHAR vs LITEWAY-Light (2026-11-20, paper Fig. 6)
+
+Script: `scripts/paper_activity.py` (3 seeds, pooled per-class F1, MicroHAR minus LITEWAY-Light). Classes grouped by
+name into static postures, periodic activities, and transitions and brief events; gestures (UTD-MHAD), household
+tasks, elevator rides, stretching holds and null classes left out (41). 14 datasets: w-HAR and MotionSense skipped,
+because their class ids follow first appearance in the raw data and their cache is not on the SSD.
+
+| group | classes | mean | median | MicroHAR better |
+|---|---|---|---|---|
+| static postures | 29 | -1.2 | -0.6 | 9 |
+| periodic activities | 81 | +0.2 | +0.0 | 41 |
+| transitions and brief events | 31 | +2.4 | +1.2 | 21 |
+
+Verdict: same pattern as the earlier version (Sec. 1: transitions +2.8, static -1.1), now for MicroHAR on 14
+datasets. Supports the two-view claim at equal mean macro-F1. Open: the per-group view ablation (short only / long
+only), and w-HAR / MotionSense once their cache is available.

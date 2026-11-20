@@ -1,8 +1,9 @@
 """Write the MCU operator-cost numbers and the kernel table of the paper (Section 3) from the measurements in mcu/results.
 
-    uv run python mcu/paper_mcu.py --paper-dir ../NanoHAR
+    uv run --group plots python mcu/paper_mcu.py --paper-dir ../NanoHAR
 
-Writes `variables-mcu.tex` (keys `mcu/...`, used as \\nv{mcu/...}), `tables/kernels.tex`, and `tables/deployment.tex`. Every number comes from
+Writes `variables-mcu.tex` (keys `mcu/...`, used as \\nv{mcu/...}), `tables/kernels.tex`, `tables/deployment.tex`, and
+`figures/liteway.pdf` and `figures/kernels.pdf` (need the plots group). Every number comes from
 mcu/results/*.csv (on-device cycles, nRF5340 application core at 128 MHz) and the fitted coefficients in
 src/nano_har/latency.py (refit with mcu/fit_latency.py --write).
 """
@@ -67,7 +68,7 @@ HELD_OUT = [
 ]
 
 
-def validation(v: dict[str, str]) -> None:
+def validation(v: dict[str, str]) -> list[dict]:
     """Held-out validation of the latency model on whole models the fit never saw: MicroHAR, LITEWAY-Light in the
     deployment layout and as released, and CNN-HAR, on every dataset where all their operators were measured
     (results/nrf5340_cmsisnn_micro.csv and _baselines.csv). Errors are prediction / measurement - 1."""
@@ -76,6 +77,7 @@ def validation(v: dict[str, str]) -> None:
     for name in ("nrf5340_cmsisnn_micro.csv", "nrf5340_cmsisnn_baselines.csv"):
         cyc.update({(r["model"], r["dataset"], r["name"]): int(r["median_cycles"]) for r in rows_of(RESULTS / name)})
     totals, op_err, n_ops = {}, [], 0
+    points: list[dict] = []  # predicted against measured latency of whole models, for the kernel figure
     for model, ops_of, tag in HELD_OUT:
         errs, measured_ms = [], {}
         for ds in ALL:
@@ -87,6 +89,8 @@ def validation(v: dict[str, str]) -> None:
             op_err += [abs(latency.cycles(o) / m - 1) for o, m in zip(ops, meas)]
             errs.append(sum(latency.cycles(o) for o in ops) / sum(meas) - 1)
             measured_ms[ds.id] = sum(meas) / MHZ / 1e3
+            points.append({"model": tag, "dataset": ds.id, "measured": measured_ms[ds.id],
+                           "predicted": sum(latency.cycles(o) for o in ops) / MHZ / 1e3})
         totals[tag] = (errs, measured_ms)
         v[f"mcu/val/{tag}/n"] = str(len(errs))
         v[f"mcu/val/{tag}/err/lo"] = f"{100 * min(errs):+.1f}".replace("-", "$-$")
@@ -109,6 +113,7 @@ def validation(v: dict[str, str]) -> None:
         v[f"mcu/meas/{tag}/lw/min"], v[f"mcu/meas/{tag}/lw/max"] = fmt(r[lo], 2), fmt(r[hi], 2)
         v[f"mcu/meas/{tag}/lw/min/dataset"], v[f"mcu/meas/{tag}/lw/max/dataset"] = names[lo], names[hi]
         v[f"mcu/meas/{tag}/lw/median"] = fmt(statistics.median(r.values()), 2)
+    return points
 
 
 TFLM = Path(__file__).parent / "tflm_results"
@@ -343,6 +348,132 @@ def micro_har(v: dict[str, str]) -> None:
     v["mcu/mh/fold/mean"] = fmt(statistics.mean(speedup.values()), 2)
 
 
+# MAC-versus-latency figure of LITEWAY-Light (Table 1 before): components in the order of the text.
+FIGURE_COMPONENTS = {"projection": "Fusion projection", "dwaxis": "Per-channel depthwise",
+                     "shortcuts": "Shortcuts", "nonfused": "Unfused operators", "rest": "Other"}
+FIGURE_DATASETS = ("uci_har", "pamap2")
+
+
+def liteway_figure(shares: list[dict], out: Path) -> None:
+    """Share of MACs against share of measured latency per component of LITEWAY-Light, one panel per dataset."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import pandas as pd
+    import seaborn as sns
+
+    sns.set_theme(style="ticks", context="paper", font_scale=0.7)
+    df = pd.DataFrame(shares)
+    order = list(FIGURE_COMPONENTS.values())
+    palette = {"MACs": "#b4b4b4", "Latency": "#2a6f97"}
+    fig, axes = plt.subplots(1, 2, figsize=(3.4, 1.9), sharey=True)
+    for ax, (name, sub) in zip(axes, df.groupby("dataset", sort=False)):
+        ax.grid(axis="y", color="0.9", linewidth=0.4, zorder=0)
+        sns.barplot(data=sub, x="component", y="share", hue="measure", order=order, hue_order=list(palette),
+                    palette=palette, saturation=1, edgecolor="none", width=0.8, gap=0.06, ax=ax, legend=False,
+                    zorder=2)
+        for container, color in zip(ax.containers, ("0.4", palette["Latency"])):
+            ax.bar_label(container, labels=[f"{w:.0f}" for w in container.datavalues], padding=1,
+                         fontsize=4.4, color=color)
+        ax.set_title(name, fontsize=6, pad=2, fontweight="bold")
+        ax.set_ylim(0, 70)
+        ax.set_yticks([0, 20, 40, 60])
+        ax.set_xlabel("")
+        ax.set_ylabel("Share (%)" if ax is axes[0] else "", fontsize=5.5, labelpad=1)
+        ax.tick_params(axis="y", labelsize=5, length=1.5, pad=1)
+        ax.tick_params(axis="x", labelsize=5.2, length=0, pad=1.5)
+        plt.setp(ax.get_xticklabels(), rotation=35, ha="right", rotation_mode="anchor")
+        sns.despine(ax=ax)
+    handles = [matplotlib.patches.Patch(color=c, label=k) for k, c in palette.items()]
+    fig.legend(handles=handles, loc="upper center", ncol=2, frameon=False, fontsize=5.4, handlelength=1,
+               handleheight=0.7, columnspacing=1.2, bbox_to_anchor=(0.54, 1.0))
+    fig.subplots_adjust(left=0.1, right=0.995, top=0.84, bottom=0.3, wspace=0.08)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out)
+    plt.close(fig)
+
+
+# Kernel figure, panel (a): kernel families with MACs, measured on the grid the latency model is fitted on.
+FIGURE_KERNELS = [("CONV 1x1", "Conv. $1{\\times}1$", "convolution"), ("CONV 1x1 strided", "Conv. $1{\\times}1$, stride 2", "convolution"),
+                  ("CONV", "Conv. $k{\\times}1$", "convolution"), ("FC", "Fully connected", "convolution"),
+                  ("DW mult4k", "Depthwise, $4n$ filters", "depthwise"), ("DW mult1", "Depthwise, 1 filter", "depthwise"),
+                  ("DW multX", "Depthwise, other", "depthwise")]
+# Panel (b): held-out models, colors as in the results figure.
+# Both exports of LITEWAY-Light (deployment layout and as released) share one entry.
+FIGURE_MODELS = {"mh": ("MicroHAR", "#e08a3c"), "lw": ("LITEWAY-Light", "#8eaad0"), "cnn": ("CNN-HAR", "#7c7c7c")}
+
+
+def kernel_figure(per_mac: dict, points: list[dict], out: Path) -> None:
+    """(a) Measured cycles per MAC per kernel family on the grid. (b) Predicted against measured whole-model latency."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+
+    sns.set_theme(style="ticks", context="paper", font_scale=0.7)
+    fig, (a, b) = plt.subplots(1, 2, figsize=(3.4, 1.65), gridspec_kw={"width_ratios": [1.25, 1]})
+    # Color: many inputs per output (convolution, fully connected) or few (depthwise). Hatch: no optimized kernel.
+    levels = {"convolution": "#2a6f97", "depthwise": "#b4b4b4"}
+    generic = {"DW multX"}
+    rows = [(label, statistics.median(per_mac[key]), level) for key, label, level in FIGURE_KERNELS if per_mac.get(key)]
+    y = range(len(rows))
+    a.grid(axis="x", color="0.9", linewidth=0.4, zorder=0)
+    bars = a.barh(list(y), [r[1] for r in rows], color=[levels[r[2]] for r in rows], height=0.7, zorder=2)
+    keys = [key for key, _, _ in FIGURE_KERNELS if per_mac.get(key)]
+    for bar, key in zip(bars, keys):
+        if key in generic:
+            bar.set_hatch("////")
+            bar.set_edgecolor("white")
+            bar.set_linewidth(0)
+    for i, (_, val, _) in enumerate(rows):
+        a.text(val + 0.8, i, f"{val:.1f}", va="center", fontsize=4.4, color="0.3")
+    a.set_yticks(list(y), [r[0] for r in rows])
+    a.invert_yaxis()
+    a.set_xlim(0, 50)
+    a.set_xticks([0, 10, 20, 30, 40])
+    a.set_xlabel("Cycles per MAC", fontsize=5.5, labelpad=1)
+    a.tick_params(axis="y", labelsize=5, length=0, pad=2)
+    a.tick_params(axis="x", labelsize=5, length=1.5, pad=1)
+    a.set_title("(a) Single layers: fit", fontsize=6, pad=5, fontweight="bold")
+    handles = [matplotlib.patches.Patch(color=levels["convolution"], label="conv., fully conn."),
+               matplotlib.patches.Patch(color=levels["depthwise"], label="depthwise"),
+               matplotlib.patches.Patch(facecolor=levels["depthwise"], edgecolor="white", hatch="////", linewidth=0,
+                                        label="not optimized")]
+    a.legend(handles=handles, fontsize=4.6,
+             frameon=False, loc="upper right", handlelength=0.9, handleheight=0.6, borderaxespad=0.1)
+    sns.despine(ax=a, left=True)
+
+    lo = min(min(p["measured"], p["predicted"]) for p in points) / 1.5
+    hi = max(max(p["measured"], p["predicted"]) for p in points) * 1.5
+    b.plot([lo, hi], [lo, hi], color="0.6", linewidth=0.5, linestyle=(0, (2, 2)), zorder=1)
+    for tag, (label, color) in FIGURE_MODELS.items():
+        pts = [p for p in points if p["model"] in ((tag, "lwfold") if tag == "lw" else (tag,))]
+        b.scatter([p["measured"] for p in pts], [p["predicted"] for p in pts], s=7, color=color, edgecolor="black",
+                  linewidth=0.25, label=label, zorder=2)
+    b.set_xscale("log")
+    b.set_yscale("log")
+    b.set_xlim(lo, hi)
+    b.set_ylim(lo, hi)
+    b.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
+    b.yaxis.set_minor_locator(matplotlib.ticker.NullLocator())
+    b.set_xlabel("Measured (ms)", fontsize=5.5, labelpad=1)
+    b.set_ylabel("Predicted (ms)", fontsize=5.5, labelpad=1)
+    b.tick_params(axis="both", labelsize=5, length=1.5, pad=1)
+    b.set_title("(b) Whole models: test", fontsize=6, pad=5, fontweight="bold")
+    b.legend(fontsize=4.2, frameon=False, loc="upper left", handletextpad=0.1, borderaxespad=0.1, markerscale=0.8,
+             labelspacing=0.3)
+    sns.despine(ax=b)
+    # Panel (b) square, both panels spanning the same height: place the axes by hand in figure fractions.
+    W, H = fig.get_size_inches()
+    bottom, top, right, gap = 0.2, 0.87, 0.99, 0.13
+    side = (top - bottom) * H / W
+    b.set_position([right - side, bottom, side, top - bottom])
+    a.set_position([0.235, bottom, right - side - gap - 0.235, top - bottom])
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out)
+    plt.close(fig)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--paper-dir", type=Path, default=Path("../NanoHAR"))
@@ -356,7 +487,7 @@ def main() -> None:
     v["mcu/runs"] = "9"
     v["mcu/grid/n"] = fmt(len(grid), 0)
 
-    validation(v)
+    points = validation(v)
 
     # Kernel table: fitted cost terms and measured cycles per MAC on the grid.
     per_mac = defaultdict(list)
@@ -371,8 +502,9 @@ def main() -> None:
         conv_like = key.startswith(("CONV", "DW"))
         call = fixed if conv_like else fixed + pix  # elementwise and pooling ops have one output position per call
         cpm = per_mac.get(key)
-        cells = [fmt(call, 0), fmt(pix, 0) if conv_like else "--", fmt(elem, 0),
-                 fmt(mac, 1) if mac else "--", fmt(statistics.median(cpm)) if cpm else "--"]
+        # Columns in the order of the latency model: per call, per position, per MAC, per element.
+        cells = [fmt(call, 0), fmt(pix, 0) if conv_like else "--", fmt(mac, 1) if mac else "--",
+                 fmt(elem, 0), fmt(statistics.median(cpm)) if cpm else "--"]
         lines.append(f"    {label} & {fn} & {n_grid[key]} & " + " & ".join(cells) + " \\\\")
         tag = key.lower().replace(" ", "")
         v[f"mcu/k/{tag}/call"] = fmt(call, 0)
@@ -387,7 +519,7 @@ def main() -> None:
         "  \\toprule",
         "  & & & \\multicolumn{4}{c}{Fitted cycles} & Measured \\\\",
         "  \\cmidrule(lr){4-7}",
-        "  Operator & Kernel & $n$ & per call & per position & per element & per MAC & cycles / MAC \\\\",
+        "  Operator & Kernel & $n$ & per call & per position & per MAC & per element & cycles / MAC \\\\",
         "  \\midrule",
         *lines,
         "  \\bottomrule",
@@ -415,6 +547,7 @@ def main() -> None:
     v["mcu/probe/reducemax/ratio"] = fmt(probe[("uci_har", "reduce_max 19x48")] / probe[("uci_har", "maxpool 19x48")], 0)
 
     # LITEWAY-Light as released, operator by operator.
+    shares: list[dict] = []  # rows of the MAC-versus-time figure
     for ds, name in DATASETS.items():
         rs = [r for r in ops if r["model"] == "liteway" and r["dataset"] == ds]
         cyc = sum(int(r["median_cycles"]) for r in rs)
@@ -426,8 +559,13 @@ def main() -> None:
 
         def share(pred, key: str) -> None:
             sel = [r for r in rs if pred(r)]
-            v[f"mcu/lw/{ds}/{key}/time"] = pct(sum(int(r["median_cycles"]) for r in sel) / cyc)
-            v[f"mcu/lw/{ds}/{key}/macs"] = pct(sum(int(r["macs"]) for r in sel) / macs)
+            t = sum(int(r["median_cycles"]) for r in sel) / cyc
+            m = sum(int(r["macs"]) for r in sel) / macs
+            v[f"mcu/lw/{ds}/{key}/time"] = pct(t)
+            v[f"mcu/lw/{ds}/{key}/macs"] = pct(m)
+            if key in FIGURE_COMPONENTS and ds in FIGURE_DATASETS:
+                shares.extend([{"dataset": name, "component": FIGURE_COMPONENTS[key], "measure": "MACs", "share": 100 * m},
+                           {"dataset": name, "component": FIGURE_COMPONENTS[key], "measure": "Latency", "share": 100 * t}])
 
         share(lambda r: r["name"].startswith("sctm pw"), "projection")
         share(lambda r: r["kind"] == "DW" and not r["name"].startswith("sctm"), "dwaxis")
@@ -454,6 +592,8 @@ def main() -> None:
     (args.paper_dir / "tables").mkdir(exist_ok=True)
     (args.paper_dir / "tables" / "kernels.tex").write_text(table)
     deployment_table(args.paper_dir)
+    liteway_figure(shares, args.paper_dir / "figures" / "liteway.pdf")
+    kernel_figure(per_mac, points, args.paper_dir / "figures" / "kernels.pdf")
     print(f"wrote {len(v)} numbers to {out} and the kernel table to {args.paper_dir / 'tables' / 'kernels.tex'}")
 
 
