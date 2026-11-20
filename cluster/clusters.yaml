@@ -12,7 +12,9 @@ haicore:
   # 72 h, at most 3 running jobs per user, 5,000 GPU hours per user and year; per GPU 38 CPUs and 125,400 MB by
   # default, and every job gets a full GPU unless it asks for another one (so `cpu` still occupies a GPU there).
   gpu:     {partition: normal, gres: "gpu:full:1", cpus_per_task: 38, mem_gb: 120, timeout_min: 4320, array_parallelism: 3}
-  gpu_alt: {partition: normal, gres: "gpu:1g.5gb:1", cpus_per_task: 4, mem_gb: 32, timeout_min: 4320, array_parallelism: 3}
+  # MIG slice (16 x 1g.5gb on 2 nodes): ample for these models; 16 CPUs and 64 GB per slice accepted by Slurm
+  # (sbatch --test-only, 2026-11-20; 32 CPUs and 120 GB too).
+  gpu_alt: {partition: normal, gres: "gpu:1g.5gb:1", cpus_per_task: 16, mem_gb: 64, timeout_min: 4320, array_parallelism: 3}
   cpu:     {partition: normal, gres: null, cpus_per_task: 8, mem_gb: 64, timeout_min: 540, array_parallelism: 3}
 
 bwuni:

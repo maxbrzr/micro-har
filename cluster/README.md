@@ -7,6 +7,7 @@ dataset is loaded once, and each fold once for all models. Runs land in the same
 read by the paper scripts unchanged.
 
 - `cluster/train.py` – all models and seeds of one dataset; `--multirun dataset=...` gives one task per dataset.
+- `cluster/submit.py` – submits that sweep with the Slurm request that starts soonest, with `--loop` until all is done.
 - `cluster/prepare.py` – download datasets on the login node (compute nodes have no internet access).
 - `cluster/config/train.yaml`, `prepare.yaml` – paths and training defaults (identical to `nano-har-train`).
 - `cluster/config/hydra/launcher/` – `gpu` (recommended), `gpu_alt` (another GPU type, if the first is busy), `cpu`.
@@ -26,7 +27,7 @@ The cluster scripts read it before Hydra builds the config; a variable set in th
 
 | | `gpu` | `gpu_alt` | `cpu` | tasks at once |
 |---|---|---|---|---|
-| `haicore` | `normal`, 1 full A100, 38 CPUs, 120 GB, 72 h | `normal`, 1g.5gb MIG slice, 4 CPUs, 32 GB | `normal` (still gets a GPU) | 3 |
+| `haicore` | `normal`, 1 full A100, 38 CPUs, 120 GB, 72 h | `normal`, 1g.5gb MIG slice, 16 CPUs, 64 GB, 72 h | `normal` (still gets a GPU) | 3 |
 | `bwuni` | `gpu_h100`, 1 H100, 24 CPUs, 96 GB, 72 h | `gpu_a100_il`, 1 A100, 16 CPUs, 96 GB, 48 h | `cpu`, 16 CPUs, 32 GB | 16 |
 
 - HAICORE ([batch docs](https://www.nhr.kit.edu/userdocs/haicore/batch/)): one partition, at most 3 running jobs per
@@ -107,6 +108,24 @@ bwUniCluster). The largest datasets come first, so they do not hold up the end o
 uv run --group cluster python cluster/train.py --multirun hydra/launcher=gpu \
     dataset=uma_fall,pamap2,w_har,sad,dsads,mhealth,usc_had,up_fall,motion_sense,wear,uci_har,hhar,hapt,utd_mhad,unimib_shar,wisdm
 ```
+
+### Or let the script choose and resubmit
+
+When the queue is full, a shorter time limit often starts much sooner (Slurm fits short jobs into gaps before
+reserved ones), and an interrupted task resumes at its next fold. `cluster/submit.py` does this by itself: it finds the
+datasets with unfinished runs, asks Slurm (`sbatch --test-only`, submits nothing) when `gpu` and `gpu_alt` would start
+with 72, 48, 24, 12, 8 or 4 h, picks the earliest (then the longest limit, then `gpu` before `gpu_alt`), submits, and
+with `--loop` starts over after each round until every run is complete. Run it in `tmux`:
+
+```bash
+uv run --group cluster python cluster/submit.py --dry-run   # show the options and the command only
+uv run --group cluster python cluster/submit.py --loop
+```
+
+Extra `train.py` overrides go after `--`, e.g. `cluster/submit.py --loop -- "models=[micro-har]"`; other datasets with
+`--datasets hapt,pamap2`.
+
+### Options
 
 - Other models or seeds: `"models=[micro-har,liteway-light]"`, `"seeds=[0]"`. Quote list overrides (zsh reads
   `[...]` as a pattern). Variants need Hydra quotes inside: `"models=[micro-har,'micro-har+map_mixing=true,dropout=0.15']"`.
