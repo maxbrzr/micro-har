@@ -103,9 +103,9 @@ for the paper's ablation and discussion sections.
 
 ## Random forest on the MCU (findings 11.3)
 
-Pipeline ready (`mcu/forest`). Needs one fitted forest per paper dataset (fold 0): from `random-forest` runs trained
-after 2026-11-19 (they save the trees), then per dataset `gen_forest.py --run ... --fold 0`, build `mcu/forest`,
-flash, capture the `F,` line. Then add the forest's latency/RAM/flash to the paper (replace the n/a and the TODO in 6.1).
+Measured on all 16 datasets with uint8 leaf probabilities (findings 11.8), `mcu/results/nrf5340_forest.csv`, in the paper.
+Open: int8 macro-F1 of all models. Pipeline `mcu/ptq/` and pilot done (findings 11.11), full run pending
+(`mcu/ptq/run.py --jobs 4`, then `mcu/ptq/score.py`), then into the paper.
 
 ## Cluster (2026-11-19)
 

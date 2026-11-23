@@ -108,3 +108,30 @@ def predict_flat(flat: dict[str, torch.Tensor], features: np.ndarray) -> np.ndar
                 node = left[root + node] if row[feat[root + node]] <= thr[root + node] else right[root + node]
             out[i] += value[root + node]
     return flat["classes"].numpy()[out.argmax(1)]
+
+
+LEAF_SCALE = 255  # leaf probabilities on the device: uint8, p * 255 rounded (the forest's counterpart of int8 weights)
+
+
+def quantize_leaves(value: np.ndarray) -> np.ndarray:
+    return np.rint(np.asarray(value, dtype=np.float64) * LEAF_SCALE).astype(np.uint8)
+
+
+def predict_flat_batch(flat: dict[str, torch.Tensor], features: np.ndarray, quantized: bool = False) -> np.ndarray:
+    """predict_flat for many windows at once, tree by tree. quantized: sum uint8 leaf probabilities as integers, as
+    the device does (argmax ties go to the first class, as numpy's argmax and the firmware's strict > do)."""
+    roots, feat, thr = flat["roots"].numpy(), flat["feature"].numpy(), flat["threshold"].numpy()
+    left, right = flat["left"].numpy(), flat["right"].numpy()
+    value = quantize_leaves(flat["value"].numpy()).astype(np.int64) if quantized else flat["value"].numpy().astype(np.float64)
+    x = np.asarray(features, dtype=np.float32)
+    rows = np.arange(len(x))
+    out = np.zeros((len(x), value.shape[1]), dtype=value.dtype)
+    for root in roots:
+        node = np.full(len(x), root)
+        inner = left[node] >= 0
+        while inner.any():
+            go_left = x[rows, np.where(inner, feat[node], 0)] <= thr[node]
+            node = np.where(inner, np.where(go_left, root + left[node], root + right[node]), node)
+            inner = left[node] >= 0
+        out += value[node]
+    return flat["classes"].numpy()[out.argmax(1)]

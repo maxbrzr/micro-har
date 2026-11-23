@@ -1328,3 +1328,137 @@ because their class ids follow first appearance in the raw data and their cache 
 Verdict: same pattern as the earlier version (Sec. 1: transitions +2.8, static -1.1), now for MicroHAR on 14
 datasets. Supports the two-view claim at equal mean macro-F1. Open: the per-group view ablation (short only / long
 only), and w-HAR / MotionSense once their cache is available.
+
+### 11.5 First baseline results in the paper (2026-11-20, local runs, 3 seeds each)
+
+- Pooled macro-F1 (3 seeds), MicroHAR in brackets: TinyHAR WISDM 83.9 (78.4), UniMiB 57.4 (53.9); MLP-HAR WISDM 74.7,
+  UniMiB 38.1, HAPT 81.6 (81.9), UTD-MHAD 72.1 (71.5), HHAR 77.9 (81.8).
+- Pareto fronts (latency and RAM) now TinyHAR and MicroHAR, but TinyHAR's point rests on 2 datasets only. Paper
+  sentence reworded to name the front without "only"; check comment says it is interim.
+
+### 11.6 Random forest on the MCU, measured (2026-11-23, nRF5340 app core, 128 MHz)
+
+- Forests from `random-forest` seed 1, fold 0 (seed 0 has no saved trees for PAMAP2, SAD, UMAFall), one firmware per
+  dataset via `sh mcu/forest/run_all.sh`; results in `mcu/results/nrf5340_forest.csv`. Latency = DWT cycles of
+  feature extraction + all 100 trees, interrupts locked, window already in RAM; 9 runs after 2 warm-up, min = median
+  on every dataset (deterministic). Every predicted class matches Python; features within 18 ppm.
+- RAM = the forest's working buffers (float32 window, one channel copy, features, votes), the analogue of the TFLM
+  arena; firmware columns are the whole Zephyr image (linker totals).
+
+| dataset | ms | nodes | model KB | RAM KB | firmware flash KB | firmware RAM KB |
+|---|---:|---:|---:|---:|---:|---:|
+| DSADS | 2.03 | 8,794 | 399.0 | 15.3 | 442.8 | 28.8 |
+| HAPT | 0.76 | 14,706 | 462.1 | 4.4 | 494.8 | 17.8 |
+| HHAR | 0.75 | 24,680 | 483.4 | 4.4 | 516.0 | 17.8 |
+| MHEALTH | 2.09 | 4,800 | 152.6 | 15.0 | 195.8 | 28.5 |
+| MotionSense | 1.74 | 10,806 | 212.4 | 11.9 | 252.6 | 25.3 |
+| PAMAP2 | 8.78 | 16,036 | 503.7 | 64.2 | 595.5 | 77.6 |
+| SAD | 5.11 | 5,516 | 120.1 | 38.1 | 186.5 | 51.6 |
+| UCI-HAR | 0.93 | 14,368 | 282.0 | 6.2 | 316.5 | 19.7 |
+| UMAFall | 13.08 | 12,546 | 468.7 | 95.3 | 590.6 | 108.8 |
+| UniMiB | 0.56 | 23,050 | 949.0 | 2.5 | 979.7 | 16.0 |
+| UP-Fall | 1.65 | 15,330 | 451.5 | 11.8 | 491.9 | 25.2 |
+| USC-HAD | 1.24 | 17,234 | 541.1 | 8.5 | 577.3 | 21.9 |
+| UTD-MHAD | 0.86 | 4,056 | 251.1 | 4.4 | 283.7 | 17.9 |
+| w-HAR | 2.92 | 6,466 | 153.3 | 23.7 | 203.0 | 37.2 |
+| WISDM | 0.37 | 17,762 | 348.3 | 1.1 | 378.0 | 14.5 |
+| WEAR | does not fit | 29,016 | 1,250.5 | | flash overflows by 263 KB | |
+
+- Verdict: the forest is fast (0.37-13 ms, below MicroHAR's 6-87 ms TFLM latency) because the latency is the
+  feature pass (scales with window size T x C: UMAFall, PAMAP2, SAD slowest), not the trees (UniMiB, 23k nodes,
+  0.56 ms). Its cost is flash: 120-949 KB of tree data, UniMiB uses 96 % of the 1 MB flash and WEAR does not fit.
+  RAM is the float32 window (1-95 KB), larger than an int8 input would need.
+- Script fix: a 15 s serial capture ended before a 500 KB image finished flashing, and J-Link handed the result to
+  the next capture; `run_all.sh` now captures 45 s and checks each line's dataset.
+- Paper (2026-11-23): forest in Fig. results, the summary table, the Pareto figure and 6.3 (`mcu/rf/...` keys from
+  `paper_mcu.py`; `paper_results.py` reads `nrf5340_forest.csv` for `random-forest`). 5.4 now says the forest runs
+  as plain C in float32 and what its RAM counts. Summary: forest 0.03x MicroHAR's latency, 0.47x RAM, 2.25x flash,
+  fits 15/16, in time 15/16, macro-F1 76.4 vs 79.5. It joins both Pareto fronts (left end), so "LITEWAY-Light, the
+  fastest baseline" became "fastest neural baseline". The appendix deployment table stays TFLM-only (no room for
+  an 8th column group). Pareto latency axis now uses decade ticks (span > 1000x).
+
+### 11.7 CNN-HAR finished, all baselines in the paper (2026-11-23)
+
+- CNN-HAR UMAFall (last dataset) done: all 8 models x 16 datasets x 3 seeds finished. CNN-HAR mean macro-F1 80.0
+  (MicroHAR 79.5). It does not fit the board on UMAFall, so costs and Pareto fronts are unchanged.
+- Mean macro-F1 vs MicroHAR (better on n of 16): TinierHAR 80.3 (+0.8, 9), CNN-HAR 80.0 (+0.5, 7), TinyHAR 79.7
+  (+0.2, 5), MicroHAR 79.5 (rank 4 of 8), LITEWAY-Light 79.0 (-0.5, 6), random forest 76.4 (-3.1, 5), LITEWAY 76.1
+  (-3.3, 4), MLP-HAR 76.1 (-3.3, 1). Spread over all models 4.1 points.
+- On the datasets where they fit (what the Pareto point averages): CNN-HAR +2.2 (8 datasets: all with C <= 12 except
+  w-HAR), TinyHAR +0.6, TinierHAR +0.2. So the fronts above MicroHAR are flattered by the subset they fit on.
+- Paper: 6.1 TODO replaced (baseline macro-F1), 6.4 TODO replaced (fronts, subset caveat, latency cost of the
+  models ahead of MicroHAR), "Pending" notes dropped from three captions. New keys `mean/<tag>/f1`,
+  `vsmh/<tag>/{delta,better,fit/delta}`, `mean/best/*`, `gm/rf/*` from `paper_results.py`.
+
+### 11.8 Random forest with uint8 leaves (2026-11-23, replaces the float32 numbers of 11.6 in the paper)
+
+- Why: the networks are int8, the forest stored float32 leaf probabilities (4 B x classes per leaf), which was most of
+  its flash and made WEAR overflow (1,251 KB of trees, 18 classes x 14,558 leaves). Now uint8 (p x 255 rounded),
+  votes summed as uint32, thresholds stay float32 (features have very different scales, thresholds are half of only
+  8 B per split node). Reference `predict_flat_batch(quantized=True)` in `baselines/random_forest.py`.
+- Python check (`mcu/forest/check_quant.py`, fold 0 test windows, seed 1, `mcu/results/forest_quant_check.csv`):
+  3 of 24,856 predictions change (USC-HAD, UMAFall, DSADS one each), macro-F1 change at most 0.17 points (UMAFall
+  -0.17, USC-HAD -0.06, DSADS +0.04). The float path reproduces the run's fold-0 test macro-F1 exactly (WISDM).
+- Board (`run_all.sh`, `mcu/results/nrf5340_forest.csv`; float32 kept in `nrf5340_forest_float32.csv`): all 16 fit,
+  every prediction matches the quantized reference. Tree data 62-483 KB (was 120-949), firmware 110-519 KB (WEAR
+  largest, 1.26 ms, 8.2 KB RAM). Latency within +-4 % of float32, RAM unchanged.
+- Paper: forest fits and meets the budget on 16/16, flash 1.27x MicroHAR (was 2.25x), latency 0.03x, RAM 0.47x.
+  5.4 says leaves are 8-bit like the networks' weights, with the 3/24,856 and 0.17-point numbers (`mcu/rf/quant/*`).
+  6.3 and 6.4 sentences that relied on WEAR not fitting or on MicroHAR being the only model to fit everywhere fixed.
+  Macro-F1 stays the float forest's, like the networks' (int8 macro-F1 for all models is a later step).
+
+### 11.9 Forest parameters in the summary table (2026-11-23)
+
+- Params of the random forest = split thresholds (internal nodes) + leaf probabilities (leaves × K), from
+  `mcu/results/nrf5340_forest.csv`. Feature indices and tree layout not counted.
+- 22k (SAD) to 277k (WEAR) values per forest, geometric mean **35×** MicroHAR's parameters (4× SAD to 210× UniMiB-SHAR).
+- MACs stay "--": the forest computes features and compares, no multiply-accumulates. A rough op count
+  (10 passes over the window per channel + 800 comparisons) would be ~0.15× MicroHAR's MACs, not comparable.
+- Checked: board latency times `extract_features()` + `predict()` together (mcu/forest/src/main.c), RAM counts the
+  window, column copy, features and votes, flash is the whole firmware. Feature computation is part of every number.
+- Verdict: table shows 35× for the forest's params, caption defines it. Section 5.4 now says latency includes features.
+
+### 11.10 Take-away message, checked per dataset (2026-11-23)
+
+- Latency: MicroHAR lowest of all neural models on 16/16, next fastest 3.32–4.61× (`nn/latency/next/*`).
+- Peak RAM: lowest of all neural models on 16/16, next leanest 1.32–1.93× (`nn/ram/next/*`).
+- Flash: smallest neural firmware on 13/16; LITEWAY-Light up to 5 % smaller on UMAFall, PAMAP2, SAD.
+- Fits and in time on all 16: among neural models only MicroHAR (LITEWAY-Light 15, LITEWAY 13). LITEWAY and
+  LITEWAY-Light also fit on all 16, so "only neural model that fits everywhere" would be wrong.
+- Macro-F1: 79.5, rank 4 of 8, 0.8 below TinierHAR. Better than LITEWAY-Light on 10/16, LITEWAY on 12/16, RF on 11/16.
+- Random forest: faster and leaner in RAM on 16/16, more flash on 10/16, −3.1 points.
+- In the paper: introduction, end of 6.4, 6.1 (LITEWAY and RF counts), discussion opening and 8.2 with BayaHAR
+  (`bayahar`, ISWC 2026) as the backbone/adaptation argument. paper_results.py fails if another neural model ever
+  meets the budget on all datasets.
+
+### 11.11 Int8 post-training quantization of the trained models: pipeline and pilot (2026-11-23)
+
+Pipeline `mcu/ptq/` (driver `run.py` in the nano-har env, `worker.py` in HARena's `.venv-litert`, `score.py`):
+per dataset, seed and fold the trained `model_split_i.pt` goes through the same export as the board deployments
+(MicroHAR in the deployment layout, baselines with HARena's lowerings), litert-torch, AI Edge Quantizer static int8
+with per-channel weights and FP32 graph input/output (HARena's recipe), calibrated on 256 training windows of the
+fold (seeded), then runs on every test window in the LiteRT interpreter. Forest: uint8 leaves in the driver.
+Results per fold in `mcu/ptq_results/<model>/<dataset>_seed<s>_fold<i>.json`, scored into `mcu/results/ptq.csv`.
+
+Checks built in: float PyTorch predictions reproduce the run's own test confusion matrices (True on every pilot
+fold, the scorer reproduces UTD-MHAD seed 0 pooled F1 72.47 exactly), and the float32 TFLite model agrees with
+PyTorch on the first 200 test windows (1.0 on every pilot fold), so all changes come from quantization.
+
+Pilot, agreement int8 vs float predictions (fold 0, seed 0):
+
+| Model | HAPT | PAMAP2 |
+|---|---:|---:|
+| MicroHAR | 0.984 | 0.933 |
+| LITEWAY-Light | 0.970 | 0.936 |
+| LITEWAY | 0.844 | 0.708 |
+| TinierHAR | 0.952 | 0.891 |
+| TinyHAR | 0.993 | 0.993 |
+| MLP-HAR | 0.114 | 0.055 |
+| CNN-HAR | 0.957 | 0.962 |
+
+- MLP-HAR collapses: its LayerNorms become int8 MEAN, SQUARED_DIFFERENCE, RSQRT, int8 logits correlate −0.23 with
+  float (HAPT fold 0). This is what the deployed int8 MLP-HAR computes, not a pipeline error.
+- UTD-MHAD seed 0, all folds: MicroHAR 72.5 → 69.1 (−3.3), LITEWAY-Light 71.6 → 69.7 (−1.9).
+- Calibration size barely matters (UTD-MHAD, MicroHAR 68.7 / 69.1 / 68.2 with 64 / 256 / 1024 windows).
+- Cost: PAMAP2 fold 0, all seven models, 275 s (CNN-HAR and TinyHAR dominate). HAPT fold ~1 min.
+- Verdict so far: PTQ costs MicroHAR a few points on small folds. Needs the full run before any paper claim.

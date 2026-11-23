@@ -3,7 +3,8 @@
  *
  * One fitted forest per firmware (forest_gen.h, written by mcu/forest/gen_forest.py from a run's checkpoint):
  * per window, the ten tsfresh MinimalFCParameters of every channel (nano_har.baselines.random_forest), then a walk
- * of every tree and the argmax of the averaged leaf probabilities, as scikit-learn predicts. The window arrives in
+ * of every tree and the argmax of the summed leaf probabilities, as scikit-learn predicts, with the probabilities
+ * stored as uint8 (p * 255) like the networks' int8 weights. The window arrives in
  * float32 in RAM, like the TFLM deployments; the forest is const data in flash, like TFLM's weights.
  * Timed with the DWT cycle counter while interrupts are locked.
  *
@@ -25,7 +26,7 @@
 static float window[N_STEPS * N_CHANNELS]; /* (T, D) row-major, as the network deployments receive it */
 static float column[N_STEPS];              /* one channel, reordered in place by the median */
 static float features[N_FEATURES];
-static float votes[N_CLASSES];
+static uint32_t votes[N_CLASSES]; /* at most N_TREES * 255 */
 
 /* k-th smallest of v[0..n), reordering v (Hoare's selection). */
 static float select_kth(float *v, int n, int k)
@@ -102,18 +103,18 @@ static void extract_features(void)
 }
 
 /* Nodes in scikit-learn's depth-first order: the left child of node i is i + 1, NODE_NEXT holds the right child,
- * or at a leaf (NODE_FEATURE < 0) the leaf's row in LEAF_PROBA. */
+ * or at a leaf (NODE_FEATURE < 0) the leaf's row in LEAF_PROBA. Ties go to the first class, as numpy's argmax. */
 static int predict(void)
 {
 	for (int k = 0; k < N_CLASSES; k++) {
-		votes[k] = 0.0f;
+		votes[k] = 0;
 	}
 	for (int tree = 0; tree < N_TREES; tree++) {
 		int node = TREE_ROOT[tree];
 		while (NODE_FEATURE[node] >= 0) {
 			node = features[NODE_FEATURE[node]] <= NODE_THRESHOLD[node] ? node + 1 : TREE_ROOT[tree] + NODE_NEXT[node];
 		}
-		const float *p = LEAF_PROBA[NODE_NEXT[node]];
+		const uint8_t *p = LEAF_PROBA[NODE_NEXT[node]];
 		for (int k = 0; k < N_CLASSES; k++) {
 			votes[k] += p[k];
 		}
