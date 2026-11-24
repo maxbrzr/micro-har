@@ -2,8 +2,9 @@
 
 For each dataset, seed, and fold, this loads the fold's data as training did (WharData, same seed and folds), takes
 CALIBRATION training windows for calibration, and hands the fold's models to mcu/ptq/worker.py in HARena's litert
-environment, which exports, quantizes, and runs them on the test windows. The random forest is checked here
-(uint8 leaf probabilities, as on the board). Writes one JSON per model, dataset, seed, and fold:
+environment, which exports, quantizes, and runs them on the test windows. The random forest is quantized here with
+the same recipe (int8 input, integer features requantized to int8, int8 thresholds, uint8 leaves, calibrated on the
+same windows, nano_har.baselines.random_forest.quantize_forest). Writes one JSON per model, dataset, seed, and fold:
 
     mcu/ptq_results/<model>/<dataset>_seed<s>_fold<i>.json
         int8 and float test confusion matrices by subject, agreement, and whether the float predictions here
@@ -33,7 +34,8 @@ import torch
 NANO_HAR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(NANO_HAR / "src"))
 
-from nano_har.baselines.random_forest import minimal_features, predict_flat_batch  # noqa: E402
+from nano_har.baselines.random_forest import (minimal_features, predict_flat_batch, predict_int8,  # noqa: E402
+                                             quantize_forest)
 from nano_har.benchmark import DATASETS  # noqa: E402
 from nano_har.data import WharData  # noqa: E402
 
@@ -74,6 +76,39 @@ def run_dataset(ds_id: str, seed: int, models: list[str], folds: list[int] | Non
     runs = {m: NANO_HAR / "runs" / f"{m}_{ds_id}_seed{seed}_window3s" for m in models}
     cfg = json.loads((runs[models[0]] / "result.json").read_text())["config"]
     data = WharData(ds_id, datasets_dir, cfg["window_time"], cfg["seed"], cfg["num_folds"], cfg["val_fraction"])
+    # Runs trained on another download with other subject ids (MHEALTH, findings 11.15) get the data with their ids.
+    groups: dict[str, list[str]] = {}
+    for m in models:
+        groups.setdefault(json.dumps(subject_map(data.subject_counts(), runs[m])), []).append(m)
+    if len(groups) > 1 or next(iter(groups)) != "null":
+        done = []
+        for key, group in groups.items():
+            mapping = json.loads(key)
+            if mapping:
+                print(f"  {ds_id} seed {seed}: subject ids of {', '.join(group)} remapped {mapping}", flush=True)
+            sub = WharData(ds_id, datasets_dir, cfg["window_time"], cfg["seed"], cfg["num_folds"], cfg["val_fraction"],
+                           subject_map=mapping) if mapping else data
+            done += run_folds(ds, ds_id, seed, group, folds, sub, runs, litert, out, n_cal)
+        return done
+    return run_folds(ds, ds_id, seed, models, folds, data, runs, litert, out, n_cal)
+
+
+def subject_map(counts: dict[str, int], run: Path) -> dict[str, str] | None:
+    """Ids of this download -> ids of the run's download, matched by windows per subject (None: the same ids)."""
+    theirs: dict[str, int] = {}
+    for s in json.loads((run / "result.json").read_text())["splits"]:
+        for k, cm in s["test_confusion_by_subject"].items():
+            theirs[k] = theirs.get(k, 0) + int(np.sum(cm))
+    if theirs == counts:
+        return None
+    by_count = {c: k for k, c in theirs.items()}
+    if sorted(theirs.values()) != sorted(counts.values()) or len(by_count) != len(theirs):
+        raise SystemExit(f"{run}: subjects differ from the data and cannot be matched by window counts")
+    return {k: by_count[c] for k, c in counts.items() if by_count[c] != k}
+
+
+def run_folds(ds, ds_id: str, seed: int, models: list[str], folds: list[int] | None, data: WharData, runs: dict,
+              litert: Path, out: Path, n_cal: int) -> list[str]:
     done = []
     for index, split in enumerate(data.splits):
         if folds is not None and index not in folds:
@@ -93,10 +128,13 @@ def run_dataset(ds_id: str, seed: int, models: list[str], folds: list[int] | Non
             if flat is None:  # some seed-0 forests were trained before the trees were saved
                 print(f"  SKIPPED random-forest {ds_id} seed {seed} fold {index}: no saved trees", flush=True)
             else:
+                # int8 as the networks: input, features, and thresholds int8, leaves uint8, calibrated on `cal`
+                t0 = time.perf_counter()
                 feats = minimal_features(x).astype(np.float32)
-                results["random-forest"] = dict(float=predict_flat_batch(flat, feats),
-                                                int8=predict_flat_batch(flat, feats, quantized=True),
-                                                times={}, int8_bytes=None)
+                qp = quantize_forest(flat, cal)
+                results["random-forest"] = dict(float=predict_flat_batch(flat, feats), int8=predict_int8(flat, qp, x),
+                                                leaves_only=predict_flat_batch(flat, feats, quantized=True),
+                                                times={"total": time.perf_counter() - t0}, int8_bytes=None)
         neural = [m for m in todo if m in NEURAL]
         if neural:
             with tempfile.TemporaryDirectory(prefix="ptq_") as job:
@@ -126,6 +164,8 @@ def run_dataset(ds_id: str, seed: int, models: list[str], folds: list[int] | Non
                           int8_bytes=r["int8_bytes"], times=r["times"], fp32_tflite_agree=r.get("fp32_tflite_agree"),
                           float_confusion_by_subject=float_cm,
                           int8_confusion_by_subject=by_subject(subjects, y, r["int8"], ds.K))
+            if "leaves_only" in r:  # the earlier forest quantization (uint8 leaves, float features and thresholds)
+                record["leaves_only_agree"] = float(np.mean(r["float"] == r["leaves_only"]))
             outs[m].parent.mkdir(parents=True, exist_ok=True)
             outs[m].write_text(json.dumps(record) + "\n")
             done.append(f"{m} {ds_id} seed {seed} fold {index}: agree {record['agree']:.4f}, "

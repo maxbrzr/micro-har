@@ -103,9 +103,10 @@ for the paper's ablation and discussion sections.
 
 ## Random forest on the MCU (findings 11.3)
 
-Measured on all 16 datasets with uint8 leaf probabilities (findings 11.8), `mcu/results/nrf5340_forest.csv`, in the paper.
-Open: int8 macro-F1 of all models. Pipeline `mcu/ptq/` and pilot done (findings 11.11), full run pending
-(`mcu/ptq/run.py --jobs 4`, then `mcu/ptq/score.py`), then into the paper.
+Now quantized like the networks (int8 input, features, thresholds, uint8 leaves, findings 11.13). Int8 macro-F1 of
+all models done (`mcu/results/ptq.csv`, findings 11.12). Int8 firmware built and bit-exact on the host (11.14).
+Seed-0 forests retrained, MHEALTH ids fixed in PTQ (11.15).
+Open: board run of the int8 forest (`DATASETS_DIR=... sh mcu/forest/run_all.sh`), then the paper (5.4 setup, Fig. 5 and 7, Table 4, int8 F1 of all models).
 
 ## Cluster (2026-11-19)
 

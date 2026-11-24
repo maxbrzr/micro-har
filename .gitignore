@@ -19,3 +19,6 @@ mcu/tflm_results/
 /hydra/
 .env
 ptq_results/
+mcu/ptq_results_mhealth_wrong_ids
+mcu/ptq_results_rf_leaves_only
+runs_backup

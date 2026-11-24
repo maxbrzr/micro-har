@@ -1,18 +1,20 @@
 #!/bin/sh
 # Measure every paper dataset's forest on the board (seed 1, fold 0; seed 0 lacks trees for PAMAP2, SAD, UMAFall).
+# Int8 forest (findings 11.13), calibrated on the fold's training windows, so the datasets are needed.
 # Writes mcu/results/nrf5340_forest.csv: the firmware's F, line plus the build's FLASH and RAM totals.
-#     sh mcu/forest/run_all.sh [dataset ...]
+# (The uint8-leaves forest with float features is kept in nrf5340_forest_uint8_leaves.csv.)
+#     DATASETS_DIR="/Volumes/Samsung SSD/nano-har/datasets" sh mcu/forest/run_all.sh [dataset ...]
 set -e
 cd "$(dirname "$0")/../.."
 P=$PWD
 . mcu/env.sh
 OUT=mcu/results/nrf5340_forest.csv
 LOG=mcu/build_forest/logs; mkdir -p $LOG
-[ -f $OUT ] || echo "dataset,min_cycles,median_cycles,predicted,expected,max_feature_error_ppm,nodes,leaves,model_bytes,ram_bytes,firmware_flash_bytes,firmware_ram_bytes" > $OUT
+[ -f $OUT ] || echo "dataset,min_cycles,median_cycles,predicted,expected,feature_mismatches,nodes,leaves,model_bytes,ram_bytes,firmware_flash_bytes,firmware_ram_bytes" > $OUT
 DS=${*:-"dsads hapt hhar mhealth motion_sense pamap2 sad uci_har uma_fall unimib_shar up_fall usc_had utd_mhad w_har wear wisdm"}
 printf 'r\nh\nloadfile %s/mcu/build_forest/merged.hex\nr\ng\nq\n' "$P" > $LOG/flash.jlink
 for d in $DS; do
-  uv run python mcu/forest/gen_forest.py --run runs/random-forest_${d}_seed1_window3s --fold 0
+  uv run python mcu/forest/gen_forest.py --datasets-dir "${DATASETS_DIR:?set DATASETS_DIR}" --run runs/random-forest_${d}_seed1_window3s --fold 0
   (cd $NCS && west build -b nrf5340dk/nrf5340/cpuapp -d $P/mcu/build_forest $P/mcu/forest) > $LOG/build_$d.txt 2>&1 \
     || { echo "$d: build failed ($(grep -o "overflowed by [0-9]* bytes" $LOG/build_$d.txt)), see $LOG/build_$d.txt"; continue; }
   # the linker prints B, KB or MB

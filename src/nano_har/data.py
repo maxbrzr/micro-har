@@ -86,17 +86,29 @@ class WharData:
     """Leave-k-subjects-out folds of one dataset. Normalization statistics come from each fold's training set."""
 
     def __init__(self, dataset: str, datasets_dir: str | Path, window_time: float, seed: int, num_folds: int,
-                 val_fraction: float = 0.15):
+                 val_fraction: float = 0.15, subject_map: dict | None = None):
+        """subject_map: renames subject ids before the folds are drawn, to reproduce the folds of a run trained on
+        another download of the dataset, whose ids whar-datasets assigned in another file-listing order
+        (findings 11.15; see subject_counts)."""
         cfg = whar_config(dataset, datasets_dir, window_time, seed, num_folds)
         self.cfg = cfg
         self.n_classes = cfg.num_of_activities
         self._pre = PreProcessingPipeline(cfg)
         self._activity_df, self._session_df, self._window_df = self._pre.run()
+        if subject_map:
+            ids = self._session_df["subject_id"]
+            self._session_df["subject_id"] = ids.map(lambda i: type(i)(subject_map.get(str(i), i)))
         self.splits = LKSOSplitter(cfg).get_splits(self._session_df, self._window_df)
         self.splits = [
             session_val_split(s, self._window_df, self._session_df, val_fraction, seed + i)
             for i, s in enumerate(self.splits)
         ]
+
+    def subject_counts(self) -> dict[str, int]:
+        """Windows per subject id, which identify the subjects of a dataset across downloads."""
+        ids, counts = np.unique(_window_subjects(self._window_df.index, self._window_df, self._session_df),
+                                return_counts=True)
+        return {str(i): int(c) for i, c in zip(ids, counts)}
 
     def test_subjects(self, split) -> np.ndarray:
         """Subject id of each test window, in the order of the unshuffled test loader."""

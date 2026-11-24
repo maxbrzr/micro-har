@@ -74,8 +74,8 @@ FLASH_KB = 1024.0
 TFLM_RESULTS = Path(__file__).resolve().parents[1] / "mcu" / "tflm_results" / "main" / "experiments"
 
 
-# The random forest is not a TFLM model: plain C firmware on the same board (mcu/forest, findings 11.6). RAM is its
-# working buffers (float32 window, channel copy, features, votes), the counterpart of the arena; flash the whole
+# The random forest is not a TFLM model: plain C firmware on the same board (mcu/forest, int8 since findings 11.13). RAM is
+# its working buffers (float32 window, int16 channel copy, int8 features, votes), the counterpart of the arena; flash the whole
 # firmware. A dataset missing from the CSV did not fit the flash (WEAR).
 FOREST_RESULTS = Path(__file__).resolve().parents[1] / "mcu" / "results" / "nrf5340_forest.csv"
 
@@ -86,7 +86,7 @@ def forest_result(dataset: str) -> dict:
         return dict(latency_tflm=np.nan, ram_tflm=np.nan, flash_tflm=np.nan,
                     tflm_status="does not fit" if rows else "n/a")
     r = rows[dataset]
-    if r["predicted"] != r["expected"]:
+    if r["predicted"] != r["expected"] or r.get("feature_mismatches", "0") != "0":
         raise SystemExit(f"forest on the board disagrees with Python on {dataset}")
     return dict(latency_tflm=int(r["median_cycles"]) / 128e3, ram_tflm=int(r["ram_bytes"]) / 1024,
                 flash_tflm=int(r["firmware_flash_bytes"]) / 1024, tflm_status="ok")

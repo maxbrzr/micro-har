@@ -1462,3 +1462,109 @@ Pilot, agreement int8 vs float predictions (fold 0, seed 0):
 - Calibration size barely matters (UTD-MHAD, MicroHAR 68.7 / 69.1 / 68.2 with 64 / 256 / 1024 windows).
 - Cost: PAMAP2 fold 0, all seven models, 275 s (CNN-HAR and TinyHAR dominate). HAPT fold ~1 min.
 - Verdict so far: PTQ costs MicroHAR a few points on small folds. Needs the full run before any paper claim.
+
+### 11.12 Int8 PTQ, full run (2026-11-23, mcu/results/ptq.csv)
+
+Mean macro-F1 over datasets, float → int8 (Δ), prediction agreement:
+
+| model | datasets | float | int8 | Δ | agree |
+|---|---|---|---|---|---|
+| CNN-HAR | 16 | 80.0 | 78.5 | −1.5 | .965 |
+| MicroHAR | 16 | 79.7 | 77.6 | −2.1 | .941 |
+| LITEWAY-Light | 16 | 79.3 | 75.5 | −3.8 | .919 |
+| TinierHAR | 15 | 80.5 | 76.2 | −4.3 | .922 |
+| TinyHAR | 6 | 78.0 | 77.9 | −0.1 | .976 |
+| LITEWAY | 16 | 76.1 | 60.9 | −15.2 | .728 |
+| MLP-HAR | 16 | 76.1 | 4.1 | −72.1 | .115 |
+| Random forest (leaves only, superseded) | 16 | 76.4 | 76.4 | −0.0 | 1.000 |
+| Random forest (full int8, 11.13) | 16 | 76.4 | 75.9 | −0.5 | .974 |
+
+- Random forest (leaves only, superseded by 11.13): no loss because only the leaf probabilities are quantized (uint8, as on the board). Features and split thresholds stay float32, so every window reaches the same leaves, and the uint8 rounding (≤ 1/510 per leaf) only flips the argmax on near-ties. Lowest fold agreement .9954. Only 2 seeds score because seed-0 forests of some datasets lack saved trees.
+- Float = run: the forest's 7 mismatching folds are 12 of 666,978 windows (float ties). MicroHAR and LITEWAY-Light fail the check on 24 and 27 folds, almost all MHEALTH, about 1,000 windows of 693,501 each. TinierHAR has 1 window. To check before using the MHEALTH int8 numbers.
+
+### 11.13 Random forest quantized like the networks (2026-11-23, mcu/results/ptq.csv)
+
+- Why: 11.8 and 11.12 quantized only the leaves (uint8) and kept the features and thresholds float32. That isn't the
+  networks' precision. Now `quantize_forest`/`predict_int8` in `baselines/random_forest.py` follow AI Edge
+  Quantizer's static int8 recipe:
+  - The input window is int8 per tensor (asymmetric, range includes 0, scale = range/255, round half away), the
+    same rule as `tensor_zp_scale_from_min_max` and TFLite QUANTIZE.
+  - The ten features are computed in integer from the int8 window (int64 accumulators, exact integer sqrt), then
+    requantized to int8 per feature with a fixed-point multiplier (int32 mantissa, shift, round half up).
+  - Thresholds are int8 in their feature's scale: q_t = floor(t/s) + zp, split q_x <= q_t.
+  - Leaves stay uint8, votes are summed as integers.
+  - Calibration uses the same 256 training windows per fold as the networks (`mcu/ptq/run.py`).
+  - The one deviation: one scale per feature instead of per tensor, since the ten statistics differ by orders of
+    magnitude, like the output channels of a layer.
+- Checks (HAPT seed 1 fold 0): the dequantized int8 features are off by 1.8 % of each feature's std on average
+  (max 8.6 %), 8 % of feature values saturate, the median feature takes 81 distinct int8 values. Shifting every
+  threshold by +3 steps drops agreement from .994 to .970, so the int8 path is really used.
+- Result, all folds (2 seeds on UMAFall, PAMAP2 and SAD, missing seed-0 trees): float 76.4 → int8 75.9 (−0.5),
+  agreement .974 (lowest fold .79), leaves-only agreement .9999.
+  - Per dataset, Δ is between −0.9 and +1.0 except USC-HAD at −6.2.
+  - USC-HAD hurts all models (MicroHAR −3.2, CNN-HAR −3.7, LITEWAY-Light −8.9, TinierHAR −7.3, LITEWAY −28.7).
+    Its standardized channels (std ≈ 1) have calibration outliers to −29, so the per-tensor input scale is
+    0.18, about 5 int8 steps per std. That's a property of the shared input quantization, not of the forest.
+- Ranking of PTQ loss: TinyHAR −0.1, forest −0.5, CNN-HAR −1.5, MicroHAR −2.1, LITEWAY-Light −3.8, TinierHAR −4.3,
+  LITEWAY −15.2, MLP-HAR −72.1. The forest's int8 F1 (75.9) stays below MicroHAR's (77.6).
+- Old leaves-only files: `mcu/ptq_results_rf_leaves_only/`. Board firmware still uses float features and thresholds
+  (`mcu/forest/gen_forest.py`), so its latency and flash are not yet the int8 forest's (steps 3 to 5).
+
+### 11.14 Int8 forest firmware (2026-11-24, mcu/forest)
+
+- `src/forest_int8.h` holds the C inference used by both the board (`main.c`) and the host check (`host_test.c`).
+  - The float32 window is quantized with roundf(x / scale) + zp, then the integer features (int32 sums, int64
+    spread, bitwise isqrt64) are requantized to int8 per feature with an int32 mantissa and shift.
+  - Nodes are 5 B: an int16 feature, an int8 threshold and an int16 next index. Leaves are uint8 and votes uint32.
+  - RAM: the float32 window, an int16 channel copy, int8 features and the votes.
+- `gen_forest.py` now takes `--datasets-dir`, because it calibrates on the same fold training windows as
+  `mcu/ptq/run.py` (`fold_data`). The board window is the fold's first real test window (before: N(0,1) noise),
+  and the board checks all int8 features exactly (CSV column `feature_mismatches`, was `max_feature_error_ppm`).
+- Python `quantize_input` now rounds in float64 from the float32 quotient, so it equals C roundf at .5 edges.
+  The PTQ forest rerun after this change is unchanged: 76.4 → 75.9.
+- Host bit-exactness (`host_test.sh`, seed 1 fold 0, all test windows up to 5000, 16 datasets): 0 feature
+  mismatches of 3.9 M and 0 class mismatches of 24,856.
+- Build (WEAR, largest): model data 408,088 B (uint8-leaves forest 494,6xx B, see `nrf5340_forest_uint8_leaves.csv`),
+  firmware FLASH 445,292 B (was 519 KB), RAM 21,472 B.
+- Board numbers pending (`run_all.sh` writes `mcu/results/nrf5340_forest.csv`). Until then `paper_results.py` finds
+  no forest CSV, so don't regenerate the paper.
+
+### 11.15 PTQ: seed-0 forests retrained, MHEALTH subject ids remapped (2026-11-24)
+
+- Seed-0 forests of UMAFall, PAMAP2 and SAD were retrained with saved trees (old runs in `runs_backup/`). Test
+  confusions are identical to the old runs on every fold, so the float F1 is unchanged. Forest int8: 3 seeds on 16
+  datasets, 76.4 → 75.9 (−0.5), unchanged.
+- MHEALTH mismatch (11.12) explained:
+  - MicroHAR and LITEWAY-Light were trained on MHEALTH on 2026-11-18 from another download (findings 6.1 and 9.x).
+    All other models were trained later on the SSD copy.
+  - whar-datasets numbers subjects in file-listing order, so the two copies hold the same 10 subjects with permuted
+    ids. The windows per subject are the same set and all distinct (407, 422, … 452): id 2 has 407 windows in the
+    old copy and 452 on the SSD.
+  - The PTQ evaluation on the SSD therefore tested fold i of these two models on a subject they had trained on.
+    Example: MicroHAR fold 0 float accuracy was .985 in PTQ against .781 in its run.
+- Fix: `WharData(subject_map=...)` renames ids before the folds are drawn. `mcu/ptq/run.py` derives the map from
+  the windows per subject (run vs data) and loads the data per id group. Data and runs that already agree are
+  unaffected.
+  - After the fix, the test subjects match. 38 (MicroHAR) and 79 (LITEWAY-Light) of 13,044 MHEALTH test windows
+    still differ from the run. These are likely session ids (also listing order), which change the validation split
+    and with it the normalization statistics. There is no test leak.
+  - Old files are in `mcu/ptq_results_mhealth_wrong_ids/`.
+- Paper float F1 is not affected: each run is evaluated on its own held-out subjects. Only per-fold pairing across
+  the two copies differs, as noted in 6.1.
+- Corrected PTQ means: MicroHAR 79.5 → 77.4 (−2.1), LITEWAY-Light 79.0 → 75.3 (−3.8). MHEALTH alone: MicroHAR
+  94.6 → 94.0, LITEWAY-Light 94.0 → 93.0. The other models are unchanged.
+
+### 11.16 Int8 forest on the board (2026-11-24, mcu/results/nrf5340_forest.csv)
+
+- All 16 datasets: predicted = expected and 0 int8 feature mismatches against `predict_int8`, on a real test window.
+- Against the uint8-leaves forest (`nrf5340_forest_uint8_leaves.csv`):
+  - Firmware flash is 10–24 % smaller (WEAR 519 → 435 KB, HHAR 298 → 226, WISDM 221 → 169).
+  - RAM is 0.2–2 KB smaller: int16 channel and int8 features instead of float.
+  - Latency is 5–40 % higher (UP-Fall 1.61 → 2.23 ms, SAD 5.20 → 6.74, UMAFall 13.1 → 15.3), except WISDM −8 %.
+    The cost is per sample: roundf(x / scale) and int16 select, plus a bitwise 64-bit isqrt per channel. The M33's FPU
+    made the float features cheap, so the int8 forest pays for integer emulation. The latency stays in the
+    milliseconds, still a small fraction of MicroHAR's.
+- Against MicroHAR: forest flash is larger on 8/16 (was 10/16): HAPT, HHAR, UCI-HAR, UniMiB-SHAR, UP-Fall,
+  USC-HAD, WEAR, WISDM. The median flash ratio is 1.00×, and the median latency ratio is 0.032×.
+- The paper still shows the uint8-leaves forest until `scripts/paper_results.py` and `mcu/paper_mcu.py` are rerun
+  and the 5.4 text is updated (next step).
