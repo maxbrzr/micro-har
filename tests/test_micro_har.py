@@ -68,3 +68,15 @@ def test_registry_builds_micro_har_with_and_without_options():
     assert not ablation.config.residual
     with pytest.raises(ValueError):
         parse_model_spec("micro-har+max_fused=48")
+
+
+@pytest.mark.parametrize("T,D,K", [(60, 3, 6), (150, 9, 12), (300, 52, 12)])
+def test_full_mix_ablation_matches_cost_and_latency_models(T, D, K):
+    from nano_har import cost, latency
+    from nano_har.micro_har import MicroHAR
+    from nano_har.model import count_parameters
+    model = MicroHAR(D, K, T, full_mix=True)
+    assert model(torch.randn(2, T, D)).shape == (2, K)
+    assert count_parameters(model) == cost.micro_har(T, D, K, full_mix=True).params
+    assert cost.micro_har(T, D, K, full_mix=True).params > cost.micro_har(T, D, K).params
+    assert latency.micro_har_ms(T, D, K, full_mix=True) > latency.micro_har_ms(T, D, K)

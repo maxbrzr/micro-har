@@ -25,6 +25,7 @@ max and attention ("attention": short max, long view weighted by a learned softm
 `dilate=True` gives the extra mixing blocks dilations 2, 4, ..., so n_strides=2 keeps a long receptive field.
 `fine_blocks=n` adds n blocks at T/4 after stem 2 (before the third stride), depthwise-only or, with
 `fine_mix=True`, full mixing blocks; both with an identity shortcut.
+`full_mix=True` makes the strided and extra mixing blocks full (k x 1) convs instead of depthwise-separable.
 `short_after=n` takes the short view after n of the extra mixing blocks instead of right after the strided ones.
 `early_short=True` takes the short view after stem 2, at T/4, so the classifier sees one view at the finer resolution.
 `head_hidden=n` gives the classifier a hidden layer of n units with ReLU (cross-channel interactions after pooling),
@@ -40,7 +41,7 @@ import torch
 import torch.nn as nn
 
 from .config import NanoHARConfig
-from .layers import AttentionPool, ConvStem, DWOnly, DWSep, SensorDropout, SensorFusion, SeparableFusion
+from .layers import AttentionPool, ConvStem, DWOnly, DWSep, FullMix, SensorDropout, SensorFusion, SeparableFusion
 
 
 class NanoHAR(nn.Module):
@@ -63,10 +64,14 @@ class NanoHAR(nn.Module):
 
         fine = [DWSep(c2, c2, k=k, stride=1, identity=True, relu_mid=cfg.relu_mid) if cfg.fine_mix else DWOnly(c2, k=k)
                 for _ in range(cfg.fine_blocks)]
-        strided = [DWSep(c2, c2, k=k, stride=2, relu_mid=cfg.relu_mid) for _ in range(cfg.n_strides - 2)]
-        extra = [DWSep(c2, c2, k=k, stride=1, identity=cfg.mix_residual, dilation=2 ** (i + 1) if cfg.dilate else 1,
-                       relu_mid=cfg.relu_mid)
-                 for i in range(cfg.n_mix - 1)]
+        if cfg.full_mix:  # ablation: full (k x 1) convs instead of depthwise-separable mixing blocks
+            strided = [FullMix(c2, c2, k=k, stride=2) for _ in range(cfg.n_strides - 2)]
+            extra = [FullMix(c2, c2, k=k, identity=cfg.mix_residual) for _ in range(cfg.n_mix - 1)]
+        else:
+            strided = [DWSep(c2, c2, k=k, stride=2, relu_mid=cfg.relu_mid) for _ in range(cfg.n_strides - 2)]
+            extra = [DWSep(c2, c2, k=k, stride=1, identity=cfg.mix_residual,
+                           dilation=2 ** (i + 1) if cfg.dilate else 1, relu_mid=cfg.relu_mid)
+                     for i in range(cfg.n_mix - 1)]
         self.encoder = nn.Sequential(
             ConvStem(c1, k=k, stride=2, residual=cfg.stem_shortcut(1),
                      act="none" if cfg.stem1_linear else cfg.stem_act),

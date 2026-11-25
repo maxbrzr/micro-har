@@ -48,8 +48,8 @@ def nano_har(T: int, D: int, C: int, config: NanoHARConfig | None = None, **over
     cost = k * c1 + (1 + int(cfg.stem_shortcut(2))) * c1 * c2
     p += cost;                      m += cost * t * D
     t_short = t                                             # short view length with early_short
-    block = k * c2 + c2 * c2                                # 3 mixing block(s)
-    fine = block if cfg.fine_mix else k * c2                # 2b fine blocks at T/4 (identity adds are free)
+    block = k * c2 * c2 if cfg.full_mix else k * c2 + c2 * c2  # 3 mixing block(s)
+    fine = k * c2 + c2 * c2 if cfg.fine_mix else k * c2                # 2b fine blocks at T/4 (identity adds are free)
     p += fine * cfg.fine_blocks;    m += fine * cfg.fine_blocks * t * D
     for i, stride in enumerate([2] * (cfg.n_strides - 2) + [1] * (cfg.n_mix - 1)):
         t = _out_len(t, k, stride)

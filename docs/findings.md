@@ -1568,3 +1568,72 @@ Mean macro-F1 over datasets, float → int8 (Δ), prediction agreement:
   USC-HAD, WEAR, WISDM. The median flash ratio is 1.00×, and the median latency ratio is 0.032×.
 - The paper still shows the uint8-leaves forest until `scripts/paper_results.py` and `mcu/paper_mcu.py` are rerun
   and the 5.4 text is updated (next step).
+
+### 11.17 Int8 forest and PTQ macro-F1 in the paper (2026-11-24)
+
+- `paper_results.py`:
+  - New `tables/ptq.tex` (appendix Table 10, table*): FP32 and int8 per dataset × model, in summary order, "fails"
+    where any fold's int8 model doesn't run, and a last row with Δ and the dataset count. FP32 is the run's value,
+    as in Fig. 5. The PTQ float reproduces it within 0.1 points (MHEALTH MicroHAR −0.09, LITEWAY-Light +0.07,
+    forest float ties ≤ 0.02).
+  - Table 4 gets an Int8 column (mean Δ, dataset count as superscript when < 16, not bolded) and tabcolsep 1 pt.
+  - New `ptq/...` variables.
+- `paper_mcu.py`: the leaves-only `mcu/rf/quant/*` keys are gone. Forest keys now come from the int8 board CSV.
+- Int8 failures:
+  - TinyHAR's int8 model fails on 182 of 462 folds (10 datasets incomplete) and TinierHAR's on 22 of 24 UTD-MHAD
+    folds.
+  - All of them are TFLite's int8 DIV check (`data[i] != zero_point`): a divisor quantizes to zero.
+- Text:
+  - 5.4: the forest is quantized like the networks, and every fold model is PTQ-evaluated (both refer to appendix
+    A.x `sec:app-ptq`).
+  - 6.3:
+    - Forest flash is 1.06× geometric mean and larger on 8/16.
+    - The drop paragraph: MicroHAR −2.1 (2nd of the 5 neural models that run everywhere, after CNN-HAR −1.5),
+      LITEWAY-Light −3.8, TinierHAR −4.3, LITEWAY −15.2, MLP-HAR collapses to 4.1.
+    - After int8, MicroHAR is 2.1 ahead of LITEWAY-Light and better on 13/16.
+  - Pareto flash sentence reworded. Intro: "8 of the 16 datasets".
+- The flash front is still CNN-HAR and MicroHAR. Discussion and abstract claims about the forest ("more flash on N",
+  "less accurate") still hold via variables.
+
+### 11.18 Table 4 Int8 column relative to MicroHAR (2026-11-24)
+
+- The Int8 column is now like ΔF1. MicroHAR's row shows its absolute int8 mean (77.4). Every other model shows its
+  mean int8 F1 minus MicroHAR's int8 F1 on the datasets where it fits (tflm_status ok) and its int8 model runs.
+  The superscript gives that count when it's below Fits. Bolded as max with MicroHAR = 0.
+- Values:
+
+  | Model | Int8 vs MicroHAR | Datasets |
+  |---|---|---|
+  | CNN-HAR | +4.6 | 8 |
+  | TinyHAR | −2.7 | 3 of 12 fitting |
+  | MLP-HAR | −73.4 | |
+  | TinierHAR | −1.3 | 11 of 12 |
+  | LITEWAY | −16.4 | |
+  | LITEWAY-Light | −2.1 | |
+  | Random forest | −1.4 | |
+
+  CNN-HAR is ahead because it fits only the 8 datasets with the fewest channels, where its float lead is
+  already +2.2.
+- "(ours)" removed from Table 4 (it stays in the appendix PTQ header). "In time" renamed "Timely".
+
+## 14. Ablations for Section 7 (plan 2026-11-24)
+
+Variants against `micro-har`, 3 seeds: short view only (`multi_scale=false,n_mix=1`), long view only
+(`multi_scale=false`), ReLU after Stem 1 (`stem1_linear=false`), `view_pool=mean`, `view_pool=attention` on all
+16 datasets; r = 4 (`virtual_sensors=4`) on the 7 datasets where the pow2 rule gives r = 8 (r = 4 is impossible
+with 3 channels). Shortcuts, full convolutions, and LeakyReLU are argued from cost, not rerun.
+
+### 14.1 r = 4 instead of 8, seed 0 only (interim, 2026-11-24)
+
+| Dataset | MicroHAR | r = 4 | Δ |
+|---|---|---|---|
+| MotionSense | 93.0 | 93.0 | -0.0 |
+| MHEALTH | 94.2 | 92.8 | -1.4 |
+| UMAFall | 59.3 | 59.9 | +0.6 |
+| UP-Fall | 60.5 | 61.6 | +1.1 |
+| DSADS | 89.6 | 89.1 | -0.5 |
+| PAMAP2 | 81.8 | 82.4 | +0.6 |
+| SAD | 99.5 | 96.8 | -2.7 |
+
+Mean -0.3 points, 3 better / 3 worse / 1 tie. Verdict pending seeds 1 and 2: on one seed r = 8 is not clearly
+better, unlike the earlier cap-32 runs (about -2.5 on DSADS and PAMAP2, findings 6.2-6.4, sqrt rule).

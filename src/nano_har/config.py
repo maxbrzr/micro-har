@@ -43,6 +43,8 @@ class NanoHARConfig:
     short_after: int = 0       # multi_scale: extra (unstrided) mixing blocks before the short view is taken
     dilate: bool = False       # dilations 2, 4, ... in the extra (unstrided) mixing blocks: longer context, same cost
     relu_mid: bool = False     # mixing blocks: ReLU between depthwise and 1x1 conv, signed output (linear bottleneck)
+    full_mix: bool = False     # ablation: strided and extra mixing blocks as full (k x 1) convs, c2 -> c2, instead of
+    #   depthwise-separable (k c2^2 instead of k c2 + c2^2 weights per block)
     stem_shortcuts: str = "both"  # with residual: stems that keep their 1x1 shortcut (both, stem1, stem2, none)
     stem_act: str = "relu"     # activation of both stems: "relu" or "leaky" (slope 0.1, a separate int8 operator)
     stem1_linear: bool = False  # no activation after stem 1, so signed values reach stem 2 without a shortcut
@@ -83,6 +85,8 @@ class NanoHARConfig:
             raise ValueError("fine_blocks must be >= 0")
         if self.fine_mix and not self.fine_blocks:
             raise ValueError("fine_mix sets the type of the fine blocks, so it needs fine_blocks >= 1")
+        if self.full_mix and (self.relu_mid or self.dilate):
+            raise ValueError("full_mix replaces the depthwise-separable blocks, so relu_mid and dilate do not apply")
         if self.early_short and self.short_after:
             raise ValueError("early_short and short_after both place the short view; use one")
         if self.stem_shortcuts not in ("both", "stem1", "stem2", "none"):

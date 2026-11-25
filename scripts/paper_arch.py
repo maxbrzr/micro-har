@@ -70,10 +70,15 @@ def example() -> dict[str, str]:
     v["arch/ex/mh/params"], v["arch/ex/mh/macs"], v["arch/ex/mh/ms"] = fmt_int(mh.params), fmt_k(mh.macs), fmt_ms(total_ms)
     v["arch/ex/lw/params"], v["arch/ex/lw/macs"], v["arch/ex/lw/ms"] = fmt_int(lw.params), fmt_k(lw.macs), fmt_ms(lw_ms)
     v["arch/ex/cnn/params"], v["arch/ex/cnn/macs"] = f"{cnn.params / 1e3:.1f}k", fmt_k(cnn.macs)
+    # Lower bound: the cost model has no local response normalization (no CMSIS-NN kernel), see latency.cnn_har_ops.
+    v["arch/ex/cnn/ms"] = f"{latency.cnn_har_ms(T, C, K):.0f}"
     v["arch/ex/ratio/params"] = f"{mh.params / lw.params:.2f}"
     v["arch/ex/ratio/macs"] = f"{mh.macs / lw.macs:.2f}"
     v["arch/ex/ratio/ms"] = f"{total_ms / lw_ms:.2f}"
     v["arch/ex/lw/projection/params"] = fmt_int(8 * C * 16)  # LITEWAY-Light's shared 1x1 projection, 8C -> 16
+    # % of LITEWAY-Light's parameters in its projection on UCI-HAR (T = 150, C = 9, K = 6), next to its MCU profile (Sec. 3.1)
+    v["arch/uci_har/lw/projection/share"] = f"{100 * 8 * 9 * 16 / cost.liteway_light(150, 9, 6).params:.0f}"
+    v["arch/ex/cnn/fusion/params"] = fmt_int(20 * C * 400)  # CNN-HAR's 1 x C fusion convolution, 20 maps -> 400 (weights)
 
     # The earlier version: stem shortcuts and the sqrt rule (r = 4 here as well), to show what the shortcuts cost.
     old = latency.nano_har_ops(T, C, K)
@@ -99,6 +104,15 @@ def example() -> dict[str, str]:
     v["arch/ex/block/sep/folded/ms"] = fmt_ms(latency.milliseconds([dw_folded, pw]))
     v["arch/ex/block/full/macs"] = fmt_k(full.macs)
     v["arch/ex/block/sep/macs"] = fmt_k(dw_folded.macs + pw.macs)
+    v["arch/ex/block/full/params"], v["arch/ex/block/sep/params"] = fmt_int(5 * 8 * 8), fmt_int(5 * 8 + 8 * 8)
+    v["arch/ex/block/full/paramratio"] = f"{5 * 8 * 8 / (5 * 8 + 8 * 8):.1f}"
+    # Full-convolution ablation (full_mix): every mixing block as a full k x 1 conv, whole model.
+    fm = cost.micro_har(T, C, K, full_mix=True)
+    fm_ms = latency.micro_har_ms(T, C, K, full_mix=True)
+    v["arch/ex/fullmix/params"], v["arch/ex/fullmix/macs"], v["arch/ex/fullmix/ms"] = (
+        fmt_int(fm.params), fmt_k(fm.macs), fmt_ms(fm_ms))
+    v["arch/ex/fullmix/ratio/params"] = f"{fm.params / mh.params:.2f}"
+    v["arch/ex/fullmix/ratio/ms"] = f"{fm_ms / total_ms:.2f}"
     # Activation sizes (int8 bytes) of the running example.
     t1, t2, t3 = (T + 1) // 2, (T + 3) // 4, (T + 7) // 8
     for key, n in (("input", T * C), ("stem1", 4 * t1 * C), ("stem2", 8 * t2 * C), ("blocks", 8 * t3 * C)):

@@ -189,8 +189,8 @@ def tflm(v: dict[str, str]) -> None:
         v[f"mcu/tflm/{tag}/late/n"] = str(len(late_b))
         v[f"mcu/tflm/{tag}/ms/min"] = fmt(min(r["mean_ms"] for r in ok.values()), 0)
         v[f"mcu/tflm/{tag}/ms/max"] = fmt(max(r["mean_ms"] for r in ok.values()), 0)
-    # The random forest: plain C firmware, not TFLM, leaf probabilities in uint8 (mcu/forest/run_all.sh, findings
-    # 11.6 and 11.8). A paper dataset missing from the CSV did not fit the flash.
+    # The random forest: plain C firmware, not TFLM, int8 like the networks (mcu/forest/run_all.sh, findings 11.13 to
+    # 11.16). A paper dataset missing from the CSV did not fit the flash.
     import csv
     forest = {r["dataset"]: r for r in csv.DictReader((RESULTS / "nrf5340_forest.csv").open())}
     forest = {d: r for d, r in forest.items() if d in names}
@@ -208,13 +208,6 @@ def tflm(v: dict[str, str]) -> None:
     v["mcu/rf/flash/max"] = fmt(max(rf_flash.values()), 0)
     v["mcu/rf/faster/n"] = str(sum(rf_ms[d] < ms["mh"][d] for d in rf_ms if d in ms["mh"]))
     v["mcu/rf/flash/max/dataset"] = names[max(rf_flash, key=rf_flash.get)]
-    # uint8 leaf probabilities against the float32 forest on fold 0's test windows (mcu/forest/check_quant.py).
-    q = [r for r in csv.DictReader((RESULTS / "forest_quant_check.csv").open()) if r["dataset"] in names]
-    if {r["dataset"] for r in q} != set(names):
-        raise SystemExit("forest_quant_check.csv does not cover every paper dataset")
-    v["mcu/rf/quant/changed"] = str(sum(int(r["changed"]) for r in q))
-    v["mcu/rf/quant/windows"] = fmt(sum(int(r["windows"]) for r in q), 0)
-    v["mcu/rf/quant/f1/max"] = fmt(max(abs(float(r["f1_uint8"]) - float(r["f1_float"])) for r in q) * 100, 2)
     v["mcu/tflm/lwfull/late"] = listing([names[d] for d in ms["mh"] if load("liteway", d)["mean_ms"] > budget])
     v["mcu/tflm/lw/late/n"] = str(len(late))
 

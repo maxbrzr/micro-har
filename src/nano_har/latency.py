@@ -148,15 +148,23 @@ def nano_har_ops(T: int, D: int, K: int, config: NanoHARConfig | None = None, *,
             ops.append(b)
         ops.append(Op("ADD", f"fine{i} add", "blocks", elems=t * D * c2))
     for i in range(cfg.n_strides - 2):
+        if cfg.full_mix:
+            a, t, _ = conv(f"strided{i} conv k{k} /2", "blocks", t, D, c2, c2, k, s=2)
+            ops.append(a)
+            continue
         a, t, _ = dw(f"strided{i} dw k{k} /2", "blocks", t, *view(c2), k, s=2)
         b, _, _ = conv(f"strided{i} pw 1x1", "blocks", t, D, c2, c2, 1, ph=0)
         ops += [a, b]
     for i in range(cfg.n_mix - 1):
         if cfg.multi_scale and t_short is None and i == cfg.short_after:
             t_short = t
-        a, t, _ = dw(f"extra{i} dw k{k}", "blocks", t, *view(c2), k)
-        b, _, _ = conv(f"extra{i} pw 1x1", "blocks", t, D, c2, c2, 1, ph=0)
-        ops += [a, b]
+        if cfg.full_mix:
+            a, t, _ = conv(f"extra{i} conv k{k}", "blocks", t, D, c2, c2, k)
+            ops.append(a)
+        else:
+            a, t, _ = dw(f"extra{i} dw k{k}", "blocks", t, *view(c2), k)
+            b, _, _ = conv(f"extra{i} pw 1x1", "blocks", t, D, c2, c2, 1, ph=0)
+            ops += [a, b]
         if cfg.mix_residual:
             ops.append(Op("ADD", f"extra{i} add", "blocks", elems=t * D * c2))
     views = [("short", t_short), ("long", t)] if cfg.multi_scale else [("", t)]

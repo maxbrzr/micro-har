@@ -41,6 +41,27 @@ class ConvStem(nn.Module):
         return y + self.shortcut(x) if self.shortcut is not None else y
 
 
+class FullMix(nn.Module):
+    """Full (k x 1) temporal conv c_in -> c_out -> BN -> ReLU: the full-convolution ablation of a mixing block.
+
+    It mixes maps and time in one kernel, with k c_in c_out weights instead of k c_in + c_in c_out.
+    identity=True adds the input back unchanged, as in DWSep.
+    """
+
+    def __init__(self, c_in: int, c_out: int, k: int = 5, stride: int = 1, identity: bool = False):
+        super().__init__()
+        if identity and (stride != 1 or c_in != c_out):
+            raise ValueError("an identity shortcut needs stride 1 and equal map counts")
+        self.identity = identity
+        self.conv = nn.Conv2d(c_in, c_out, (k, 1), (stride, 1), (k // 2, 0), bias=False)
+        self.bn = nn.BatchNorm2d(c_out)
+        self.act = nn.ReLU(inplace=True)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        y = self.act(self.bn(self.conv(x)))
+        return y + x if self.identity else y
+
+
 class DWSep(nn.Module):
     """Depthwise (k x 1) temporal conv per map -> 1x1 map mixing -> BN -> ReLU.
 

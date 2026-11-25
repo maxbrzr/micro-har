@@ -29,6 +29,19 @@ from nano_har.benchmark import DATASETS, EXTRA_DATASETS, MODELS, SEEDS
 from nano_har.registry import canonical_model
 from nano_har.train import run_name
 
+
+def remove(path: Path, attempts: int = 5) -> None:
+    """shutil.rmtree that tolerates entries vanishing underneath it. On exFAT (the external SSD), macOS can list a
+    file of a large directory that is already gone while the directory is being deleted, so retry until it is."""
+    def skip_missing(func, p, exc):
+        if not isinstance(exc, FileNotFoundError):
+            raise exc
+    for _ in range(attempts):
+        shutil.rmtree(path, onexc=skip_missing)
+        if not path.exists():
+            return
+    raise OSError(f"could not remove {path}")
+
 WINDOW_TIME = 3.0
 
 
@@ -112,7 +125,7 @@ def run_dataset(ds, args) -> bool:
                     print(f"{ds.id}: {model} seed {seed} failed, continuing with the next run")
         if samples_dir.exists() and not args.keep:  # fold caches of this seed; the next seed builds its own
             print(f"{ds.id}: removing fold caches of seed {seed} ({size(samples_dir)})")
-            shutil.rmtree(samples_dir)
+            remove(samples_dir)
 
     if failed_runs:
         print(f"{ds.id}: failed runs: {', '.join(failed_runs)}; keeping {dataset_dir} for a retry")
@@ -121,7 +134,7 @@ def run_dataset(ds, args) -> bool:
         print(f"{ds.id}: done, keeping {dataset_dir} ({size(dataset_dir)})")
     elif dataset_dir.exists():
         print(f"{ds.id}: done, deleting {dataset_dir} ({size(dataset_dir)})")
-        shutil.rmtree(dataset_dir)
+        remove(dataset_dir)
     return True
 
 

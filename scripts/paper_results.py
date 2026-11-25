@@ -5,11 +5,13 @@ Collects, for each benchmark dataset and model, pooled macro-F1 over the finishe
 (nano_har.latency, kernels only), and the measured latency of the complete int8 TFLM deployment on the nRF5340
 (mcu/tflm_results, shown in the figure). Writes
 
-    <paper>/figures/results.pdf     2 rows x 8 datasets; per dataset: macro-F1, measured latency, peak RAM, flash
+    <paper>/figures/results.pdf     2 rows x 8 datasets; per dataset: macro-F1, measured latency, peak RAM
     <paper>/tables/results.tex      macro-F1 per dataset with the paired subject bootstrap against the baseline
     <paper>/tables/summary.tex      one row per model: mean macro-F1, cost as geometric mean relative to the baseline,
                                     datasets that fit and meet the budget
     <paper>/figures/pareto.pdf      macro-F1 difference against relative latency, peak RAM and flash, Pareto fronts
+    <paper>/tables/ptq.tex          macro-F1 before and after int8 post-training quantization, per dataset and model
+                                    (mcu/results/ptq.csv from mcu/ptq/score.py)
     <paper>/figures/results.csv     every number in the figure
     <paper>/variables.tex           every number the text uses, as \\nv{key}
 
@@ -61,12 +63,12 @@ LATENCY["cnn-har"] = latency_model.cnn_har_ms
 # Arrows: higher is better (F1), lower is better (costs). The row labels are rotated by 90 degrees, so a right
 # arrow points up and a left arrow points down.
 METRICS = [("f1", r"Macro-F1 (%) $\rightarrow$"), ("latency_tflm", r"Latency (ms) $\leftarrow$"),
-           ("ram_tflm", r"Peak RAM (KB) $\leftarrow$"), ("flash_tflm", r"Flash (KB) $\leftarrow$")]
+           ("ram_tflm", r"Peak RAM (KB) $\leftarrow$")]  # flash: Table 4 and Figure 7
 # Board limits drawn into the cost panels: the real-time budget (half of the 3 s window, Sec. 5.4) and the tensor
 # arena of HARena's firmware (what a model can use of the 512 KB of RAM).
 BUDGET_MS = 1500.0
 # Lower limit of the macro-F1 panels (%).
-F1_LOW = 40.0
+F1_LOW = 30.0
 # Flash of the nRF5340 application core, the limit of the flash panels (the firmware image must fit).
 FLASH_KB = 1024.0
 # Measured latency of the complete int8 TFLM deployment on the nRF5340 (mcu/tflm/run.py, findings 8.6). The latency
@@ -101,6 +103,29 @@ def forest_params(dataset: str, n_classes: int) -> float:
         return np.nan
     nodes, leaves = int(rows[dataset]["nodes"]), int(rows[dataset]["leaves"])
     return float(nodes - leaves + leaves * n_classes)
+
+
+# Int8 post-training quantization of every trained fold model (mcu/ptq, findings 11.11 to 11.15). A model and dataset
+# missing from the CSV has at least one fold whose int8 model fails to run (TFLite's int8 DIV with a divisor that
+# quantizes to zero: TinyHAR on 10 datasets, TinierHAR on UTD-MHAD). The float macro-F1 shown next to it is the run's
+# (Figure 5); the int8 evaluation reproduces it to within 0.1 points (MHEALTH, findings 11.15).
+PTQ_RESULTS = Path(__file__).resolve().parents[1] / "mcu" / "results" / "ptq.csv"
+
+
+def ptq_results() -> dict[tuple[str, str], float]:
+    """(model, dataset) -> int8 macro-F1 in %, pooled over folds, mean over seeds (all 3 seeds required)."""
+    rows = list(csv.DictReader(PTQ_RESULTS.open()))
+    return {(r["model"], r["dataset"]): float(r["f1_int8"]) for r in rows if int(r["seeds"]) == 3}
+
+
+def ptq_delta(rows: list[dict], int8: dict) -> dict[str, tuple[float, int]]:
+    """Per model: mean change of macro-F1 after int8 quantization over the datasets where it runs, and their number."""
+    by = {(r["dataset"], r["model"]): r for r in rows}
+    out = {}
+    for m in FIGURE_MODELS:
+        d = [int8[(m, ds.id)] - by[(ds.id, m)]["f1"] for ds in DATASETS if (m, ds.id) in int8]
+        out[m] = (float(np.mean(d)) if d else np.nan, len(d))
+    return out
 
 
 def tflm_result(model: str, dataset: str) -> dict:
@@ -214,7 +239,7 @@ def plot(rows: list[dict], out: Path) -> None:
     sns.set_theme(style="ticks", context="paper", font_scale=0.62)
     palette = dict(zip(FIGURE_MODELS, sns.color_palette(PALETTE)))
     n_cols, n_rows = 8, len(DATASETS) // 8
-    fig = plt.figure(figsize=(7.0, 5.8))
+    fig = plt.figure(figsize=(7.0, 4.5))
     outer = fig.add_gridspec(n_rows, n_cols, hspace=0.08, wspace=0.22)
     by = {(r["dataset"], r["model"]): r for r in rows}
     models = latency_order(rows)
@@ -265,7 +290,7 @@ def plot(rows: list[dict], out: Path) -> None:
             ax.set_xticks([])
             ax.tick_params(axis="y", labelsize=4.2, length=1.5, pad=1)
             ax.yaxis.set_major_locator(matplotlib.ticker.LogLocator(numticks=3) if log
-                                       else matplotlib.ticker.FixedLocator([40, 70, 100]) if key == "f1"
+                                       else matplotlib.ticker.FixedLocator([30, 65, 100]) if key == "f1"
                                        else matplotlib.ticker.MaxNLocator(2))
             ax.yaxis.set_minor_locator(matplotlib.ticker.NullLocator())
             ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(
@@ -279,7 +304,7 @@ def plot(rows: list[dict], out: Path) -> None:
                for m in models]
     fig.legend(handles=handles, loc="lower center", ncol=len(handles), frameon=False, fontsize=6.5,
                bbox_to_anchor=(0.5, 0.0), handletextpad=0.5, columnspacing=1.6, handlelength=1.6)
-    fig.subplots_adjust(left=0.045, right=0.997, top=0.974, bottom=0.045)
+    fig.subplots_adjust(left=0.045, right=0.997, top=0.974, bottom=0.07)
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out)
     plt.close(fig)
@@ -344,7 +369,7 @@ def front(points: dict[str, tuple[float, float]]) -> list[str]:
 def summary(rows: list[dict], reference: str, out: Path) -> None:
     """tables/summary.tex: one row per model. Mean macro-F1 over the 16 datasets (once all are finished). Costs as the
     geometric mean over datasets, absolute for the reference (MicroHAR, deployed on every dataset) and relative to
-    it for every other model, on the datasets where that model fits. Fits and In time: datasets on which the
+    it for every other model, on the datasets where that model fits. Int8 the same for the int8 macro-F1. Fits and Timely: datasets on which the
     deployment fits the board and also meets the real-time budget. Bold: best per column."""
     n = len(DATASETS)
     stats = relative(rows, reference)
@@ -354,15 +379,27 @@ def summary(rows: list[dict], reference: str, out: Path) -> None:
     def ratio(x: float) -> str:
         return f"{x:.2f}$\\times$" if x < 10 else f"{x:.0f}$\\times$"
 
-    cols = [("F1", "f1", max), ("$\\Delta$F1", "fit_delta", max), ("Params", "params", min), ("MACs", "macs", min), ("Lat.", "latency_tflm", min),
-            ("RAM", "ram_tflm", min), ("Flash", "flash_tflm", min), ("Fits", "fit", max), ("In time", "budget", max)]
+    # Int8: macro-F1 after int8 quantization, absolute for MicroHAR and as the difference to MicroHAR's int8
+    # macro-F1 for every other model, on the datasets where the model fits and its int8 model runs (like Delta F1).
+    q = ptq_results()
+    by = {(r["dataset"], r["model"]): r for r in rows}
+    int8 = {}
+    for m in FIGURE_MODELS:
+        ds = [d.id for d in DATASETS if (m, d.id) in q and by[(d.id, m)]["tflm_status"] == "ok"]
+        if m == reference:
+            int8[m] = (float(np.mean([q[(m, d)] for d in ds])), len(ds))
+        else:
+            int8[m] = (float(np.mean([q[(m, d)] - q[(reference, d)] for d in ds])) if ds else np.nan, len(ds))
+        stats[m]["int8_delta"] = int8[m][0]
+    cols = [("F1", "f1", max), ("$\\Delta$F1", "fit_delta", max), ("Int8", "int8_delta", max), ("Params", "params", min), ("MACs", "macs", min), ("Lat.", "latency_tflm", min),
+            ("RAM", "ram_tflm", min), ("Flash", "flash_tflm", min), ("Fits", "fit", max), ("RT", "budget", max)]
     # Compare in units of the reference: 1 for the reference itself.
     unit = lambda m, key: 1.0 if (m == reference and key in COST_KEYS) else stats[m][key]  # noqa: E731
     # Baselines in the order of the results figure (slowest first), then MicroHAR in its own block.
     order = [m for m in latency_order(rows) if m != reference] + [reference]
     lines = []
     for m in order:
-        name = FIGURE_MODELS[m] + (" (ours)" if m == reference else "")
+        name = FIGURE_MODELS[m]
         if m == reference:
             lines.append("  \\midrule")
         cells = []
@@ -373,6 +410,15 @@ def summary(rows: list[dict], reference: str, out: Path) -> None:
                 continue
             if key in COST_KEYS:
                 text = (absolute[key](x) if m == reference else ratio(x)).replace(",", "{,}")
+            elif key == "int8_delta":  # superscript: datasets where the int8 model runs, if not all
+                text = f"{x:.1f}" if m == reference else f"${x:+.1f}$"
+                sup = "" if int8[m][1] == stats[m]["fit"] else f"$^{{{int8[m][1]}}}$"  # int8 fails on some
+                others = [stats[o][key] for o in FIGURE_MODELS if o != reference and np.isfinite(stats[o][key])]
+                best = max(others + [0.0])  # MicroHAR counts as 0, the difference to itself
+                is_best = np.isclose(0.0 if m == reference else x, best, rtol=1e-9)
+                bold = (f"\\textbf{{{text}}}" if m == reference else f"$\\mathbf{{{text[1:-1]}}}$") if is_best else text
+                cells.append(bold)  # the caption names the models whose int8 model fails on some datasets
+                continue
             else:
                 text = f"{x:.1f}" if key == "f1" else f"${x:+.1f}$" if key == "fit_delta" else f"{x:.0f}"
             values = [unit(o, key) for o in FIGURE_MODELS if np.isfinite(stats[o][key])]
@@ -382,10 +428,10 @@ def summary(rows: list[dict], reference: str, out: Path) -> None:
         lines.append(f"    {name} & " + " & ".join(cells) + " \\\\")
     out.write_text("\n".join([
         "% Generated by nano-har/scripts/paper_results.py. Do not edit by hand.",
-        "\\begin{tabular*}{\\linewidth}{@{\\extracolsep{\\fill}}lrrrrrrrrr@{}}",
+        "\\begin{tabular*}{\\linewidth}{@{\\extracolsep{\\fill}}lrrrrrrrrrr@{}}",
         "  \\toprule",
-        f"  & & & & & \\multicolumn{{3}}{{c}}{{nRF5340}} & \\multicolumn{{2}}{{c}}{{of {n}}} \\\\",
-        "  \\cmidrule(lr){6-8}\\cmidrule(l){9-10}",
+        f"  & & & & & & \\multicolumn{{3}}{{c}}{{nRF5340}} & \\multicolumn{{2}}{{c}}{{of {n}}} \\\\",
+        "  \\cmidrule(lr){7-9}\\cmidrule(l){10-11}",
         "  Model & " + " & ".join(h for h, *_ in cols) + " \\\\",
         "  \\midrule",
         *lines,
@@ -445,6 +491,37 @@ def pareto(rows: list[dict], reference: str, out: Path) -> dict[str, list[str]]:
     fig.savefig(out)
     plt.close(fig)
     return fronts
+
+
+def ptq_table(rows: list[dict], out: Path) -> None:
+    """tables/ptq.tex: macro-F1 in float and after int8 post-training quantization, datasets x models, in the order
+    of the summary table. fails: the int8 model does not run on at least one fold."""
+    by = {(r["dataset"], r["model"]): r for r in rows}
+    int8 = ptq_results()
+    delta = ptq_delta(rows, int8)
+    order = [m for m in latency_order(rows) if m != REFERENCE] + [REFERENCE]
+    head = {"random-forest": "Random\\\\forest", "liteway-light": "LITEWAY-\\\\Light", "micro-har": "MicroHAR\\\\(ours)"}
+    k = len(order)
+    lines = ["% Generated by nano-har/scripts/paper_results.py. Do not edit by hand.",
+             f"\\begin{{tabular*}}{{\\textwidth}}{{@{{\\extracolsep{{\\fill}}}}l{'rr' * k}@{{}}}}",
+             "\\toprule",
+             " & " + " & ".join(f"\\multicolumn{{2}}{{c}}{{\\shortstack{{{head.get(m, FIGURE_MODELS[m])}}}}}"
+                                for m in order) + " \\\\",
+             "".join(f"\\cmidrule(lr){{{2 + 2 * i}-{3 + 2 * i}}}" for i in range(k)),
+             "Dataset & " + " & ".join("FP32 & int8" for _ in order) + " \\\\",
+             "\\midrule"]
+    for ds in DATASETS:
+        cells = []
+        for m in order:
+            f = by[(ds.id, m)]["f1"]
+            q = int8.get((m, ds.id))
+            cells += [f"{f:.1f}", "fails" if q is None else f"{q:.1f}"]
+        lines.append(f"{ds.name} & " + " & ".join(cells) + " \\\\")
+    lines.append("\\midrule")
+    lines.append("$\\Delta$ (datasets) & " + " & ".join(
+        f"\\multicolumn{{2}}{{c}}{{${delta[m][0]:+.1f}$ ({delta[m][1]})}}" for m in order) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular*}"]
+    out.write_text(no_signed_zero("\n".join(lines)) + "\n")
 
 
 def table(rows: list[dict], comparisons: dict, baseline: str, out: Path) -> None:
@@ -595,6 +672,34 @@ def variables(rows: list[dict], comparisons: dict, baseline: str, fronts: dict[s
                 v[f"gm/{tag}/{name}/n"] = str(rel[m][f"{key}/n"])
                 if m == baseline:
                     v[f"gm/mh/{name}"] = ratio_text(1 / rel[m][key])
+    # Int8 post-training quantization (tables/ptq.tex): mean change per model over the datasets where its int8 model
+    # runs (absolute value, the text says "loses"), the datasets where it fails, and the int8 means on all 16.
+    int8 = ptq_results()
+    dq = ptq_delta(rows, int8)
+    for m, tag in {**tags, REFERENCE: "mh"}.items():
+        v[f"ptq/{tag}/drop"] = f"{-dq[m][0]:.1f}"
+        v[f"ptq/{tag}/n"] = str(dq[m][1])
+        v[f"ptq/{tag}/fail/n"] = str(len(DATASETS) - dq[m][1])
+        if dq[m][1] == len(DATASETS):
+            v[f"ptq/{tag}/int8"] = f"{np.mean([int8[(m, d.id)] for d in DATASETS]):.1f}"
+    v["ptq/calibration"] = "256"  # CALIBRATION in mcu/ptq/run.py
+    v["ptq/check"] = "200"  # CONVERSION_CHECK in mcu/ptq/worker.py, every fold agreed (fp32_tflite_agree = 1)
+    rel_int8 = {m: sum(1 for d in DATASETS if (m, d.id) in int8 and by[(d.id, m)]["tflm_status"] == "ok")
+                for m in ("tinyhar", "tinierhar")}
+    v["ptq/tiny/fitrun/n"], v["ptq/tinier/fitrun/n"] = str(rel_int8["tinyhar"]), str(rel_int8["tinierhar"])
+    v["ptq/tinier/fail"] = ", ".join(d.name for d in DATASETS if ("tinierhar", d.id) not in int8)
+    neural_all = [m for m in FIGURE_MODELS if m != "random-forest" and dq[m][1] == len(DATASETS)]
+    v["ptq/mh/rank"] = str(sorted(neural_all, key=lambda m: -dq[m][0]).index(REFERENCE) + 1)
+    v["ptq/neural/all/n"] = str(len(neural_all))
+    worse = lambda a, b: sum(int8[(a, d.id)] < int8[(b, d.id)] for d in DATASETS)  # noqa: E731
+    v["ptq/mh/better/lw/n"] = str(worse("liteway-light", REFERENCE))
+    v["ptq/mh/better/lwfull/n"] = str(worse("liteway", REFERENCE))
+    v["ptq/mh/minus/lw"] = f"{np.mean([int8[(REFERENCE, d.id)] - int8[('liteway-light', d.id)] for d in DATASETS]):.1f}"
+    best_int8 = max(neural_all + ["random-forest"], key=lambda m: np.mean([int8[(m, d.id)] for d in DATASETS]))
+    v["ptq/best"] = FIGURE_MODELS[best_int8]
+    usc = {m: int8[(m, "usc_had")] - by[("usc_had", m)]["f1"] for m in (REFERENCE, "liteway-light")}
+    v["ptq/usc/mh/drop"], v["ptq/usc/lw/drop"] = f"{-usc[REFERENCE]:.1f}", f"{-usc['liteway-light']:.1f}"
+
     # Macro-F1 of every baseline against MicroHAR (all 16 datasets, 3 seeds each): mean, mean difference, datasets on
     # which the baseline is better, and the best mean of all models.
     f1 = {m: {d.id: by[(d.id, m)]["f1"] for d in DATASETS} for m in FIGURE_MODELS}
@@ -688,6 +793,7 @@ def main() -> None:
     plot(rows, args.paper_dir / "figures" / "results.pdf")
     table(rows, comparisons, args.baseline, args.paper_dir / "tables" / "results.tex")
     summary(rows, REFERENCE, args.paper_dir / "tables" / "summary.tex")
+    ptq_table(rows, args.paper_dir / "tables" / "ptq.tex")
     fronts = pareto(rows, REFERENCE, args.paper_dir / "figures" / "pareto.pdf")
     variables(rows, comparisons, args.baseline, fronts, args.paper_dir / "variables.tex")
     print(f"{len(comparisons)} of {len(DATASETS)} datasets finished for every model: {', '.join(comparisons)}")

@@ -49,11 +49,14 @@ BRIEF = {
     "stand to sit", "sit to stand", "sit to lie", "lie to sit", "stand to lie", "lie to stand", "transition",
     "standingupfs", "standingupfl", "lyingdownfs", "sittingdown", "sitting gettinguponachair", "lyingdown onabed",
     "picking up an object",
-    # falls and fall-like events
+}
+FALLS = {
+    # falls and fall-like events (part of BRIEF, reported separately in the text)
     "fallingforw", "fallingright", "fallingback", "fallingleft", "fallingwithps", "fallingbacksc", "hittingobstacle",
     "syncope", "forwardfall", "backwardfall", "lateralfall", "falling forward using hands",
     "falling forward using knees", "falling backwards", "falling sideward", "falling sitting in empty chair",
 }
+BRIEF = BRIEF | FALLS
 PERIODIC = {
     "walking", "walk", "jogging", "jog", "running", "upstairs", "downstairs", "walking upstairs", "walking downstairs",
     "walking forward", "walking left", "walking right", "running forward", "jumping", "jumping up", "jump front and back",
@@ -69,7 +72,7 @@ PERIODIC = {
 }
 
 
-STATIC, BRIEF, PERIODIC = ({norm(x) for x in group} for group in (STATIC, BRIEF, PERIODIC))
+STATIC, BRIEF, FALLS, PERIODIC = ({norm(x) for x in group} for group in (STATIC, BRIEF, FALLS, PERIODIC))
 
 
 def group_of(dataset: str, name: str) -> str | None:
@@ -118,26 +121,36 @@ def class_f1(runs_dir: Path, model: str, dataset: str, seeds: list[int]) -> np.n
     return 100 * np.mean(scores, axis=0)
 
 
+PLOT_GROUPS = ("Static postures", "Periodic activities", "Postural transitions", "Falls")
+
+
+def plot_group(r: dict) -> str:
+    """Row of the figure: the brief group is split into postural transitions and falls (Sec. 6.4)."""
+    if r["group"] != GROUPS[2]:
+        return r["group"]
+    return "Falls" if norm(r["class"]) in FALLS else "Postural transitions"
+
+
 def plot(rows: list[dict], out: Path) -> None:
     sns.set_theme(style="ticks", context="paper", font_scale=0.7)
-    fig, ax = plt.subplots(figsize=(3.4, 1.7))
-    data = [r for r in rows if r["group"]]
+    fig, ax = plt.subplots(figsize=(3.4, 2.0))
+    data = [{**r, "group": plot_group(r)} for r in rows if r["group"]]
     ax.axvline(0, color="0.6", linewidth=0.5, zorder=0)
-    sns.stripplot(x=[r["delta"] for r in data], y=[r["group"] for r in data], order=list(GROUPS), ax=ax, size=2.6,
+    sns.stripplot(x=[r["delta"] for r in data], y=[r["group"] for r in data], order=list(PLOT_GROUPS), ax=ax, size=2.6,
                   color="#e08a3c", alpha=0.55, jitter=0.22, linewidth=0, zorder=2)
     labels = []
-    for i, g in enumerate(GROUPS):
+    for i, g in enumerate(PLOT_GROUPS):
         d = [r["delta"] for r in data if r["group"] == g]
         m = float(np.mean(d))
         ax.plot([m, m], [i - 0.32, i + 0.32], color="black", linewidth=1.2, zorder=3)
         labels.append(f"{g}\nmean ${m:+.1f}$, {len(d)} classes")
-    ax.set_yticks(range(len(GROUPS)), labels)
+    ax.set_yticks(range(len(PLOT_GROUPS)), labels)
     ax.set_xlabel(r"Per-class F1, MicroHAR minus LITEWAY-Light (points) $\rightarrow$", fontsize=5.5, labelpad=1)
     ax.set_ylabel("")
     ax.tick_params(axis="y", labelsize=5.4, length=0, pad=2)
     ax.tick_params(axis="x", labelsize=5, length=1.5, pad=1)
     sns.despine(ax=ax, left=True)
-    fig.subplots_adjust(left=0.33, right=0.98, top=0.97, bottom=0.2)
+    fig.subplots_adjust(left=0.33, right=0.98, top=0.97, bottom=0.17)
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out)
     plt.close(fig)
@@ -149,11 +162,21 @@ def main() -> None:
     ap.add_argument("--runs-dir", type=Path, default=Path("runs"))
     ap.add_argument("--datasets-dir", type=Path, default=Path("/Volumes/Samsung SSD/nano-har/datasets"))
     ap.add_argument("--seeds", default="0,1,2")
+    ap.add_argument("--from-csv", action="store_true",
+                    help="keep the rows of the existing figures/activity.csv and compute only the datasets missing from it, "
+                         "e.g. once some datasets are deleted from the SSD")
     args = ap.parse_args()
     seeds = [int(s) for s in args.seeds.split(",")]
 
     rows, left_out, skipped = [], [], []
-    for ds in DATASETS:
+    if args.from_csv:
+        with (args.paper_dir / "figures" / "activity.csv").open() as f:
+            rows = [{**r, "delta": float(r["delta"])} for r in csv.DictReader(f)]
+        present = {r["dataset"] for r in rows}
+    else:
+        present = set()
+    # With --from-csv, keep the rows in the csv and add only the datasets missing from it.
+    for ds in [ds for ds in DATASETS if ds.id not in present]:
         f1 = {m: class_f1(args.runs_dir, m, ds.id, seeds) for m in MODELS}
         if any(v is None for v in f1.values()):
             print(f"{ds.id}: runs not finished, skipped")
@@ -189,6 +212,16 @@ def main() -> None:
         v[f"act/{tag}/mean"] = f"${np.mean(d):+.1f}$"
         v[f"act/{tag}/median"] = f"${np.median(d):+.1f}$"
         v[f"act/{tag}/better"] = str(sum(x > 0 for x in d))
+    # Brief events split into postural transitions and falls (Sec. 6.4).
+    for tag, is_fall in (("transition", False), ("fall", True)):
+        d = [r["delta"] for r in rows if r["group"] == GROUPS[2] and (norm(r["class"]) in FALLS) == is_fall]
+        v[f"act/{tag}/n"] = str(len(d))
+        v[f"act/{tag}/mean"] = f"${np.mean(d):+.1f}$"
+        v[f"act/{tag}/better"] = str(sum(x > 0 for x in d))
+    # LITEWAY-Light's own mean per-class F1 in each row of the figure, to show where the classes are hard.
+    for g, tag in zip(PLOT_GROUPS, ("static", "periodic", "transition", "fall")):
+        v[f"act/{tag}/lw"] = f"{np.mean([float(r['lw']) for r in rows if r['group'] and plot_group(r) == g]):.0f}"
+    v["act/leftout/n"] = str(sum(1 for r in rows if not r["group"]))
     (args.paper_dir / "variables-activity.tex").write_text(
         "% Generated by nano-har/scripts/paper_activity.py. Do not edit.\n"
         + "".join(f"\\nvdef{{{k}}}{{{val}}}\n" for k, val in v.items()))
