@@ -48,7 +48,7 @@ def export(name: str, checkpoint: Path, T: int, D: int, K: int, example: torch.T
     trained.eval()
     with torch.no_grad():
         expected = trained(example)
-        if name == "micro-har":
+        if name == "micro-har" or name.startswith("micro-har+"):
             model = MicroHARDeploy(trained).eval()
             torch.testing.assert_close(model(example), expected, rtol=1e-4, atol=1e-4)
         else:

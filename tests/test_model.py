@@ -563,7 +563,7 @@ def test_max_fused_must_leave_one_virtual_sensor():
 def test_input_proj_mixes_many_channels_and_leaves_few_alone():
     model = NanoHAR(52, 13, 300, input_proj=16, fusion_rule="pow2", residual=False, stem1_linear=True).eval()
     assert model.n_encoded == 16 and model.input_proj.weight.shape == (16, 52)
-    assert model.fusion is not None and model.config.virtual_sensors == 8   # r from the 16 projected channels
+    assert model.fusion is not None and model.config.virtual_sensors == 4   # r from the 16 projected channels
     with torch.no_grad():
         assert model(torch.randn(2, 300, 52)).shape == (2, 13)
     torch.manual_seed(0)

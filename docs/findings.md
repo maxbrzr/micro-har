@@ -1637,3 +1637,443 @@ with 3 channels). Shortcuts, full convolutions, and LeakyReLU are argued from co
 
 Mean -0.3 points, 3 better / 3 worse / 1 tie. Verdict pending seeds 1 and 2: on one seed r = 8 is not clearly
 better, unlike the earlier cap-32 runs (about -2.5 on DSADS and PAMAP2, findings 6.2-6.4, sqrt rule).
+
+### 14.2 All ablations, 3 seeds (2026-11-27)
+
+Pooled macro-F1, mean over seeds 0-2, as the difference to MicroHAR (points). Costs from the kernel cost model
+(`latency.micro_har_ms` with the variant's config) and parameter counts of the built model, geometric mean of the
+ratio to MicroHAR. MicroHAR's seed SD: median 0.71, max 2.64 (w-HAR).
+
+| Dataset | C | MicroHAR | short only | long only | ReLU Stem 1 | mean pool | attn pool | r = 4 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| WISDM | 3 | 78.4 | -1.9 | -2.0 | +0.4 | +1.9 | +1.5 | |
+| UniMiB-SHAR | 3 | 53.9 | -8.0 | -2.7 | +0.1 | +0.4 | -0.6 | |
+| HAPT | 6 | 81.9 | -0.2 | -0.4 | -1.2 | +0.1 | -0.1 | |
+| UTD-MHAD | 6 | 71.5 | -1.0 | -2.4 | -1.2 | +3.5 | +2.6 | |
+| USC-HAD | 6 | 76.3 | -1.3 | +0.3 | +1.3 | +0.5 | +0.8 | |
+| HHAR | 6 | 81.8 | -2.8 | -2.0 | -0.1 | -1.1 | +0.4 | |
+| w-HAR | 7 | 72.6 | +4.1 | +1.3 | +4.0 | +5.9 | +4.8 | |
+| UCI-HAR | 9 | 94.7 | -0.7 | -0.1 | -0.4 | -0.8 | +0.2 | |
+| WEAR | 12 | 86.9 | -1.2 | -0.3 | -0.1 | -0.5 | -0.7 | |
+| MotionSense | 18 | 92.0 | -0.5 | +0.1 | +1.0 | -0.7 | -0.6 | (seed 0 only) |
+| MHEALTH | 23 | 94.7 | -1.8 | -1.2 | -1.7 | -2.3 | -2.1 | -1.7 |
+| UMAFall | 39 | 57.9 | -1.9 | +0.6 | +1.1 | -3.3 | -1.4 | +0.6 |
+| UP-Fall | 42 | 59.6 | -0.2 | -0.3 | -0.5 | -0.5 | -0.4 | +0.4 |
+| DSADS | 45 | 89.7 | -1.3 | -0.7 | +0.8 | +0.1 | -0.1 | -0.4 |
+| PAMAP2 | 52 | 81.1 | +1.6 | +0.7 | +0.5 | -0.2 | +1.2 | -0.0 |
+| SAD | 60 | 98.8 | -1.6 | -0.6 | -0.3 | -0.8 | +0.3 | -0.9 |
+
+| Variant | n | mean Δ | median Δ | better / worse | est. latency | params |
+|---|---:|---:|---:|---|---:|---:|
+| short view only | 16 | -1.18 | -1.26 | 2 / 14 | x0.65 | x0.64 |
+| long view only | 16 | -0.61 | -0.38 | 5 / 11 | x0.94 | x0.77 |
+| ReLU after Stem 1 | 16 | +0.23 | -0.01 | 8 / 8 | x1.00 | x1.00 |
+| mean pooling | 16 | +0.14 | -0.32 | 7 / 9 | x1.00 | x1.00 |
+| attention pooling | 16 | +0.35 | +0.05 | 8 / 8 | x1.02 (kernels only) | x1.02 |
+| r = 4 | 6 | -0.36 | -0.22 | 2 / 3 (1 tie) | x0.96 | x0.55 |
+
+Per-class F1 change by activity group (same grouping and 14 datasets as Fig. activity, `paper_activity.py`):
+
+| Variant | static (34) | periodic (89) | transitions and brief events (32) |
+|---|---:|---:|---:|
+| short view only | -0.61 | -1.29 | -3.28 |
+| long view only | -0.13 | -0.59 | -1.40 |
+| ReLU after Stem 1 | +0.26 | +0.50 | -0.28 |
+| mean pooling | +0.28 | +0.20 | -0.79 |
+| attention pooling | +0.49 | +0.35 | -0.70 |
+
+Notes:
+- w-HAR is the outlier: every variant gains 1-6 points there, and its seeds scatter widely (MicroHAR 73.2 / 72.8 /
+  71.8, mean pooling 71.9 / 88.5 / 75.1). Without w-HAR, mean pooling is -0.24 and attention pooling +0.05.
+- "Short view only" (`n_mix=1`) also drops two mixing blocks, so it is the cheaper, shallower model, not just the
+  other readout; "long view only" is the same encoder without the short-view readout.
+- r = 4 misses MotionSense seeds 1-2: the batch-2 command left motion_sense out of `--only` (my mistake). Rerun:
+  `uv run python scripts/run_paper_datasets.py --datasets-dir "/Volumes/Samsung SSD/nano-har/datasets" --only motion_sense --models "micro-har+virtual_sensors=4"`.
+
+Verdicts:
+- Two views: supported. Both single-view variants lose on average and on most datasets, and the loss concentrates
+  on transitions and brief events (long only -1.4, short only -3.3, static -0.1 / -0.6). The long view alone costs
+  0.61 points for 6 % latency.
+- Linear Stem 1: no accuracy effect without shortcuts (median -0.01, 8/8), same cost. Keep linear (simpler, the
+  shortcut-era 1.7-point gap does not reappear); the Section 7 text that cites that gap must be reworded.
+- Max pooling: mean and attention pooling are within seed noise overall (medians -0.32 / +0.05), but both lose
+  about 0.7-0.8 on transitions and brief events, as expected for averaging out a brief response. Attention adds
+  operators whose on-board cost the kernel-only estimate understates; keep max pooling.
+- r = 8 vs r = 4: r = 8 is only slightly better (-0.36 for r = 4, mixed signs) while r = 4 has 45 % fewer
+  parameters at about the same latency. Under the efficiency-first goal this argues for r = 4 on many channels;
+  decision open, finish MotionSense first.
+
+### 14.3 MotionSense r = 4 rerun: exFAT extraction crash fixed (2026-11-27)
+
+- The rerun of seeds 1-2 rebuilt the MotionSense cache on the SSD and crashed in whar-datasets' nested-archive
+  extraction: its os.walk lists "._x.zip" sidecars, extracting x.zip deletes it and macOS its sidecar, and the walk
+  then opens the vanished file. The crash left a half-extracted cache, so the retry failed in parsing instead.
+- Fix in `src/nano_har/data.py`: the extraction module gets an `os` whose walk skips "._" files and `__MACOSX`.
+  Reproduced on the SSD with a nested zip and xattr sidecars: unpatched fails with the same error after one of three
+  inner zips, patched extracts all three. The broken cache must be deleted before the rerun.
+
+### 14.4 r = 4 complete with MotionSense, and what to change in MicroHAR (2026-11-27)
+
+MotionSense seeds 1-2 rerun after the fix in 14.3. r = 4 against MicroHAR's r = 8 on the 7 datasets with C >= 16,
+3 seeds each (pooled macro-F1 per seed; params of the built model; latency from the kernel cost model):
+
+| Dataset | C | r = 8 seeds | r = 4 seeds | Δ | params r = 8 | params r = 4 | params LW-Light | ms r = 8 | ms r = 4 |
+|---|---:|---|---|---:|---:|---:|---:|---:|---:|
+| MotionSense | 18 | 93.0 / 92.1 / 90.8 | 93.0 / 93.0 / 91.6 | +0.58 | 2,638 | 1,550 | 3,549 | 26.6 | 25.0 |
+| MHEALTH | 23 | 94.2 / 95.4 / 94.4 | 92.8 / 94.6 / 91.5 | -1.74 | 3,861 | 2,165 | 4,620 | 33.2 | 31.5 |
+| UMAFall | 39 | 59.3 / 59.6 / 54.8 | 59.9 / 56.4 / 59.1 | +0.56 | 5,263 | 2,927 | 7,374 | 188.1 | 183.6 |
+| UP-Fall | 42 | 60.5 / 59.3 / 58.9 | 61.6 / 57.4 / 60.9 | +0.42 | 4,819 | 2,643 | 7,746 | 24.1 | 23.1 |
+| DSADS | 45 | 89.6 / 89.4 / 90.1 | 89.1 / 89.8 / 89.0 | -0.41 | 6,043 | 3,259 | 8,514 | 32.3 | 31.0 |
+| PAMAP2 | 52 | 81.8 / 82.8 / 78.8 | 82.4 / 81.0 / 79.8 | -0.03 | 5,837 | 3,213 | 9,492 | 124.8 | 122.1 |
+| SAD | 60 | 99.5 / 98.4 / 98.4 | 96.8 / 97.7 / 99.0 | -0.94 | 5,455 | 2,959 | 10,638 | 82.1 | 79.1 |
+
+Mean -0.22, median -0.03, 3 better / 3 worse / 1 tie; params x0.55, estimated latency x0.96. All differences are
+within the seed spread except perhaps MHEALTH (r = 4 below r = 8 on every seed pairing but one).
+
+Verdict on the main architecture:
+- r = 4 for C >= 4 (drop r = 8): recommended under the efficiency-first goal. It halves the parameters on the 7
+  many-channel datasets (from 0.56-0.74x to 0.30-0.47x of LITEWAY-Light) and trims latency, for -0.22 mean macro-F1
+  (about -0.1 on the 16-dataset mean). The rule simplifies to r = 2 below 4 channels, else 4. The current r = 8 runs
+  become the ablation, so no new training is needed. Still needed if adopted: TFLM board measurements and PTQ for
+  the 7 datasets, then regenerate all paper numbers; rewrite 4.6 (no 2√C), the R2/3.1 wording, Table 2, Sec. 7.
+- Two views, linear Stem 1, max pooling: keep (14.2). None of the alternatives is better beyond seed noise, and the
+  two pooling alternatives lose on transitions and brief events.
+
+### 14.5 Robustness checks for all ablations (2026-11-27)
+
+Without w-HAR (the noisy outlier), mean / median Δ: short only -1.53 / -1.31, long only -0.74 / -0.41, ReLU Stem 1
+-0.03 / -0.13, mean pooling -0.24 / -0.48, attention pooling +0.05 / -0.06 (15 datasets); r = 4 unchanged
+(-0.22 / -0.03, 7 datasets). Per activity group, r = 4: static -0.77 (18 classes), periodic -0.41 (44),
+transitions and brief events +1.53 (11, mostly UMAFall and UP-Fall falls). Verdicts of 14.2 and 14.4 unchanged.
+
+### 14.6 Decision: r = 4 becomes MicroHAR's cap; board measurements (2026-11-27)
+
+Decided with the user: fusion width capped at 4 (r = 2 below 4 channels, else 4); linear Stem 1 and max pooling stay.
+The r = 8 runs become the ablation. No new training: the r = 4 runs (`micro-har+virtual_sensors=4`) exist for the 7
+datasets with C >= 16, and the other 9 already use r <= 4. ReLU after Stem 1 is not adopted and leaves the
+ablation table (14.5: -0.03 without w-HAR, same cost after fusion into the convolution).
+
+Export: `mcu/tflm/deploy.py` and `export_case.py` now take `micro-har+<options>`, with one view (`multi_scale=false`,
+short alone with `n_mix=1`) and attention on the long view (1x1 score conv -> SOFTMAX -> one BATCH_MATMUL); all
+match the training module to 1.2e-7. `mcu/ptq/run.py` and `worker.py` accept the same specs.
+
+Full TFLM deployments, r = 4 vs r = 8 (`mcu/tflm_results/main/experiments/micro-har+virtual_sensors=4/`):
+
+| dataset | ms r=8 | ms r=4 | ratio | arena KB | flash KB |
+|---|---|---|---|---|---|
+| DSADS | 85.3 | 78.0 | 0.915 | 32.9 -> 32.4 | 198 -> 194 |
+| MHEALTH | 87.1 | 79.4 | 0.912 | 27.8 -> 27.3 | 173 -> 170 |
+| MotionSense | 69.1 | 62.9 | 0.910 | 22.9 -> 22.4 | 164 -> 162 |
+| PAMAP2 | 322.7 | 307.1 | 0.952 | 98.3 -> 97.8 | 268 -> 264 |
+| SAD | 218.7 | 201.0 | 0.919 | 64.1 -> 63.6 | 235 -> 231 |
+| UMAFall | 486.2 | 462.4 | 0.951 | 132.3 -> 131.8 | 281 -> 277 |
+| UP-Fall | 63.9 | 58.4 | 0.914 | 28.0 -> 27.5 | 190 -> 187 |
+
+Measured 0.91-0.95x (estimate 0.96x), so the fusion and the larger classifier cost more on the board than the kernel
+model says.
+
+**PTQ (int8, 7 datasets x 3 seeds, all 201 folds, float reproduces every run):** mean int8 macro-F1 81.66 with r = 4
+vs 81.55 with r = 8; drop float -> int8 -0.07 vs -0.39. Per dataset int8 r = 4 / r = 8: MotionSense 90.7 / 91.6,
+MHEALTH 92.6 / 94.0, UMAFall 58.2 / 56.4, UP-Fall 60.4 / 59.7, DSADS 89.7 / 89.9, PAMAP2 80.9 / 80.2, SAD 99.2 / 99.0.
+After quantization r = 4 is no worse than r = 8. (Two DSADS seeds first failed: parallel jobs raced on the dataset
+cache and whar-datasets tried to re-download through a browser; rerun serially, fine.)
+
+**Switch, 2026-11-27:**
+- `config.py`: pow2 rule r = 2 below 4 channels, else 4 (`MANY_CHANNELS` removed).
+- `scripts/migrate_r4.py` (moves only, manifest `docs/migrate_r4_manifest.json`, 636 moves): on the 7 datasets every
+  micro-har run, board result, and PTQ result trained or measured with the old automatic r = 8 now carries
+  `virtual_sensors=8` in its name (`micro-har+virtual_sensors=8`, `micro-har+multi_scale=false,virtual_sensors=8`,
+  ...), and `micro-har+virtual_sensors=4` became `micro-har`. Checkpoints load under the new names. First pass missed
+  run names with underscores in their options (fixed, `--runs-only` second pass).
+- So the other ablations on these 7 datasets are r = 8 variants, and their deltas there are against MicroHAR with
+  r = 8 (paper 7 comment).
+- Kernel bench: MicroHAR re-measured on the 7 shapes (`gen_ops.py --set micro --datasets ...`); the r = 8 rows of
+  these and HuGaDB are kept as `microhar_r8` / `microhar_unfold_r8` and validated as their own held-out set
+  (tests/test_latency.py, 72 pairs). **Firmware drift:** the current bench build runs identical operators 2.6 %
+  slower (0.99-1.05) than the 2026-11-17 rows, also when rebuilt with the full original operator list, so it is not
+  the operator count (same drift as 11.1). The original rows are kept; the 7 new shapes carry the drift, which raises
+  the paper's MicroHAR validation error (max 7.5 -> 8.9 %, mean 4.5 -> 6.1 %).
+- TFLM `micro-har-direct` PAMAP2 re-measured with r = 4 (408.4 ms, direct / deployment 1.33x); peak_tensors.csv
+  regenerated.
+
+**Ablations on the board (full TFLM, 16 datasets, relative to the MicroHAR they were trained against, i.e. r = 8 on
+the 7 many-channel datasets):**
+- Short view only: 0.63-0.81x, median 0.65 (the 0.80x cases are the 4-stride datasets PAMAP2, UMAFall, USC-HAD,
+  w-HAR, where the unstrided blocks run on fewer positions).
+- Long view only: 0.88-0.97x, median 0.92.
+- Attention on the long view: 1.02-1.06x, median 1.04. Graph: CONV 1x1 -> RESHAPE -> SOFTMAX -> BATCH_MATMUL, all
+  int8, no float fallback (the estimate was 1.02x).
+- Four cases first failed with "J-Link exited before result completion" (probe, not the model); rerun fine.
+
+**Paper numbers regenerated** (all five generators). Main changes: mean MicroHAR macro-F1 79.5 -> 79.4, mean delta vs
+LW-Light +0.5 -> +0.4, wins 10 -> 9 of 16; parameters vs LW-Light geometric mean 0.67 -> 0.52 (min 0.48 -> 0.26);
+TFLM latency ratio max 0.30 -> 0.28, MicroHAR max 486 -> 462 ms; PTQ drop 2.1 -> 2.0. Per dataset (delta vs LW-Light):
+PAMAP2 -3.0, DSADS -1.7, MHEALTH -1.0, SAD -0.8, UP-Fall -0.4, MotionSense +1.3, UMAFall +0.5. Activity groups (vs
+LW-Light, `paper_activity.py --from-csv`, the other 9 datasets are no longer cached on the SSD): static -1.0 -> -1.4,
+periodic +0.3 -> +0.1, transitions +6.1 -> +6.5, falls -0.3 -> +0.4.
+- Text: 4.4 (multiple of four), 4.6 (r = 4, no 2 sqrt(C)), Table 2 (r in {2, 4}), 7 (r = 8 is the ablation).
+  Section 7 numbers still open.
+
+### 14.7 Section 7 filled from the ablations (2026-11-27)
+
+`scripts/paper_ablation.py` writes `tables/ablation.tex` and `variables-ablation.tex` (keys `abl/<variant>/...`).
+Reference per dataset is the MicroHAR the variant was trained against (r = 8 on the 7 wide datasets, see 14.6);
+latency is the full TFLM deployment on the board (geometric mean of ratios), parameters from the built models,
+activity groups from per-class F1 as in `paper_activity.py` (class names from the cache, else from
+figures/activity.csv where it lists every class).
+
+| variant | n | params | board latency | mean | median | w/o w-HAR | W/L | static | periodic | brief |
+|---|---|---|---|---|---|---|---|---|---|---|
+| short view only | 16 | 0.65 | 0.68 | -1.18 | -1.26 | -1.53 | 2/14 | -0.61 | -1.29 | -3.28 |
+| long view only | 16 | 0.78 | 0.93 | -0.61 | -0.38 | -0.74 | 5/11 | -0.13 | -0.59 | -1.40 |
+| r = 8 (C >= 16) | 7 | 1.82 | 1.08 | +0.22 | +0.03 | +0.22 | 4/3 | +0.77 | +0.41 | -1.53 |
+| mean pooling | 16 | 1.00 | 1.02 | +0.14 | -0.32 | -0.24 | 7/9 | +0.28 | +0.20 | -0.79 |
+| attention pooling | 16 | 1.02 | 1.04 | +0.35 | +0.05 | +0.05 | 8/8 | +0.49 | +0.35 | -0.70 |
+| ReLU after Stem 1 (text only) | 16 | 1.00 | 1.00 (fused) | +0.23 | -0.01 | -0.03 | 8/8 | +0.26 | +0.50 | -0.28 |
+
+- Views: against the hypothesis of 7.1, both single views lose most on transitions and brief events; the text now
+  says so (the views do not split the activities, the classifier uses both depths together).
+- Linear stem: 4.2 no longer calls it "a choice for accuracy"; it now says a fused ReLU costs the same and stays
+  within seed spread.
+- Full mixing convolutions (`micro-har+full_mix=true`): never trained, left out of the table, TODO in 7.5.
+- Mean pooling on the board: added to `deploy.py` (AVERAGE_POOL_2D), all 16 datasets, 1.01-1.02x.
+- Wording (user, 2026-11-27): no "earlier version" or "earlier rule" in the paper. 7.2 now presents the shortcuts as a
+  common design and the five-dataset result as preliminary runs; 7.3 motivates r = 8 as the next optimized width.
+  The caption gives MicroHAR's mean macro-F1 (no reference row, by the user's choice).
+- Table 5 now shows board peak RAM (used tensor arena) and flash next to latency (all ratios to the reference
+  deployment, geometric means); the median moved to the text. Short view only: RAM 0.78, flash 0.89; long view
+  only 0.94 / 0.97; r = 8: 1.01 / 1.02; mean pooling 1.00 / 1.00; attention pooling 1.07 / 1.10 (its extra kernels).
+
+### 14.8 Correction: w-HAR seed spread (2026-11-27)
+
+Earlier notes (14.5) and the paper text said MicroHAR's seeds scatter most on w-HAR. Wrong: MicroHAR is stable there
+(73.2 / 72.8 / 71.8, SD 0.7); the variants scatter: attention 78.1 / 81.3 / 72.8 (SD 4.3), mean pooling
+71.9 / 88.5 / 75.1 (8.8), long view only 68.9 / 76.9 / 75.7 (4.3). ReLU after Stem 1 is better on all three seeds
+(76.1 / 75.6 / 78.1, SD 1.3), so its w-HAR gain is consistent, and attention's on two of three seeds. Both remain
+about zero on the other 15 datasets (ReLU -0.03, attention 0.0). Paper 7.4 corrected ("both variants vary widely
+between seeds while MicroHAR does not").
+- Decision (user, 2026-11-27): keep the linear Stem 1 and max pooling. Section 7 now states the adoption rule (better
+  on clearly more datasets than worse, beyond seed spread, at no board cost). ReLU: gain only on w-HAR (all three
+  seeds), 0.0 elsewhere, 8/8. Attention pooling: framed as a trade-off (helps on w-HAR, costs latency, RAM, and flash
+  everywhere, loses on brief events), not as "no gain".
+- ReLU after Stem 1 on the board (deploy.py now supports it, 16 datasets): the ReLU fuses into Stem 1's
+  DEPTHWISE_CONV_2D (no extra operator), latency, arena, and flash 1.00x. Table 5 now has a ReLU row and gives each
+  delta also without w-HAR in parentheses; Section 7's intro states the adoption rule and why ReLU and attention
+  pooling are not adopted; 7.4 explains how attention pooling works (score conv, softmax over time, weighted sum as
+  one BATCH_MATMUL). No colons joining clauses (NanoHAR/AGENTS.md); AGENTS.md now forbids "earlier version" and
+  lists paper_ablation.py.
+
+### 14.9 Full mixing convolutions, interim (2026-11-27, 14 of 48 runs)
+
+`micro-har+full_mix=true` (all mixing blocks as full 5x1 convolutions), macro-F1 per seed, MicroHAR -> variant:
+WISDM (C 3) 79.2/77.8/78.3 -> 82.0/82.3/80.7 (+3.2), UniMiB-SHAR (C 3) 53.8/54.4/53.4 -> 56.6/57.2/56.6 (+3.0),
+HAPT (C 6) +0.3 (82.8/79.8/83.9, wide spread), UTD-MHAD (C 6) +0.7, HHAR (C 6) 85.0/82.2 on two seeds (seed 2
+running). Parameters x1.28-2.03, estimated latency x1.08-1.15 (cost model, not yet the board; the TFLM export does
+not support full_mix yet). Interim: clear and seed-consistent gains on the two 3-channel datasets, small on 6
+channels. The 11 remaining datasets have more channels, where the parameter ratio is smaller and the effect unknown.
+- **Complete (2026-11-28, 48 runs, trained at r = 4 everywhere, so compared with MicroHAR itself):** mean +0.94,
+  median +0.79, better on 13 of 16, +1.07 without w-HAR; per group static +0.36, periodic +1.41, brief +0.26.
+  Per dataset (sorted by C): WISDM +3.2, UniMiB-SHAR +3.0 (all seeds above MicroHAR's best), HAPT +0.3, UTD-MHAD
+  +0.7, USC-HAD +1.7 (3/3), HHAR +1.5, w-HAR -0.9, UCI-HAR +0.4, WEAR +1.0, MotionSense -0.6, MHEALTH +0.8,
+  UMAFall +0.3, UP-Fall +1.1, DSADS -0.4, PAMAP2 +2.4 (3/3), SAD +0.8. Parameters x1.45 (x1.21-2.03), estimated
+  latency x1.08-1.20. The only ablation that passes the accuracy half of the adoption rule; adoption depends on
+  the board cost (being measured, deploy.py now exports full mixing blocks as CONV_2D on the unfolded view).
+- `paper_ablation.py`: variants trained after the cap (no `virtual_sensors=8` runs) are compared with MicroHAR itself.
+- **Board (full TFLM, 16 datasets; WISDM rerun after the board was reconnected):** latency x1.27 (x1.17 WISDM to
+  x1.32 SAD, DSADS, UP-Fall; cost model x1.08-1.20, so it underestimates full k x 1 convs here), peak RAM x0.80
+  (x0.68-0.92), flash x0.90 (x0.79-0.97, smallest on many channels). Fewer bytes despite x1.45 parameters: the full
+  conv shares its weights across sensor channels, whereas the folded depthwise filters and their per-channel
+  quantization parameters repeat per channel (8.6), and there is no intermediate tensor between depthwise and 1x1.
+  UMAFall 599 ms (budget 1.5 s). Paper 7.5 filled with these numbers, decision left open (TODO).
+- **Against the baselines (mean pooled macro-F1, 16 datasets, 3 seeds):** full mixing 80.32, TinierHAR 80.26, CNN-HAR
+  80.00, TinyHAR 79.66, MicroHAR (separable) 79.38, LW-Light 79.01, forest 76.40, LITEWAY 76.15, MLP-HAR 76.13.
+  Full mixing vs LW-Light +1.31 (12 of 16 better; separable +0.37, 9), vs CNN-HAR +0.33 (10), vs TinierHAR +0.06
+  (10, a tie). Board cost vs LW-Light (geometric means): full mixing latency 0.32x (max 0.36), RAM 0.34x, flash
+  0.78x, params 0.75x; separable 0.25x (max 0.28), 0.42x, 0.86x, 0.52x. So full mixing reaches the accuracy of the
+  best baselines at a third of LW-Light's latency and less RAM and flash than the separable MicroHAR.
+- **Why full mixing needs less flash and RAM despite x1.45 parameters (PAMAP2, deployed int8 models):** the peak
+  tensors are identical (the input QUANTIZE, 78,000 bytes), so the arena difference (100,160 vs 85,472 bytes) is not
+  activations. The deployment layout runs each separable block's depthwise filter on the folded view, as D x 8
+  channels, so its weights, bias, and per-channel quantization repeat for every sensor channel: depthwise filters
+  2,144 output channels (separable) vs 480 (full mixing, only Stem 1 and Stem 2 are depthwise). Filter bytes 15,120 vs
+  7,696, per-channel quantization entries 2,198 vs 534 (26 KB vs 6 KB in the file), model 84 KB vs 27 KB. TFLM also
+  keeps a 32-bit output multiplier and shift per output channel of every convolution in the arena (persistent
+  buffers allocated in Prepare), about 17 KB vs 4 KB here, which with 12 fewer operators (36 vs 24, 8 fewer RESHAPEs)
+  explains the 14.7 KB. "Parameters" count unique weights; the deployment stores the folded copies.
+
+### 14.10 Two variants in the paper: MicroHAR and MicroHAR-Full (2026-11-28)
+
+Decided with the user: MicroHAR stays the separable model (all ablations refer to it); MicroHAR-Full
+(`micro-har+full_mix=true`) is presented as the second variant. paper_results.py includes it everywhere (results
+figure, summary table, Pareto figure, PTQ table, per-dataset results table) under `FULL`; claims about "other neural
+models" compare MicroHAR with the baselines only (`OURS` excluded), and MicroHAR-Full gets its own keys
+(`mean/full/...`, `vsfull/<baseline>/...`, `gm/full/...`, `full/<ram|flash>/lowest/n`, `full/latency/min|max`).
+- Results: mean macro-F1 80.3 (rank 1 of 9, +0.1 over TinierHAR, a tie), +0.9 over MicroHAR (13 of 16), +1.3 over
+  LW-Light (12). On all three Pareto fronts. Lowest peak RAM and flash of all neural models on all 16 datasets,
+  latency 1.17-1.32x MicroHAR (max 599 ms, UMAFall). Only MicroHAR and MicroHAR-Full fit and meet the budget everywhere.
+- Text: abstract (now 186 words), introduction (claims and contribution 2), 4.3 (variant paragraph with the
+  parameters-vs-flash explanation), 6.1 and 6.3, 7 intro and 7.5 (pointer to the variant), 8 (intro, model choice),
+  appendix tables. "Fastest neural model with the least peak RAM" became "fastest neural model, less peak RAM than
+  every baseline".
+- Pending: PTQ of MicroHAR-Full (the 16 datasets are no longer on the SSD; `mcu/ptq/run.py` re-downloads them).
+  Until then its int8 cells are "--" and the PTQ caption carries a TODO.
+- Activity figure (paper Fig. 8) now shows MicroHAR-Full too. `paper_activity.py` recovers each csv row's class
+  index by matching its stored MicroHAR F1 to the runs (all 197 rows unique to 1e-6), since the class-name cache is
+  gone, and now writes `index`, `full`, `delta_full`. MicroHAR-Full minus LW-Light per class: static -1.0 (MicroHAR
+  -1.4), periodic +1.5 (+0.1, better on 55 of 89), transitions +6.4 (+6.5), falls +0.9 (+0.4). Its broad gain over
+  MicroHAR comes from periodic activities.
+- Fig. 8 replaced by a dot plot of every model's mean per-class F1 per group (panel per group, own scale;
+  `figures/activity_models.csv`, keys `act/model/<model>/<group>`, `act/best/<group>`). Static: forest 90.5 best,
+  LW-Light 88.3, MicroHAR-Full 87.2, MicroHAR 86.9. Periodic: MicroHAR-Full 84.8 best, TinierHAR 84.3. Postural
+  transitions: CNN-HAR and TinierHAR 64.9, TinyHAR 64.2, MicroHAR 64.0, MicroHAR-Full 63.9, but LW-Light 57.5 and
+  LITEWAY 50.0. Falls: CNN-HAR 51.2 best, forest 50.3, MicroHAR-Full 48.7, MLP-HAR 42.1.
+- Fig. 8 variance: whiskers are +-1 SD over seeds of each group mean (0.2-1.9 points). Spread over classes (IQR
+  15-20 points, 95% CI of the mean +-4-8) is shared by all models on the same classes, so boxplots would hide
+  paired differences such as MicroHAR's +6.5 on postural transitions (better on 16 of 16 classes).
+- Views ablation split like Fig. 8 (keys abl/<variant>/transition, /fall): short only static -0.6, periodic -1.3,
+  transitions -2.5, falls -4.1; long only -0.1, -0.6, -2.0, -0.8. Falls depend mostly on the long view, postural
+  transitions on both. Other variants: full mixing transitions 0.0, falls +0.6; r = 8 -1.9 / -1.4; attention
+  -0.6 / -0.8; mean pooling 0.0 / -1.5; ReLU -0.2 / -0.4. Paper 7.1 updated.
+
+### 14.11 PTQ of MicroHAR-Full (2026-11-28, 16 datasets x 3 seeds, all folds; float reproduces every run)
+
+Int8 macro-F1 79.1 (float 80.3, drop -1.2; MicroHAR -2.0, LW-Light -3.8, TinierHAR -4.3), agreement 0.957. The
+most accurate int8 model of the 7 whose int8 model runs on every dataset (CNN-HAR 78.5 next), +3.8 over LW-Light's
+int8 and better on 14 of 16. Paper: 6.1 one sentence, PTQ table filled, caption TODO removed; keys ptq/full/...
+(`paper_results.py`: ptq/full/minus/lw, /better/lw/n, /rank, /pool/n). The run hung once when the exFAT SSD stopped
+responding (process in disk wait, `diskutil` hung) and resumed after a restart; SAD's download then failed once
+(whar-datasets issue 4) and succeeded on rerun.
+
+### 14.12 Ablations retrained at r = 4 on the 7 wide datasets (2026-11-29)
+
+105 runs (short only, long only, ReLU Stem 1, mean pooling, attention pooling; 7 datasets x 3 seeds) and 35 TFLM
+deployments. Every ablation now compares with MicroHAR itself; the r = 8 caveat is gone from Sec. 7.
+Over 16 datasets: short only -1.03 (median -1.12, 5/11), long only -0.53 (-0.37, 6/10), ReLU +0.17 (-0.11, 7/9,
+-0.09 w/o w-HAR), mean pooling +0.47 (+0.23, 10/6, +0.10 w/o w-HAR), attention +0.58 (+0.29, 10/6, +0.30 w/o
+w-HAR). The pooling gains grew mainly because MicroHAR itself is lower on MHEALTH at r = 4; all per-dataset gains
+are within seed spread, and both lose on UMAFall (-2.2, -3.7) and on falls and transitions. Verdict unchanged
+(keep max), text now says "less than MicroHAR's spread across seeds" instead of "only through w-HAR".
+Board: attention 1.04x latency, 1.06x RAM, 1.10x flash; short only 0.69x / 0.79x; long only 0.95x / 0.94x.
+
+### 14.13 Pilot: full mixing + ReLU after Stem 1 + long-view attention (2026-11-30, 16 datasets x 3 seeds)
+
+`micro-har+full_mix=true,stem1_linear=false,view_pool=attention`, tested as a possible new default (would need 261
+more runs for its ablations). Mean macro-F1 81.0 (MicroHAR-Full 80.3, MicroHAR 79.4).
+- vs MicroHAR-Full: mean +0.69, median +0.30, **+0.10 without w-HAR**, 10/6, beyond 1.0 point 5/2.
+  w-HAR +9.7 (seed SD 5.1) carries the mean. Losses UMAFall -2.9, UP-Fall -1.0, PAMAP2 -1.0, MHEALTH -0.7.
+  Per class: periodic +0.7, static +0.5, transitions +0.1, falls -0.5.
+- vs MicroHAR: +1.64 mean, 15/1 (UMAFall -2.7 the only loss).
+Verdict: fails the adoption rule against MicroHAR-Full (gain within seed spread outside w-HAR, loses on falls),
+and attention costs extra on the board. Keep the two-variant paper; no board/PTQ needed unless used as a row.
+
+### 14.14 Paper reframed: MicroHAR = full mixing + ReLU after Stem 1, MicroHAR-Fast = separable (2026-11-30)
+
+Decision (user): the full-mixing model becomes MicroHAR, the depthwise-separable one MicroHAR-Fast. ReLU after
+Stem 1 goes into both architectures without an ablation (ReLU cost 1.00x on the board and +0.2 / -0.1 w/o w-HAR on
+the separable model, so linear and ReLU are equivalent and ReLU needs no justification). Mean pooling and the ReLU
+rows are dropped from Table 5. Specs: MicroHAR `micro-har+full_mix=true,stem1_linear=false`, MicroHAR-Fast
+`micro-har+stem1_linear=false` (runs and board done, PTQ missing).
+- `scripts/paper_models.py` resolves each variant to its ReLU spec once runs, board and PTQ are complete, else to the
+  linear-stem stand-in (`micro-har+full_mix=true`, `micro-har`); all generators print which. Keys keep their tags
+  (mh = MicroHAR-Fast, full = MicroHAR); summary table, Pareto and PTQ table now use MicroHAR as reference.
+- `paper_ablation.py`: rows short, long, attention move to MicroHAR when `<MAIN>+option` runs are complete, else stay on
+  the Fast stand-in (key `abl/<tag>/base`); mixing row = MicroHAR-Fast vs MicroHAR; r = 8 stays on Fast.
+- `paper_arch.py`: per-block table (Table 2) is the full-mixing MicroHAR with ReLU; `arch/ex/fast/...` for Fast.
+- Pending runs (user, 144): MicroHAR and its two view ablations. Then: board deployments of the new specs
+  (MicroHAR, both view ablations, pilot = attention row), peak_tensors rows, PTQ of both variants, regenerate all five
+  generators. `run_paper_datasets.py` now keeps datasets by default (`--delete-datasets` to remove).
+
+### 14.15 MicroHAR (full mixing) operators measured on the board: cost-model validation (2026-11-30)
+
+`uv run python mcu/gen_ops.py --set full`: MicroHAR with full mixing convolutions as `latency.micro_har_ops(...,
+full_mix=True)` lists it (ReLU after Stem 1 is fused, no extra operator), 16 datasets, 180 operators, plus 44
+operators of the separable MicroHAR on WISDM, UCI-HAR and PAMAP2 as a drift control (`microhar_ctrl`), 9 runs each,
+no errors. Raw: `mcu/results/nrf5340_cmsisnn_full.csv`. Control against the 2026-11-17 run: total +0.4 %, median
+op +1.5 %, so no drift worth correcting (the "core clock about 0 MHz" line is the known DWT/WFI artifact).
+- Whole-model error of the cost model: -11.3 to -4.7 % (underestimates on every dataset). Overall median error over
+  all 70 held-out model-dataset pairs rises from 4.7 to 7.6 %, per-operator median from 3.9 to 4.3 %.
+- Source: Stem 1 (DW mult 4) predicted 0.71x of measured and 22 % of MicroHAR's kernel time (same operator as in
+  MicroHAR-Fast, findings 8.4), the full k x 1 convolutions 0.93-0.95x.
+- Paper: Fig. 3b shows MicroHAR, Sec. 3.3 says "both MicroHAR variants" and "at most 11.3 % for MicroHAR", appendix
+  C reports the range and the full-convolution underestimate.
+
+### 14.16 Cost model: own coefficients for depthwise with multiplier and a kernel along time (Stem 1) (2026-11-30)
+
+Stem 1 (DW, multiplier 4, k5 x 1, stride 2, one input map per channel) was predicted 0.71x of measured. The grid's
+six shapes of this kind (all at 150 steps) were already 0.75-0.85x, because the `DW mult4k` fit was dominated by the
+fusion-like 1 x W kernels. One coefficient set cannot fit both (max error 42 % after adding data); split, both fit.
+Mechanism: `arm_depthwise_conv_s8` loops over kernel rows outside and columns inside, so a kernel along time pays the
+outer-loop overhead on every tap (10.5 vs 3.8 cycles/MAC fitted, 33 vs 9.9 measured cycles/MAC median).
+- New grid `gen_ops.py --set stemgrid`: 97 shapes (mult 4 with k 3/5, s 1/2; mult 8 with k5 s2; h 60-600;
+  c 3-48), `mcu/results/nrf5340_cmsisnn_stemgrid.csv`. Fitted together with the grid (`fit_latency.py` reads both);
+  new kernel `DW mult4k time` (latency.Op.kernel: mult % 4 == 0, kw == 1, kh > 1). The held-out model operators
+  (micro, full, baselines) stay out of the fit.
+- Held-out validation: median whole-model error 7.6 -> 3.9 % (70 pairs); MicroHAR -11.3..-4.7 -> -5.3..-1.9 %,
+  MicroHAR-Fast -8.9..-1.4 -> -3.2..+1.8 %, LITEWAY-Light (deployment layout) -6.8..+0.8 -> -7.8..-0.5 %;
+  Stem 1 28 % -> 4 % too low. Estimates in the paper moved slightly (running example MicroHAR 15.6 -> 16.3 ms,
+  ratio to LITEWAY-Light 0.47 -> 0.49; MicroHAR-Fast 0.40 -> 0.43).
+- paper_mcu.py: removed the stale "underestimates everywhere" guard; kernel table and Fig. 3a get the new row.
+
+## 15. Paper restructuring and cost-model checks (2026-12-01)
+
+- Paper presents MicroHAR (full mixing) only; MicroHAR-Fast is "the separable variant", in Sec. 7.2 and appendix
+  measurements only. Figures/tables use SHOWN order (paper_results.py).
+- Held-out validation without the separable variant: 54 pairs, 994 operators, median whole-model error 4.5 %
+  (op 4.5 %). MACs-only baseline (one cycles/MAC, geometric mean fitted on the held-out models themselves,
+  14.8 cyc/MAC): median 46 %, max 327 %; overestimates MicroHAR and CNN-HAR, underestimates LITEWAY-Light.
+- MAC ranking of deployed neural models (TFLM latency, per dataset): mean Spearman 0.91 (0.60-1.00, 16 datasets,
+  3-7 models); 21 of 227 same-dataset pairs misordered, 12 of them MicroHAR vs LITEWAY-Light.
+- Strides: the cost model estimates every extra stride as cheaper (e.g. W-HAR 4 -> 5 strides 55.2 -> 51.1 ms,
+  UMAFall 232.4 -> 217.5, PAMAP2 155.0 -> 146.6). The old MAX_STRIDES reason ("a fifth would exceed LITEWAY-Light")
+  does not hold; the cap only binds on W-HAR and UMAFall. Paper now justifies strides by the ~19-step target only.
+  Open: a fifth-stride run on W-HAR and UMAFall would show whether the cap matters for F1.
+
+## 16. Final MicroHAR (ReLU after Stem 1) in the paper (2026-12-02)
+
+All runs, board deployments (tflm_results/main) and PTQ rows of `micro-har+full_mix=true,stem1_linear=false` and
+`micro-har+stem1_linear=false` exist, so paper_models no longer falls back to the linear-stem stand-ins; the
+ablations (short, long, attention) are now on MicroHAR itself (r = 8 stays on the separable stand-in).
+
+- Mean macro-F1: MicroHAR 80.32 -> 80.56 (gain mostly w-HAR +4.6; other datasets 8 up / 8 down, -1.6..+1.1),
+  separable 79.38 -> 79.55. TinierHAR 80.26, LITEWAY-Light 79.01. MicroHAR is now rank 1 (+0.3 over TinierHAR,
+  within seed sd 1.5). Paper: "matches ... (both 80.3 %)" -> "slightly higher macro-F1 than TinierHAR (80.6 vs 80.3)".
+- Int8 drop: MicroHAR 1.51, CNN-HAR 1.51 (tie), separable 2.6. Paper: "as much as CNN-HAR".
+- Ablations (delta, w/o w-HAR, W/L; MACs, latency ratio): short view only -1.7 (-1.7) 2/14, 0.49, 0.63; long view
+  only -0.8 (-0.8) 6/10, 0.98, 0.96; separable mixing -1.0 (-1.1) 5/11, 0.46, 0.79; attention pooling +0.5 (+0.2)
+  10/6, 1.00, 1.04. Verdict unchanged: keep two views and full mixing, reject attention (below seed spread).
+- Views by activity: short only: transitions -2.6, falls -2.9, periodic -2.1, static -0.6; long only: transitions
+  -0.9, falls -2.5, periodic -0.4, static -0.2. Falls need both views, transitions mostly the long view.
+- Per class vs LITEWAY-Light: transitions +6.2, periodic +1.7 (53/89), falls +0.7, static -0.5.
+- Ablation table now reports MACs instead of params (count_macs in paper_ablation.py, matches cost.micro_har).
+- Gotcha: paper_activity.py needs --datasets-dir for class names; without it the activity groups silently shrink
+  (89 -> 9 periodic classes), and paper_ablation.py, which reads figures/activity.csv, must run after it.
+  peak_tensors.py must be rerun before paper_scaling.py.
+- Table 4 (summary, 2026-12-02): dropped the fit-subset Delta F1 column; Int8 is now absolute int8 macro-F1 over
+  every dataset where the int8 model runs (superscript n if not 16), like F1. Reason: CNN-HAR showed F1 80.0 (< MicroHAR)
+  next to Delta F1 +1.0 (its 8 fitting datasets), which read as a contradiction. The fit-subset comparison stays in
+  Fig. 7 (Pareto) and Sec. 6.3.
+- Memory layout on the final MicroHAR (2026-12-02): direct export (`micro-har-direct+full_mix=true,stem1_linear=false`,
+  export_case.py now accepts options) deployed on WISDM, HAPT, UCI-HAR, PAMAP2. Without the layout: latency x1.33
+  (1.16 PAMAP2 .. 1.45 HAPT), RAM x0.98, flash x1.00 (0.95 on PAMAP2, where the layout repeats depthwise weights
+  for 52 channels). Cost-model estimate was 1.24-1.33, so it agrees. Separable variant gains more (1.33-1.66).
+  Table 5 has a new "Deployment" group with this row.
+- Direct export extended to all 16 datasets (2026-12-02): latency x1.29 (1.16-1.45), RAM x0.97 (0.86-1.00),
+  flash x0.99 (0.93-1.02). All run within the window. Table 5 and Sec. 7 use the 16-dataset numbers.
+
+- 2026-12-02 appendix restructure: A protocol (+PTQ), B board measurements (operators, kernels, validation table
+  tab:validation without separable variant so its 54 pairs match the MAC-count row, deployments, arena), C per-dataset
+  (tab:ptq now bold best FP32 + mean FP32 + mean seed SD row, replaces tab:results; new tab:ablation-datasets from
+  paper_ablation.py with per-dataset dF1 per variant and direct-export latency ratio), D scaling. Dropped the
+  separable-variant latency-levels section except the interpreter-overhead sentence. Appendix ends with \clearpage,
+  otherwise acmart drops the last single-column float.
+- 2026-12-02: dropped Fig. scaling (appendix) and variables-scaling.tex; estimate-only, deployment table shows the same ordering measured. paper_scaling.py no longer needed for the paper.
+- 2026-12-02 TFLite operator check (mcu/tflm/compare_ops.py, results/tflite_ops_check.json, HARena litert venv):
+  MicroHAR (full_mix, stem1 ReLU) export matches latency.micro_har_ops exactly in op kinds and MACs on all 16
+  datasets; export-only ops: 3 QUANTIZE, 4 RESHAPE, 1-3 PAD, 1 CONCATENATION, 1 DEQUANTIZE. LITEWAY-Light as released
+  and CNN-HAR: MACs equal, but ELU decomposed (EXP/SUB/GREATER_EQUAL/SELECT_V2), CUSTOM ops, 6-8 TRANSPOSE, CNN-HAR LRN
+  as 20 SLICE + 20 ADD + 12 MUL + 4 DIV; their op lists are lower bounds on operator count. Paper TODO resolved.
+- 2026-12-02 tables/deployment.tex: random-forest columns added (nrf5340_forest.csv, not bolded, as in Tab. 4).
+- 2026-12-02: ablation W/L counted on deltas rounded to 0.1 (r = 8 now 3/3; PAMAP2 +0.0x is a tie), so Tab. 5 matches Tab. 10.
+- 2026-12-02: appendix ablation tables split: tab:ablation-datasets (F1 + dF1 only) and new tab:ablation-latency (per-dataset latency ratio of every variant incl. direct export), both from paper_ablation.py.
+- 2026-12-02: per-dataset ablation tables merged into one table* (tab:ablation-datasets): per variant dF1, latency, RAM, flash ratios; direct export lat/RAM/flash. tab:ablation-latency removed. MACs per dataset not shown (analytic).
+- 2026-12-02: appendix tab:activity-groups (scripts/paper_activity_groups.py from figures/activity.csv): class names per group per dataset; counts 34/89/16/16 + 42 not grouped match act/*/n. Baselines sentence in A.2: architecture-internal hyperparameters as original implementations (as in HARENA).

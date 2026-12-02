@@ -8,6 +8,8 @@ random data and prints cycles, so per-operator latency can be compared between m
     uv run python mcu/gen_ops.py --set models   # the model operator lists of docs/findings.md section 8
     uv run python mcu/gen_ops.py --set micro    # MicroHAR on all 16 datasets, deployment and direct layout
     uv run python mcu/gen_ops.py --set baselines  # FC grid, LITEWAY-Light, and CNN-HAR on all 16 datasets
+    uv run python mcu/gen_ops.py --set full     # MicroHAR with full mixing convolutions (paper's MicroHAR), all 16
+    uv run python mcu/gen_ops.py --set stemgrid # Stem-1-shaped depthwise layers (multiplier, kernel along time)
     uv run python mcu/gen_ops.py --set micro baselines --datasets wear sad hhar  # only new dataset shapes
 """
 from __future__ import annotations
@@ -341,13 +343,41 @@ def micro() -> list[Op]:
     return ops
 
 
+def stemgrid() -> list[Op]:
+    """Grid extension for depthwise convolutions with a channel multiplier and a kernel along time on one input map
+    per channel, the shape of MicroHAR's Stem 1, which the original grid covers only at 150 steps (findings 14.16)."""
+    ops = []
+    g = "stemgrid"
+    for mult in (4, 8):
+        for k in ((3, 5) if mult == 4 else (5,)):
+            for s in ((1, 2) if mult == 4 else (2,)):
+                for h in (60, 150, 300, 600):
+                    for c in (3, 6, 12, 24, 48):
+                        op, _, _ = dw(g, "grid", f"dw mult{mult} c{c} k{k} s{s} h{h}", g, h, 1, c, k, s=s, mult=mult)
+                        ops.append(op)
+    return [o for o in ops if fits(o)]
+
+
+def full() -> list[Op]:
+    """MicroHAR with full mixing convolutions (the paper's MicroHAR since findings 14.14; the ReLU after Stem 1 is fused
+    and adds no operator) as the latency model lists it, on every paper dataset, plus the separable MicroHAR on three
+    datasets as a control for drift against the earlier micro run."""
+    from nano_har import latency
+    ops: list[Op] = []
+    for ds in DATASETS:
+        ops += [o for o in from_latency("microhar_full", ds, latency.micro_har_ops(ds.T, ds.C, ds.K, full_mix=True))
+                if fits(o, big=True)]
+    ops += [o for ds in DATASETS if ds.id in ("wisdm", "uci_har", "pamap2") for o in micro_har(ds, "microhar_ctrl")]
+    return ops
+
+
 def main() -> None:
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("--set", nargs="+", choices=["models", "grid", "micro", "baselines"], default=["grid"])
+    ap.add_argument("--set", nargs="+", choices=["models", "grid", "micro", "baselines", "full", "stemgrid"], default=["grid"])
     ap.add_argument("--datasets", nargs="+", help="keep only these datasets' operators (drops the grid)")
     args = ap.parse_args()
-    sets = {"grid": grid, "models": models, "micro": micro, "baselines": baselines}
+    sets = {"grid": grid, "models": models, "micro": micro, "baselines": baselines, "full": full, "stemgrid": stemgrid}
     ops = [o for name in args.set for o in sets[name]()]
     if args.datasets:
         ops = [o for o in ops if o.dataset in args.datasets]

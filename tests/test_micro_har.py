@@ -1,4 +1,4 @@
-"""MicroHAR: NanoHAR with its CMSIS-NN-oriented configuration (no stem shortcuts, linear stem 1, r = 2 / 4 / 8)."""
+"""MicroHAR: NanoHAR with its CMSIS-NN-oriented configuration (no stem shortcuts, linear stem 1, r = 2 / 4)."""
 import pytest
 
 torch = pytest.importorskip("torch")
@@ -13,9 +13,9 @@ from nano_har.model import NanoHAR, count_parameters  # noqa: E402
 from nano_har.registry import build_model, canonical_model, parse_model_spec  # noqa: E402
 
 
-@pytest.mark.parametrize("D, r", [(1, 1), (2, 2), (3, 2), (4, 4), (6, 4), (9, 4), (15, 4), (16, 8), (18, 8), (52, 8),
-                                  (200, 8)])
-def test_pow2_rule_gives_two_four_or_eight(D, r):
+@pytest.mark.parametrize("D, r", [(1, 1), (2, 2), (3, 2), (4, 4), (6, 4), (9, 4), (15, 4), (16, 4), (18, 4), (52, 4),
+                                  (200, 4)])
+def test_pow2_rule_gives_two_or_four(D, r):
     assert micro_har_config().resolve(150, D).virtual_sensors == r
 
 

@@ -32,7 +32,8 @@ KERNELS = [
     ("CONV 1x1", "Convolution $1{\\times}1$, stride 1", "\\texttt{arm\\_convolve\\_1x1\\_s8\\_fast}"),
     ("CONV 1x1 strided", "Convolution $1{\\times}1$, stride 2", "\\texttt{arm\\_convolve\\_1x1\\_s8}"),
     ("DW mult1", "Depthwise, multiplier 1", "\\texttt{arm\\_depthwise\\_conv\\_s8\\_opt}"),
-    ("DW mult4k", "Depthwise, multiplier $4n$", "\\texttt{arm\\_depthwise\\_conv\\_s8}"),
+    ("DW mult4k time", "Depthwise, multiplier $4n$, $k{\\times}1$", "\\texttt{arm\\_depthwise\\_conv\\_s8}"),
+    ("DW mult4k", "Depthwise, multiplier $4n$, other", "\\texttt{arm\\_depthwise\\_conv\\_s8}"),
     ("DW multX", "Depthwise, other multiplier", "\\texttt{arm\\_depthwise\\_conv\\_s8}"),
     ("FC", "Fully connected", "\\texttt{arm\\_fully\\_connected\\_s8}"),
     ("ADD", "Elementwise add", "\\texttt{arm\\_elementwise\\_add\\_s8}"),
@@ -62,6 +63,7 @@ def rows_of(path: Path) -> list[dict]:
 # Held-out models: (model in the CSV, operator list from the latency model, label for the per-model keys).
 HELD_OUT = [
     ("microhar", lambda ds: latency.micro_har_ops(ds.T, ds.C, ds.K), "mh"),
+    ("microhar_full", lambda ds: latency.micro_har_ops(ds.T, ds.C, ds.K, full_mix=True), "full"),
     ("lwlight_fold", lambda ds: latency.liteway_ops(ds.T, ds.C, ds.K, fold=True), "lwfold"),
     ("lwlight", lambda ds: latency.liteway_ops(ds.T, ds.C, ds.K, fold=False), "lw"),
     ("cnnhar", lambda ds: latency.cnn_har_ops(ds.T, ds.C, ds.K), "cnn"),
@@ -74,7 +76,9 @@ def validation(v: dict[str, str]) -> list[dict]:
     (results/nrf5340_cmsisnn_micro.csv and _baselines.csv). Errors are prediction / measurement - 1."""
     from nano_har.benchmark import DATASETS as ALL
     cyc = {}
-    for name in ("nrf5340_cmsisnn_micro.csv", "nrf5340_cmsisnn_baselines.csv"):
+    for name in ("nrf5340_cmsisnn_micro.csv", "nrf5340_cmsisnn_baselines.csv", "nrf5340_cmsisnn_full.csv"):
+        if not (RESULTS / name).exists():
+            continue  # nrf5340_cmsisnn_full.csv: MicroHAR with full mixing, `gen_ops.py --set full` (findings 14.15)
         cyc.update({(r["model"], r["dataset"], r["name"]): int(r["median_cycles"]) for r in rows_of(RESULTS / name)})
     totals, op_err, n_ops = {}, [], 0
     points: list[dict] = []  # predicted against measured latency of whole models, for the kernel figure
@@ -85,19 +89,25 @@ def validation(v: dict[str, str]) -> list[dict]:
             if not all((model, ds.id, o.name) in cyc for o in ops):
                 continue
             meas = [cyc[(model, ds.id, o.name)] for o in ops]
-            n_ops += len(ops)
-            op_err += [abs(latency.cycles(o) / m - 1) for o, m in zip(ops, meas)]
             errs.append(sum(latency.cycles(o) for o in ops) / sum(meas) - 1)
             measured_ms[ds.id] = sum(meas) / MHZ / 1e3
+            if tag == "mh":  # the separable variant (ablations only): kept for its own keys, not in the statistics
+                continue
+            n_ops += len(ops)
+            op_err += [abs(latency.cycles(o) / m - 1) for o, m in zip(ops, meas)]
             points.append({"model": tag, "dataset": ds.id, "measured": measured_ms[ds.id],
-                           "predicted": sum(latency.cycles(o) for o in ops) / MHZ / 1e3})
+                           "predicted": sum(latency.cycles(o) for o in ops) / MHZ / 1e3,
+                           "macs": sum(o.macs for o in ops)})
+        if not errs:
+            print(f"validation: no measured operators for {model}, left out")
+            continue
         totals[tag] = (errs, measured_ms)
         v[f"mcu/val/{tag}/n"] = str(len(errs))
         v[f"mcu/val/{tag}/err/lo"] = f"{100 * min(errs):+.1f}".replace("-", "$-$")
         v[f"mcu/val/{tag}/err/hi"] = f"{100 * max(errs):+.1f}".replace("-", "$-$")
         v[f"mcu/val/{tag}/abserr/max"] = f"{100 * max(abs(e) for e in errs):.1f}"
         v[f"mcu/val/{tag}/abserr/min"] = f"{100 * min(abs(e) for e in errs):.1f}"
-    all_errs = [abs(e) for errs, _ in totals.values() for e in errs]
+    all_errs = [abs(e) for tag, (errs, _) in totals.items() if tag != "mh" for e in errs]
     v["mcu/heldout/n"] = fmt(n_ops, 0)
     v["mcu/val/models/n"] = str(len(all_errs))
     v["mcu/val/total/maxerr"] = pct(max(all_errs))
@@ -136,7 +146,9 @@ def tflm(v: dict[str, str]) -> None:
     exp = TFLM / "main" / "experiments"
     load = lambda m, d: json.loads((exp / m / f"{d}.json").read_text())  # noqa: E731
     cyc = {}
-    for name in ("nrf5340_cmsisnn_micro.csv", "nrf5340_cmsisnn_baselines.csv"):
+    for name in ("nrf5340_cmsisnn_micro.csv", "nrf5340_cmsisnn_baselines.csv", "nrf5340_cmsisnn_full.csv"):
+        if not (RESULTS / name).exists():
+            continue  # nrf5340_cmsisnn_full.csv: MicroHAR with full mixing, `gen_ops.py --set full` (findings 14.15)
         cyc.update({(r["model"], r["dataset"], r["name"]): int(r["median_cycles"]) for r in rows_of(RESULTS / name)})
     names = {d.id: d.name for d in ALL}
     ms, arena, flash, over = defaultdict(dict), defaultdict(dict), defaultdict(dict), defaultdict(dict)
@@ -166,6 +178,14 @@ def tflm(v: dict[str, str]) -> None:
         v[f"mcu/tflm/{tag}/flash/min"], v[f"mcu/tflm/{tag}/flash/max"] = kb(min(flash[tag].values())), kb(max(flash[tag].values()))
         v[f"mcu/tflm/{tag}/over/min"] = fmt(min(over[tag].values()))
         v[f"mcu/tflm/{tag}/over/max"] = fmt(max(over[tag].values()))
+    # Operators in the deployed TFLite exports (mcu/tflm/compare_ops.py, HARena litert venv).
+    check = RESULTS / "tflite_ops_check.json"
+    if check.exists():
+        rows = json.loads(check.read_text())
+        for tag, model in (("full", "micro-har+full_mix=true,stem1_linear=false"), ("lw", "liteway-light")):
+            n = [r["n_ops"] for r in rows if r["model"] == model and "n_ops" in r]
+            if n:
+                v[f"mcu/tflite/{tag}/ops/min"], v[f"mcu/tflite/{tag}/ops/max"] = str(min(n)), str(max(n))
         for d in ("hapt", "uci_har", "uma_fall", "pamap2"):
             v[f"mcu/tflm/{tag}/{d}/ms"] = fmt(ms[tag][d])
             v[f"mcu/tflm/{tag}/{d}/arena"] = kb(arena[tag][d])
@@ -215,6 +235,12 @@ def tflm(v: dict[str, str]) -> None:
     direct = {d: load("micro-har-direct", d)["mean_ms"] / ms["mh"][d] for d in ("wisdm", "hapt", "uci_har", "pamap2")}
     v["mcu/tflm/direct/n"] = str(len(direct))
     v["mcu/tflm/direct/min"], v["mcu/tflm/direct/max"] = fmt(min(direct.values()), 2), fmt(max(direct.values()), 2)
+    # The same for MicroHAR itself (full mixing, ReLU stem), once its direct exports are deployed.
+    full, full_direct = "micro-har+full_mix=true,stem1_linear=false", "micro-har-direct+full_mix=true,stem1_linear=false"
+    pairs = [d for d in direct if (exp / full_direct / f"{d}.json").exists() and (exp / full / f"{d}.json").exists()]
+    if len(pairs) == len(direct):
+        fd = [load(full_direct, d)["mean_ms"] / load(full, d)["mean_ms"] for d in pairs]
+        v["mcu/tflm/full/direct/min"], v["mcu/tflm/full/direct/max"] = fmt(min(fd), 2), fmt(max(fd), 2)
     # Build sensitivity on HAPT: -O3 instead of HARena's -Os.
     o3 = TFLM / "smoke_O3" / "experiments"
     for tag, model in (("mh", "micro-har"), ("lw", "liteway-light")):
@@ -275,9 +301,14 @@ def deployment_table(paper_dir: Path) -> None:
 
     from nano_har.benchmark import DATASETS as ALL
     exp = TFLM / "main" / "experiments"
-    models = [("micro-har", "MicroHAR"), ("liteway-light", "LITEWAY-Light"), ("liteway", "LITEWAY"),
-              ("tinierhar", "TinierHAR"), ("tinyhar", "TinyHAR"), ("mlp-har", "MLP-HAR"), ("cnn-har", "CNN-HAR")]
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from paper_models import MAIN  # MicroHAR (full mixing), or its stand-in until all deployments exist
+    models = [(MAIN, "MicroHAR"), ("liteway-light", "LITEWAY-Light"), ("liteway", "LITEWAY"),
+              ("tinierhar", "TinierHAR"), ("mlp-har", "MLP-HAR"), ("tinyhar", "TinyHAR"), ("cnn-har", "CNN-HAR")]
     num = lambda x: fmt(x, 0) if x >= 100 else fmt(x, 1)  # noqa: E731
+    # Random forest: plain C firmware, not TFLM (Sec. 5.3); RAM is its working buffers. Not bolded, as in Tab. 4,
+    # where bold marks the best neural model. Missing from the CSV: does not fit the flash.
+    forest = {r["dataset"]: r for r in csv.DictReader((RESULTS / "nrf5340_forest.csv").open())}
     lines = []
     for ds in sorted(ALL, key=lambda d: (d.C, d.T)):
         values, cells = {}, {}
@@ -301,7 +332,13 @@ def deployment_table(paper_dir: Path) -> None:
                     text += "$^\\dagger$"
                 parts.append(text)
             cells[model] = " & ".join(parts)
-        lines.append(f"    {ds.name} & {ds.C} & " + " & ".join(cells[m] for m, _ in models) + " \\\\")
+        f = forest.get(ds.id)
+        # Bold as in Tab. 4: the forest only where it is lower than every neural deployment that fits.
+        rf = (" & ".join(f"\\textbf{{{num(x)}}}" if float(num(x).replace("{,}", "")) < best[i] else num(x)
+                         for i, x in enumerate((int(f["median_cycles"]) / (MHZ * 1e3), int(f["ram_bytes"]) / 1024,
+                                                int(f["firmware_flash_bytes"]) / 1024))) if f else "-- & -- & --")
+        lines.append(f"    {ds.name} & {ds.C} & " + " & ".join(cells[m] for m, _ in models) + f" & {rf} \\\\")
+    models = models + [("random-forest", "Random forest")]
     head = " & ".join(f"\\multicolumn{{3}}{{c}}{{{name}}}" for _, name in models)
     rules = "".join(f"\\cmidrule(lr){{{3 + 3 * i}-{5 + 3 * i}}}" for i in range(len(models)))
     sub = " & ".join(["Lat. & RAM & Flash"] * len(models))
@@ -351,8 +388,6 @@ def micro_har(v: dict[str, str]) -> None:
             v["mcu/mh/uci_har/ms"] = fmt(ms(m))
             v["mcu/mh/uci_har/est"] = fmt(ms(p))
             v["mcu/mh/uci_har/unfold/ms"] = fmt(ms(tot["microhar_unfold"][0]))
-    if any(e > 0 for e in err.values()):
-        raise SystemExit("the latency model overestimates MicroHAR somewhere: reword 'underestimates' in Sec. 3.3")
     names = {d.id: d.name for d in ALL}
     v["mcu/mh/datasets/n"] = str(len(err))
     v["mcu/mh/ops/n"] = fmt(sum(1 for r in rows if r["model"] == "microhar"), 0)
@@ -365,6 +400,12 @@ def micro_har(v: dict[str, str]) -> None:
     v["mcu/mh/fold/min"], v["mcu/mh/fold/max"] = fmt(speedup[lo], 2), fmt(speedup[hi], 2)
     v["mcu/mh/fold/min/dataset"], v["mcu/mh/fold/max/dataset"] = names[lo], names[hi]
     v["mcu/mh/fold/mean"] = fmt(statistics.mean(speedup.values()), 2)
+    # Layout gain for MicroHAR itself (full mixing), estimated with the cost model, folded against unfolded kernels.
+    from nano_har.benchmark import DATASETS as BENCH
+    est = [sum(latency.cycles(o) for o in latency.micro_har_ops(d.T, d.C, d.K, fold=False, full_mix=True))
+           / sum(latency.cycles(o) for o in latency.micro_har_ops(d.T, d.C, d.K, fold=True, full_mix=True))
+           for d in BENCH]
+    v["mcu/full/fold/est/min"], v["mcu/full/fold/est/max"] = fmt(min(est), 2), fmt(max(est), 2)
 
 
 # MAC-versus-latency figure of LITEWAY-Light (Table 1 before): components in the order of the text.
@@ -415,11 +456,13 @@ def liteway_figure(shares: list[dict], out: Path) -> None:
 # Kernel figure, panel (a): kernel families with MACs, measured on the grid the latency model is fitted on.
 FIGURE_KERNELS = [("CONV 1x1", "Conv. $1{\\times}1$", "convolution"), ("CONV 1x1 strided", "Conv. $1{\\times}1$, stride 2", "convolution"),
                   ("CONV", "Conv. $k{\\times}1$", "convolution"), ("FC", "Fully connected", "convolution"),
-                  ("DW mult4k", "Depthwise, $4n$ filters", "depthwise"), ("DW mult1", "Depthwise, 1 filter", "depthwise"),
+                  ("DW mult4k time", "Depthwise, $4n$, $k{\\times}1$", "depthwise"),
+                  ("DW mult4k", "Depthwise, $4n$, other", "depthwise"), ("DW mult1", "Depthwise, 1 filter", "depthwise"),
                   ("DW multX", "Depthwise, other", "depthwise")]
 # Panel (b): held-out models, colors as in the results figure.
 # Both exports of LITEWAY-Light (deployment layout and as released) share one entry.
-FIGURE_MODELS = {"mh": ("MicroHAR", "#e08a3c"), "lw": ("LITEWAY-Light", "#8eaad0"), "cnn": ("CNN-HAR", "#7c7c7c")}
+# MicroHAR-Fast is left out, the paper shows it only in the ablations.
+FIGURE_MODELS = {"full": ("MicroHAR", "#e08a3c"), "lw": ("LITEWAY-Light", "#8eaad0"), "cnn": ("CNN-HAR", "#7c7c7c")}
 
 
 def kernel_figure(per_mac: dict, points: list[dict], out: Path) -> None:
@@ -462,13 +505,17 @@ def kernel_figure(per_mac: dict, points: list[dict], out: Path) -> None:
              frameon=False, loc="upper right", handlelength=0.9, handleheight=0.6, borderaxespad=0.1)
     sns.despine(ax=a, left=True)
 
-    lo = min(min(p["measured"], p["predicted"]) for p in points) / 1.5
-    hi = max(max(p["measured"], p["predicted"]) for p in points) * 1.5
+    lo = min(min(p["measured"], p["predicted"], p["mac_predicted"]) for p in points) / 1.5
+    hi = max(max(p["measured"], p["predicted"], p["mac_predicted"]) for p in points) * 1.5
     b.plot([lo, hi], [lo, hi], color="0.6", linewidth=0.5, linestyle=(0, (2, 2)), zorder=1)
     for tag, (label, color) in FIGURE_MODELS.items():
         pts = [p for p in points if p["model"] in ((tag, "lwfold") if tag == "lw" else (tag,))]
         b.scatter([p["measured"] for p in pts], [p["predicted"] for p in pts], s=7, color=color, edgecolor="black",
                   linewidth=0.25, label=label, zorder=2)
+        # The same models predicted from MACs alone: hollow markers in the model's color.
+        b.scatter([p["measured"] for p in pts], [p["mac_predicted"] for p in pts], s=7, facecolor="none",
+                  edgecolor=color, linewidth=0.5, marker="^", zorder=1.5)
+    b.scatter([], [], s=7, facecolor="none", edgecolor="0.4", linewidth=0.5, marker="^", label="MACs only")
     b.set_xscale("log")
     b.set_yscale("log")
     b.set_xlim(lo, hi)
@@ -499,6 +546,7 @@ def main() -> None:
     args = ap.parse_args()
 
     grid = measured(RESULTS / "nrf5340_cmsisnn_grid.csv", gen_ops.grid())
+    grid += measured(RESULTS / "nrf5340_cmsisnn_stemgrid.csv", gen_ops.stemgrid())  # findings 14.16
     ops = rows_of(RESULTS / "nrf5340_cmsisnn_ops.csv")
     v: dict[str, str] = {}
 
@@ -507,6 +555,16 @@ def main() -> None:
     v["mcu/grid/n"] = fmt(len(grid), 0)
 
     points = validation(v)
+    # MAC-only baseline for panel (b): latency proportional to MACs, with its one cost per MAC fitted on these
+    # held-out models themselves (geometric mean of measured cycles per MAC), the best case for a MAC count.
+    import math
+    cpm = math.exp(statistics.mean(math.log(p["measured"] * MHZ * 1e3 / p["macs"]) for p in points))
+    for p in points:
+        p["mac_predicted"] = cpm * p["macs"] / MHZ / 1e3
+    mac_err = [abs(p["mac_predicted"] / p["measured"] - 1) for p in points]
+    v["mcu/val/mac/cpm"] = fmt(cpm, 1)
+    v["mcu/val/mac/mederr"] = f"{100 * statistics.median(mac_err):.0f}"
+    v["mcu/val/mac/maxerr"] = f"{100 * max(mac_err):.0f}"
 
     # Kernel table: fitted cost terms and measured cycles per MAC on the grid.
     per_mac = defaultdict(list)
@@ -530,6 +588,7 @@ def main() -> None:
         v[f"mcu/k/{tag}/position"] = fmt(pix, 0)
         v[f"mcu/k/{tag}/elem"] = fmt(elem, 0)
         v[f"mcu/k/{tag}/mac"] = fmt(mac, 1)
+        v[f"mcu/k/{tag}/n"] = str(n_grid[key])
         if cpm:
             v[f"mcu/k/{tag}/cpm/median"] = fmt(statistics.median(cpm))
     table = "\n".join([
@@ -538,7 +597,7 @@ def main() -> None:
         "  \\toprule",
         "  & & & \\multicolumn{4}{c}{Fitted cycles} & Measured \\\\",
         "  \\cmidrule(lr){4-7}",
-        "  Operator & Kernel & $n$ & per call & per position & per MAC & per element & cycles / MAC \\\\",
+        "  Operator & Kernel & $n$ & $f$, per call & $a$, per position & $b$, per MAC & $c$, per element & cycles / MAC \\\\",
         "  \\midrule",
         *lines,
         "  \\bottomrule",

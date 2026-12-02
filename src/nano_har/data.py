@@ -1,6 +1,7 @@
 """whar-datasets pipeline: download, window, subject-independent folds, per-fold normalization."""
 from __future__ import annotations
 
+import os as _os
 from pathlib import Path
 
 import numpy as np
@@ -16,12 +17,31 @@ from whar_datasets import (
     get_dataset_cfg,
 )
 from whar_datasets.processing.steps import extracting_step as _extracting_step
+from whar_datasets.processing.utils import extracting as _extracting
 from whar_datasets.utils.types import NormType
 
 # On ExFAT disks macOS writes "._name" sidecar files for extended attributes. whar-datasets treats "._x.rar" as a
 # second archive (the suffix matches) and unrar fails on it, so leave those files out of the archive search.
 _find_archives = _extracting_step.find_archives
 _extracting_step.find_archives = lambda root: [p for p in _find_archives(root) if not p.name.startswith("._")]
+
+
+class _OsWithoutSidecars:
+    """`os` for whar-datasets' extraction module, whose only use of it is the os.walk that looks for nested archives.
+    That walk lists "._x.zip" sidecars, and extracting x.zip deletes it and macOS its sidecar with it, so the walk
+    then opens a file that is gone (MotionSense on the SSD). Skip sidecars and __MACOSX folders in that walk."""
+
+    def __getattr__(self, name):
+        return getattr(_os, name)
+
+    @staticmethod
+    def walk(top, *args, **kwargs):
+        for root, dirs, files in _os.walk(top, *args, **kwargs):
+            dirs[:] = [d for d in dirs if d != "__MACOSX" and not d.startswith("._")]
+            yield root, dirs, [f for f in files if not f.startswith("._")]
+
+
+_extracting.os = _OsWithoutSidecars()
 
 
 def _window_subjects(indices, window_df: pd.DataFrame, session_df: pd.DataFrame) -> np.ndarray:

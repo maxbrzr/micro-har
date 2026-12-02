@@ -1,11 +1,12 @@
 """Train NanoHAR and LITEWAY-Light on every paper dataset with little free disk space.
 
-For one dataset at a time: download and preprocess it, train both models on every seed, then delete the dataset.
-The per-fold sample caches (one normalized copy of the windows per fold) are removed after each seed, because the
-next seed has different folds and would not reuse them. Peak disk use is then one dataset plus ten fold caches.
+For one dataset at a time: download and preprocess it (or reuse it from --datasets-dir) and train the models on every
+seed. Datasets are kept, so later runs reuse them; --delete-datasets removes each one after its runs, for little free
+disk space. The per-fold sample caches (one normalized copy of the windows per fold) are removed after each seed,
+because the next seed has different folds and would not reuse them; --keep-caches keeps them.
 
-Runs that are already complete are skipped, and a dataset whose runs are all complete is neither downloaded nor
-deleted. If a run fails or the script is interrupted, the dataset is kept, so rerunning continues where it stopped
+Runs that are already complete are skipped, and a dataset whose runs are all complete is not downloaded.
+If a run fails or the script is interrupted, the dataset is kept, so rerunning continues where it stopped
 (finished folds are resumed).
 
     uv run python scripts/run_paper_datasets.py                     # all 16 datasets, smallest first
@@ -71,7 +72,8 @@ def main() -> int:
     ap.add_argument("--datasets-dir", type=Path, default=Path("datasets"))
     ap.add_argument("--runs-dir", type=Path, default=Path("runs"))
     ap.add_argument("--only", nargs="+", help="dataset ids to run, in this order (default: all paper datasets, smallest first)")
-    ap.add_argument("--keep", action="store_true", help="keep the dataset and its fold caches (no deletion at all)")
+    ap.add_argument("--delete-datasets", action="store_true", help="delete each dataset after its runs (default: keep)")
+    ap.add_argument("--keep-caches", "--keep", action="store_true", help="also keep the per-fold sample caches")
     ap.add_argument("--dry-run", action="store_true", help="only list the runs that are missing")
     ap.add_argument("--models", nargs="+", default=MODELS, help="model specs, e.g. nano-har+view_pool=mixed")
     ap.add_argument("--seeds", nargs="+", type=int, default=SEEDS)
@@ -123,14 +125,14 @@ def run_dataset(ds, args) -> bool:
                 if not train(model, ds.id, seed, args.datasets_dir, args.runs_dir, shlex.split(args.train_args)):
                     failed_runs.append(f"{model} seed {seed}")
                     print(f"{ds.id}: {model} seed {seed} failed, continuing with the next run")
-        if samples_dir.exists() and not args.keep:  # fold caches of this seed; the next seed builds its own
+        if samples_dir.exists() and not args.keep_caches:  # fold caches of this seed; the next seed builds its own
             print(f"{ds.id}: removing fold caches of seed {seed} ({size(samples_dir)})")
             remove(samples_dir)
 
     if failed_runs:
         print(f"{ds.id}: failed runs: {', '.join(failed_runs)}; keeping {dataset_dir} for a retry")
         return False
-    if args.keep:
+    if not args.delete_datasets:
         print(f"{ds.id}: done, keeping {dataset_dir} ({size(dataset_dir)})")
     elif dataset_dir.exists():
         print(f"{ds.id}: done, deleting {dataset_dir} ({size(dataset_dir)})")

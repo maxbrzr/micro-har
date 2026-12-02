@@ -75,6 +75,8 @@ def main() -> None:
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args()
     grid = measured(RESULTS / "nrf5340_cmsisnn_grid.csv", gen_ops.grid())
+    # Stem-1-shaped depthwise layers (multiplier, kernel along time), findings 14.16.
+    grid += measured(RESULTS / "nrf5340_cmsisnn_stemgrid.csv", gen_ops.stemgrid())
     coeffs = fit(grid)
     print(f"{'kernel':18s} {'fixed':>8s} {'/pixel':>8s} {'/element':>9s} {'/MAC':>7s}")
     for k, (a, b, c, d) in coeffs.items():

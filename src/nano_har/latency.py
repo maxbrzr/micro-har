@@ -68,6 +68,10 @@ class Op:
     def kernel(self) -> str:
         """The CMSIS-NN kernel family the operator dispatches to (what the coefficients are fitted per)."""
         if self.kind == "DW":
+            if self.mult % 4 == 0 and self.kw == 1 and self.kh > 1:
+                # Kernel along time only (Stem 1): CMSIS-NN loops over kernel rows outside and columns inside, so
+                # every tap pays the outer-loop overhead; fitted on its own grid (findings 14.16).
+                return "DW mult4k time"
             return "DW mult1" if self.mult == 1 else ("DW mult4k" if self.mult % 4 == 0 else "DW multX")
         if self.kind == "CONV":
             if self.kh * self.kw == 1:
@@ -255,7 +259,8 @@ COEFFS: dict[str, tuple[float, float, float, float]] = {
     "CONV 1x1": (996.6, 40.88, 52.80, 1.771),
     "CONV 1x1 strided": (7506.8, 11.98, 69.59, 2.834),
     "DW mult1": (5274.4, 418.38, 32.33, 18.270),
-    "DW mult4k": (0.0, 363.47, 91.73, 3.539),
+    "DW mult4k": (0.0, 359.15, 82.23, 3.759),
+    "DW mult4k time": (0.0, 229.04, 97.99, 10.486),
     "DW multX": (0.0, 425.93, 209.03, 18.787),
     "FC": (312.4, 279.30, 78.21, 2.253),
     "LEAKYRELU": (0.0, 187.14, 20.39, 0.000),

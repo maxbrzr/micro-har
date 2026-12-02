@@ -135,7 +135,7 @@ def run_folds(ds, ds_id: str, seed: int, models: list[str], folds: list[int] | N
                 results["random-forest"] = dict(float=predict_flat_batch(flat, feats), int8=predict_int8(flat, qp, x),
                                                 leaves_only=predict_flat_batch(flat, feats, quantized=True),
                                                 times={"total": time.perf_counter() - t0}, int8_bytes=None)
-        neural = [m for m in todo if m in NEURAL]
+        neural = [m for m in todo if m in NEURAL or m.startswith("micro-har+")]
         if neural:
             with tempfile.TemporaryDirectory(prefix="ptq_") as job:
                 job = Path(job)
@@ -179,7 +179,8 @@ def run_folds(ds, ds_id: str, seed: int, models: list[str], folds: list[int] | N
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--datasets-dir", required=True)
-    ap.add_argument("--models", nargs="+", default=list(MODELS), choices=MODELS)
+    ap.add_argument("--models", nargs="+", default=list(MODELS),
+                    help="also micro-har+<options>, e.g. micro-har+virtual_sensors=4")
     ap.add_argument("--datasets", nargs="+", default=[d.id for d in DATASETS])
     ap.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2])
     ap.add_argument("--folds", nargs="+", type=int, help="only these folds (pilot)")

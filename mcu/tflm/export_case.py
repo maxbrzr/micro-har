@@ -38,19 +38,25 @@ HARENA = Path(__file__).resolve().parents[3] / "harena-benchmarking"
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--output", type=Path, required=True)
-parser.add_argument("--model", choices=MODELS, required=True)
+parser.add_argument("--model", required=True,
+                    help=f"{', '.join(MODELS)}, micro-har+<options> (deployment layout), or micro-har-direct+<options>")
 parser.add_argument("--ts-len", type=int, required=True)
 parser.add_argument("--num-sensors", type=int, required=True)
 parser.add_argument("--num-classes", type=int, required=True)
 args = parser.parse_args()
+if args.model not in MODELS and not args.model.startswith(("micro-har+", "micro-har-direct+")):
+    parser.error(f"unknown model {args.model}")
 args.output.mkdir(parents=True, exist_ok=True)
 torch.set_num_threads(1)
 torch.manual_seed(42)
 T, D, K = args.ts_len, args.num_sensors, args.num_classes
 config = dict(ts_len=T, num_sensors=D, num_classes=K)
 
-trained = build_model("micro-har" if args.model.startswith("micro-har") else args.model, T, D, K).eval()
-model = MicroHARDeploy(trained).eval() if args.model == "micro-har" else trained
+direct = args.model.startswith("micro-har-direct")  # the training module as is, without the deployment layout
+spec = args.model.replace("micro-har-direct", "micro-har", 1) if direct else args.model
+deployed = not direct and (spec == "micro-har" or spec.startswith("micro-har+"))
+trained = build_model(spec, T, D, K).eval()
+model = MicroHARDeploy(trained).eval() if deployed else trained
 inputs = torch.randn(1, T, D)
 lowerings = []
 with torch.no_grad():

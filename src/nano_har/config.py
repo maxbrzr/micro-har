@@ -7,11 +7,10 @@ from dataclasses import dataclass, replace
 TARGET_STEPS = 19      # time steps left after downsampling (3 strides of a 150-step window)
 MIN_STRIDES = 3        # a third stride halves the cost of everything after it without shrinking the receptive field
 MIN_EXPLICIT_STRIDES = 2  # the two stem blocks always stride; set n_strides=2 to keep T/4 on short windows
-MAX_STRIDES = 4        # one extra block; a fifth would no longer stay below LITEWAY-Light on few channels
+MAX_STRIDES = 4        # one extra block; caps W-HAR and UMAFall at 4 (the cost model estimates a fifth as cheaper, findings: 2026-12-01)
 FUSED_FEATURES_PER_ROOT_CHANNEL = 11  # fused features = this * sqrt(channels)
 MAX_FUSED_FEATURES = 120  # old cap, binds only at >= 119 channels; see max_fused and docs/scaling-rule.md
 FEW_CHANNELS = 4       # fusion_rule="pow2": below this many channels r = 2 (r = 4 would exceed the channel count)
-MANY_CHANNELS = 16     # fusion_rule="pow2": from this many channels on r = 8, below it r = 4
 
 
 @dataclass(frozen=True)
@@ -56,7 +55,8 @@ class NanoHARConfig:
     input_proj: int = 0        # learned linear mix of the input channels down to this many before stem 1, only when
     #   the input has more channels (0: off); the encoder and fusion then work on the projected channels
     fusion_rule: str = "sqrt"  # automatic r: "sqrt" (fused features ~ sqrt(channels), capped at max_fused) or
-    #   "pow2" (r = 2 below FEW_CHANNELS, 4 below MANY_CHANNELS, else 8: CMSIS-NN's fast depthwise multipliers)
+    #   "pow2" (r = 2 below FEW_CHANNELS, else 4: CMSIS-NN's fast depthwise multipliers; r = 8 was dropped,
+    #   findings 14.4 and 14.6)
 
     def __post_init__(self) -> None:
         if self.kernel % 2 == 0:
@@ -144,14 +144,14 @@ class NanoHARConfig:
         r = 4 with max_fused=32. The classifier sees 2 views x 8 x r features, so the cap keeps it at <= 64 inputs
         instead of letting it grow with the channel count, which is where NanoHAR overfit on many channels.
 
-        fusion_rule="pow2" (MicroHAR) replaces this with three values: r = 2 below FEW_CHANNELS, 4 below
-        MANY_CHANNELS, 8 from there on. Fusion runs as a depthwise conv with channel multiplier r, and CMSIS-NN
-        has a fast kernel only for multipliers that are multiples of 4 (3-channel inputs keep r = 2, where fusion is
-        too small for the kernel to matter).
+        fusion_rule="pow2" (MicroHAR) replaces this with two values: r = 2 below FEW_CHANNELS, else 4 (r = 8 from
+        16 channels on until findings 14.6: twice the fusion and classifier weights for no F1 gain). Fusion runs as
+        a depthwise conv with channel multiplier r, and CMSIS-NN has a fast kernel only for multipliers that are
+        multiples of 4 (3-channel inputs keep r = 2, where fusion is too small for the kernel to matter).
         """
         strides = self.n_strides or min(MAX_STRIDES, max(MIN_STRIDES, round(math.log2(n_timesteps / TARGET_STEPS))))
         if self.fusion_rule == "pow2":
-            automatic = 2 if n_channels < FEW_CHANNELS else 4 if n_channels < MANY_CHANNELS else 8
+            automatic = 2 if n_channels < FEW_CHANNELS else 4
         else:
             fused = self.fusion_scale * min(self.max_fused, FUSED_FEATURES_PER_ROOT_CHANNEL * math.sqrt(n_channels))
             automatic = max(2, round(fused / self.width))

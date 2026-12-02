@@ -1,0 +1,1202 @@
+[
+ {
+  "model": "micro-har+full_mix=true,stem1_linear=false",
+  "dataset": "wisdm",
+  "match": true,
+  "macs": 28140,
+  "macs_model": 28140,
+  "n_ops": 22,
+  "missing": {},
+  "extra": {},
+  "export_only": {
+   "QUANTIZE": 3,
+   "RESHAPE": 4,
+   "PAD": 2,
+   "CONCATENATION": 1,
+   "DEQUANTIZE": 1
+  }
+ },
+ {
+  "model": "micro-har+full_mix=true,stem1_linear=false",
+  "dataset": "unimib_shar",
+  "match": true,
+  "macs": 67516,
+  "macs_model": 67516,
+  "n_ops": 22,
+  "missing": {},
+  "extra": {},
+  "export_only": {
+   "QUANTIZE": 3,
+   "RESHAPE": 4,
+   "PAD": 2,
+   "CONCATENATION": 1,
+   "DEQUANTIZE": 1
+  }
+ },
+ {
+  "model": "micro-har+full_mix=true,stem1_linear=false",
+  "dataset": "hapt",
+  "match": true,
+  "macs": 138360,
+  "macs_model": 138360,
+  "n_ops": 22,
+  "missing": {},
+  "extra": {},
+  "export_only": {
+   "QUANTIZE": 3,
+   "RESHAPE": 4,
+   "PAD": 2,
+   "CONCATENATION": 1,
+   "DEQUANTIZE": 1
+  }
+ },
+ {
+  "model": "micro-har+full_mix=true,stem1_linear=false",
+  "dataset": "utd_mhad",
+  "match": true,
+  "macs": 139320,
+  "macs_model": 139320,
+  "n_ops": 22,
+  "missing": {},
+  "extra": {},
+  "export_only": {
+   "QUANTIZE": 3,
+   "RESHAPE": 4,
+   "PAD": 2,
+   "CONCATENATION": 1,
+   "DEQUANTIZE": 1
+  }
+ },
+ {
+  "model": "micro-har+full_mix=true,stem1_linear=false",
+  "dataset": "usc_had",
+  "match": true,
+  "macs": 231864,
+  "macs_model": 231864,
+  "n_ops": 24,
+  "missing": {},
+  "extra": {},
+  "export_only": {
+   "QUANTIZE": 3,
+   "RESHAPE": 4,
+   "PAD": 3,
+   "CONCATENATION": 1,
+   "DEQUANTIZE": 1
+  }
+ },
+ {
+  "model": "micro-har+full_mix=true,stem1_linear=false",
+  "dataset": "hhar",
+  "match": true,
+  "macs": 137976,
+  "macs_model": 137976,
+  "n_ops": 22,
+  "missing": {},
+  "extra": {},
+  "export_only": {
+   "QUANTIZE": 3,
+   "RESHAPE": 4,
+   "PAD": 2,
+   "CONCATENATION": 1,
+   "DEQUANTIZE": 1
+  }
+ },
+ {
+  "model": "micro-har+full_mix=true,stem1_linear=false",
+  "dataset": "w_har",
+  "match": true,
+  "macs": 668964,
+  "macs_model": 668964,
+  "n_ops": 24,
+  "missing": {},
+  "extra": {},
+  "export_only": {
+   "QUANTIZE": 3,
+   "RESHAPE": 4,
+   "PAD": 3,
+   "CONCATENATION": 1,
+   "DEQUANTIZE": 1
+  }
+ },
+ {
+  "model": "micro-har+full_mix=true,stem1_linear=false",
+  "dataset": "uci_har",
+  "match": true,
+  "macs": 206772,
+  "macs_model": 206772,
+  "n_ops": 22,
+  "missing": {},
+  "extra": {},
+  "export_only": {
+   "QUANTIZE": 3,
+   "RESHAPE": 4,
+   "PAD": 2,
+   "CONCATENATION": 1,
+   "DEQUANTIZE": 1
+  }
+ },
+ {
+  "model": "micro-har+full_mix=true,stem1_linear=false",
+  "dataset": "wear",
+  "match": true,
+  "macs": 276336,
+  "macs_model": 276336,
+  "n_ops": 22,
+  "missing": {},
+  "extra": {},
+  "export_only": {
+   "QUANTIZE": 3,
+   "RESHAPE": 4,
+   "PAD": 2,
+   "CONCATENATION": 1,
+   "DEQUANTIZE": 1
+  }
+ },
+ {
+  "model": "micro-har+full_mix=true,stem1_linear=false",
+  "dataset": "motion_sense",
+  "match": true,
+  "macs": 413160,
+  "macs_model": 413160,
+  "n_ops": 22,
+  "missing": {},
+  "extra": {},
+  "export_only": {
+   "QUANTIZE": 3,
+   "RESHAPE": 4,
+   "PAD": 2,
+   "CONCATENATION": 1,
+   "DEQUANTIZE": 1
+  }
+ },
+ {
+  "model": "micro-har+full_mix=true,stem1_linear=false",
+  "dataset": "mhealth",
+  "match": true,
+  "macs": 528268,
+  "macs_model": 528268,
+  "n_ops": 22,
+  "missing": {},
+  "extra": {},
+  "export_only": {
+   "QUANTIZE": 3,
+   "RESHAPE": 4,
+   "PAD": 2,
+   "CONCATENATION": 1,
+   "DEQUANTIZE": 1
+  }
+ },
+ {
+  "model": "micro-har+full_mix=true,stem1_linear=false",
+  "dataset": "uma_fall",
+  "match": true,
+  "macs": 2992728,
+  "macs_model": 2992728,
+  "n_ops": 24,
+  "missing": {},
+  "extra": {},
+  "export_only": {
+   "QUANTIZE": 3,
+   "RESHAPE": 4,
+   "PAD": 3,
+   "CONCATENATION": 1,
+   "DEQUANTIZE": 1
+  }
+ },
+ {
+  "model": "micro-har+full_mix=true,stem1_linear=false",
+  "dataset": "up_fall",
+  "match": true,
+  "macs": 402728,
+  "macs_model": 402728,
+  "n_ops": 22,
+  "missing": {},
+  "extra": {},
+  "export_only": {
+   "QUANTIZE": 3,
+   "RESHAPE": 4,
+   "PAD": 2,
+   "CONCATENATION": 1,
+   "DEQUANTIZE": 1
+  }
+ },
+ {
+  "model": "micro-har+full_mix=true,stem1_linear=false",
+  "dataset": "dsads",
+  "match": true,
+  "macs": 540676,
+  "macs_model": 540676,
+  "n_ops": 21,
+  "missing": {},
+  "extra": {},
+  "export_only": {
+   "QUANTIZE": 3,
+   "RESHAPE": 4,
+   "PAD": 1,
+   "CONCATENATION": 1,
+   "DEQUANTIZE": 1
+  }
+ },
+ {
+  "model": "micro-har+full_mix=true,stem1_linear=false",
+  "dataset": "pamap2",
+  "match": true,
+  "macs": 2003664,
+  "macs_model": 2003664,
+  "n_ops": 24,
+  "missing": {},
+  "extra": {},
+  "export_only": {
+   "QUANTIZE": 3,
+   "RESHAPE": 4,
+   "PAD": 3,
+   "CONCATENATION": 1,
+   "DEQUANTIZE": 1
+  }
+ },
+ {
+  "model": "micro-har+full_mix=true,stem1_linear=false",
+  "dataset": "sad",
+  "match": true,
+  "macs": 1376368,
+  "macs_model": 1376368,
+  "n_ops": 22,
+  "missing": {},
+  "extra": {},
+  "export_only": {
+   "QUANTIZE": 3,
+   "RESHAPE": 4,
+   "PAD": 2,
+   "CONCATENATION": 1,
+   "DEQUANTIZE": 1
+  }
+ },
+ {
+  "model": "liteway-light",
+  "dataset": "wisdm",
+  "match": false,
+  "macs": 26142,
+  "macs_model": 26142,
+  "n_ops": 55,
+  "missing": {
+   "CONV": 2,
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "DW": 2,
+   "TRANSPOSE": 6
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 8,
+   "PAD": 2,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light",
+  "dataset": "unimib_shar",
+  "match": false,
+  "macs": 66245,
+  "macs_model": 66245,
+  "n_ops": 54,
+  "missing": {
+   "CONV": 2,
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "DW": 2,
+   "TRANSPOSE": 6
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 8,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light",
+  "dataset": "hapt",
+  "match": false,
+  "macs": 130570,
+  "macs_model": 130570,
+  "n_ops": 54,
+  "missing": {
+   "CONV": 2,
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "DW": 2,
+   "TRANSPOSE": 6
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 8,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light",
+  "dataset": "utd_mhad",
+  "match": false,
+  "macs": 131050,
+  "macs_model": 131050,
+  "n_ops": 54,
+  "missing": {
+   "CONV": 2,
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "DW": 2,
+   "TRANSPOSE": 6
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 8,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light",
+  "dataset": "usc_had",
+  "match": false,
+  "macs": 257484,
+  "macs_model": 257484,
+  "n_ops": 55,
+  "missing": {
+   "CONV": 2,
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "DW": 2,
+   "TRANSPOSE": 6
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 8,
+   "PAD": 2,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light",
+  "dataset": "hhar",
+  "match": false,
+  "macs": 130378,
+  "macs_model": 130378,
+  "n_ops": 54,
+  "missing": {
+   "CONV": 2,
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "DW": 2,
+   "TRANSPOSE": 6
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 8,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light",
+  "dataset": "w_har",
+  "match": false,
+  "macs": 751069,
+  "macs_model": 751069,
+  "n_ops": 54,
+  "missing": {
+   "CONV": 2,
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "DW": 2,
+   "TRANSPOSE": 6
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 8,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light",
+  "dataset": "uci_har",
+  "match": false,
+  "macs": 194863,
+  "macs_model": 194863,
+  "n_ops": 54,
+  "missing": {
+   "CONV": 2,
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "DW": 2,
+   "TRANSPOSE": 6
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 8,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light",
+  "dataset": "wear",
+  "match": false,
+  "macs": 259732,
+  "macs_model": 259732,
+  "n_ops": 54,
+  "missing": {
+   "CONV": 2,
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "DW": 2,
+   "TRANSPOSE": 6
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 8,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light",
+  "dataset": "motion_sense",
+  "match": false,
+  "macs": 388318,
+  "macs_model": 388318,
+  "n_ops": 54,
+  "missing": {
+   "CONV": 2,
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "DW": 2,
+   "TRANSPOSE": 6
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 8,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light",
+  "dataset": "mhealth",
+  "match": false,
+  "macs": 496017,
+  "macs_model": 496017,
+  "n_ops": 54,
+  "missing": {
+   "CONV": 2,
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "DW": 2,
+   "TRANSPOSE": 6
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 8,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light",
+  "dataset": "uma_fall",
+  "match": false,
+  "macs": 3316380,
+  "macs_model": 3316380,
+  "n_ops": 55,
+  "missing": {
+   "CONV": 2,
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "DW": 2,
+   "TRANSPOSE": 6
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 8,
+   "PAD": 2,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light",
+  "dataset": "up_fall",
+  "match": false,
+  "macs": 357412,
+  "macs_model": 357412,
+  "n_ops": 55,
+  "missing": {
+   "CONV": 2,
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "DW": 2,
+   "TRANSPOSE": 6
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 8,
+   "PAD": 2,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light",
+  "dataset": "dsads",
+  "match": false,
+  "macs": 485146,
+  "macs_model": 485146,
+  "n_ops": 54,
+  "missing": {
+   "CONV": 2,
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "DW": 2,
+   "TRANSPOSE": 6
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 8,
+   "DEQUANTIZE": 4,
+   "PAD": 1,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light",
+  "dataset": "pamap2",
+  "match": false,
+  "macs": 2210216,
+  "macs_model": 2210216,
+  "n_ops": 55,
+  "missing": {
+   "CONV": 2,
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "DW": 2,
+   "TRANSPOSE": 6
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 8,
+   "PAD": 2,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light",
+  "dataset": "sad",
+  "match": false,
+  "macs": 1291140,
+  "macs_model": 1291140,
+  "n_ops": 54,
+  "missing": {
+   "CONV": 2,
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "DW": 2,
+   "TRANSPOSE": 6
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 8,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "cnn-har",
+  "dataset": "wisdm",
+  "match": false,
+  "macs": 984000,
+  "macs_model": 984000,
+  "n_ops": 102,
+  "missing": {
+   "MAXPOOL": 1,
+   "FC": 1
+  },
+  "extra": {
+   "DW": 1,
+   "MUL": 12,
+   "TRANSPOSE": 8,
+   "ADD": 20,
+   "REDUCEMAX": 1
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 10,
+   "PAD": 4,
+   "SLICE": 20,
+   "DEQUANTIZE": 6,
+   "CUSTOM": 4,
+   "DIV": 4
+  }
+ },
+ {
+  "model": "cnn-har",
+  "dataset": "unimib_shar",
+  "match": false,
+  "macs": 3123500,
+  "macs_model": 3123500,
+  "n_ops": 102,
+  "missing": {
+   "MAXPOOL": 1,
+   "FC": 1
+  },
+  "extra": {
+   "DW": 1,
+   "MUL": 12,
+   "TRANSPOSE": 8,
+   "ADD": 20,
+   "REDUCEMAX": 1
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 10,
+   "PAD": 4,
+   "SLICE": 20,
+   "DEQUANTIZE": 6,
+   "CUSTOM": 4,
+   "DIV": 4
+  }
+ },
+ {
+  "model": "cnn-har",
+  "dataset": "hapt",
+  "match": false,
+  "macs": 6238200,
+  "macs_model": 6238200,
+  "n_ops": 102,
+  "missing": {
+   "MAXPOOL": 1,
+   "FC": 1
+  },
+  "extra": {
+   "DW": 1,
+   "MUL": 12,
+   "TRANSPOSE": 8,
+   "ADD": 20,
+   "REDUCEMAX": 1
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 10,
+   "PAD": 4,
+   "SLICE": 20,
+   "DEQUANTIZE": 6,
+   "CUSTOM": 4,
+   "DIV": 4
+  }
+ },
+ {
+  "model": "cnn-har",
+  "dataset": "utd_mhad",
+  "match": false,
+  "macs": 6244200,
+  "macs_model": 6244200,
+  "n_ops": 102,
+  "missing": {
+   "MAXPOOL": 1,
+   "FC": 1
+  },
+  "extra": {
+   "DW": 1,
+   "MUL": 12,
+   "TRANSPOSE": 8,
+   "ADD": 20,
+   "REDUCEMAX": 1
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 10,
+   "PAD": 4,
+   "SLICE": 20,
+   "DEQUANTIZE": 6,
+   "CUSTOM": 4,
+   "DIV": 4
+  }
+ },
+ {
+  "model": "cnn-har",
+  "dataset": "usc_had",
+  "match": false,
+  "macs": 13272000,
+  "macs_model": 13272000,
+  "n_ops": 102,
+  "missing": {
+   "MAXPOOL": 1,
+   "FC": 1
+  },
+  "extra": {
+   "DW": 1,
+   "MUL": 12,
+   "TRANSPOSE": 8,
+   "ADD": 20,
+   "REDUCEMAX": 1
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 10,
+   "PAD": 4,
+   "SLICE": 20,
+   "DEQUANTIZE": 6,
+   "CUSTOM": 4,
+   "DIV": 4
+  }
+ },
+ {
+  "model": "cnn-har",
+  "dataset": "hhar",
+  "match": false,
+  "macs": 6235800,
+  "macs_model": 6235800,
+  "n_ops": 102,
+  "missing": {
+   "MAXPOOL": 1,
+   "FC": 1
+  },
+  "extra": {
+   "DW": 1,
+   "MUL": 12,
+   "TRANSPOSE": 8,
+   "ADD": 20,
+   "REDUCEMAX": 1
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 10,
+   "PAD": 4,
+   "SLICE": 20,
+   "DEQUANTIZE": 6,
+   "CUSTOM": 4,
+   "DIV": 4
+  }
+ },
+ {
+  "model": "cnn-har",
+  "dataset": "w_har",
+  "match": false,
+  "macs": 40245900,
+  "macs_model": 40245900,
+  "n_ops": 102,
+  "missing": {
+   "MAXPOOL": 1,
+   "FC": 1
+  },
+  "extra": {
+   "DW": 1,
+   "MUL": 12,
+   "TRANSPOSE": 8,
+   "ADD": 20,
+   "REDUCEMAX": 1
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 10,
+   "PAD": 4,
+   "SLICE": 20,
+   "DEQUANTIZE": 6,
+   "CUSTOM": 4,
+   "DIV": 4
+  }
+ },
+ {
+  "model": "cnn-har",
+  "dataset": "uci_har",
+  "match": false,
+  "macs": 9352500,
+  "macs_model": 9352500,
+  "n_ops": 102,
+  "missing": {
+   "MAXPOOL": 1,
+   "FC": 1
+  },
+  "extra": {
+   "DW": 1,
+   "MUL": 12,
+   "TRANSPOSE": 8,
+   "ADD": 20,
+   "REDUCEMAX": 1
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 10,
+   "PAD": 4,
+   "SLICE": 20,
+   "DEQUANTIZE": 6,
+   "CUSTOM": 4,
+   "DIV": 4
+  }
+ },
+ {
+  "model": "cnn-har",
+  "dataset": "wear",
+  "match": false,
+  "macs": 12474000,
+  "macs_model": 12474000,
+  "n_ops": 102,
+  "missing": {
+   "MAXPOOL": 1,
+   "FC": 1
+  },
+  "extra": {
+   "DW": 1,
+   "MUL": 12,
+   "TRANSPOSE": 8,
+   "ADD": 20,
+   "REDUCEMAX": 1
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 10,
+   "PAD": 4,
+   "SLICE": 20,
+   "DEQUANTIZE": 6,
+   "CUSTOM": 4,
+   "DIV": 4
+  }
+ },
+ {
+  "model": "cnn-har",
+  "dataset": "motion_sense",
+  "match": false,
+  "macs": 18702600,
+  "macs_model": 18702600,
+  "n_ops": 102,
+  "missing": {
+   "MAXPOOL": 1,
+   "FC": 1
+  },
+  "extra": {
+   "DW": 1,
+   "MUL": 12,
+   "TRANSPOSE": 8,
+   "ADD": 20,
+   "REDUCEMAX": 1
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 10,
+   "PAD": 4,
+   "SLICE": 20,
+   "DEQUANTIZE": 6,
+   "CUSTOM": 4,
+   "DIV": 4
+  }
+ },
+ {
+  "model": "cnn-har",
+  "dataset": "mhealth",
+  "match": false,
+  "macs": 23899900,
+  "macs_model": 23899900,
+  "n_ops": 102,
+  "missing": {
+   "MAXPOOL": 1,
+   "FC": 1
+  },
+  "extra": {
+   "DW": 1,
+   "MUL": 12,
+   "TRANSPOSE": 8,
+   "ADD": 20,
+   "REDUCEMAX": 1
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 10,
+   "PAD": 4,
+   "SLICE": 20,
+   "DEQUANTIZE": 6,
+   "CUSTOM": 4,
+   "DIV": 4
+  }
+ },
+ {
+  "model": "cnn-har",
+  "dataset": "uma_fall",
+  "match": false,
+  "macs": 178087800,
+  "macs_model": 178087800,
+  "n_ops": 102,
+  "missing": {
+   "MAXPOOL": 1,
+   "FC": 1
+  },
+  "extra": {
+   "DW": 1,
+   "MUL": 12,
+   "TRANSPOSE": 8,
+   "ADD": 20,
+   "REDUCEMAX": 1
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 10,
+   "PAD": 4,
+   "SLICE": 20,
+   "DEQUANTIZE": 6,
+   "CUSTOM": 4,
+   "DIV": 4
+  }
+ },
+ {
+  "model": "cnn-har",
+  "dataset": "up_fall",
+  "match": false,
+  "macs": 13746800,
+  "macs_model": 13746800,
+  "n_ops": 102,
+  "missing": {
+   "MAXPOOL": 1,
+   "FC": 1
+  },
+  "extra": {
+   "DW": 1,
+   "MUL": 12,
+   "TRANSPOSE": 8,
+   "ADD": 20,
+   "REDUCEMAX": 1
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 10,
+   "PAD": 4,
+   "SLICE": 20,
+   "DEQUANTIZE": 6,
+   "CUSTOM": 4,
+   "DIV": 4
+  }
+ },
+ {
+  "model": "cnn-har",
+  "dataset": "dsads",
+  "match": false,
+  "macs": 19922350,
+  "macs_model": 19922350,
+  "n_ops": 102,
+  "missing": {
+   "MAXPOOL": 1,
+   "FC": 1
+  },
+  "extra": {
+   "DW": 1,
+   "MUL": 12,
+   "TRANSPOSE": 8,
+   "ADD": 20,
+   "REDUCEMAX": 1
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 10,
+   "PAD": 4,
+   "SLICE": 20,
+   "DEQUANTIZE": 6,
+   "CUSTOM": 4,
+   "DIV": 4
+  }
+ },
+ {
+  "model": "cnn-har",
+  "dataset": "pamap2",
+  "match": false,
+  "macs": 114987600,
+  "macs_model": 114987600,
+  "n_ops": 102,
+  "missing": {
+   "MAXPOOL": 1,
+   "FC": 1
+  },
+  "extra": {
+   "DW": 1,
+   "MUL": 12,
+   "TRANSPOSE": 8,
+   "ADD": 20,
+   "REDUCEMAX": 1
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 10,
+   "PAD": 4,
+   "SLICE": 20,
+   "DEQUANTIZE": 6,
+   "CUSTOM": 4,
+   "DIV": 4
+  }
+ },
+ {
+  "model": "cnn-har",
+  "dataset": "sad",
+  "match": false,
+  "macs": 62336800,
+  "macs_model": 62336800,
+  "n_ops": 102,
+  "missing": {
+   "MAXPOOL": 1,
+   "FC": 1
+  },
+  "extra": {
+   "DW": 1,
+   "MUL": 12,
+   "TRANSPOSE": 8,
+   "ADD": 20,
+   "REDUCEMAX": 1
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 10,
+   "PAD": 4,
+   "SLICE": 20,
+   "DEQUANTIZE": 6,
+   "CUSTOM": 4,
+   "DIV": 4
+  }
+ }
+]

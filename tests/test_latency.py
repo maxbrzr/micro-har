@@ -120,6 +120,7 @@ def test_estimates_match_the_held_out_measurements():
             cyc.update({(r["model"], r["dataset"], r["name"]): int(r["median_cycles"]) for r in csv.DictReader(f)})
     models = {
         "microhar": lambda d: latency.micro_har_ops(d.T, d.C, d.K),
+        "microhar_r8": lambda d: latency.micro_har_ops(d.T, d.C, d.K, virtual_sensors=8),  # r = 8 before 14.6
         "lwlight_fold": lambda d: latency.liteway_ops(d.T, d.C, d.K, fold=True),
         "lwlight": lambda d: latency.liteway_ops(d.T, d.C, d.K, fold=False),
         "cnnhar": lambda d: latency.cnn_har_ops(d.T, d.C, d.K),
@@ -134,4 +135,6 @@ def test_estimates_match_the_held_out_measurements():
             predicted = sum(latency.cycles(o) for o in ops)
             assert abs(predicted / measured - 1) < 0.16, (model, d.id, measured, predicted)
             n += 1
-    assert n == 65  # 54 shapes, plus WEAR, SAD, HHAR (2026-11-19): MicroHAR and both LW layouts 3 each, CNN-HAR 2
+    # 54 shapes, plus WEAR, SAD, HHAR (2026-11-19): MicroHAR and both LW layouts 3 each, CNN-HAR 2; since the r = 4
+    # cap (findings 14.6) MicroHAR has 7 new shapes, and its 8 earlier r = 8 shapes stay as microhar_r8
+    assert n == 72

@@ -43,17 +43,34 @@ from nano_har.metrics import macro_f1  # noqa: E402
 from nano_har.train import run_name  # noqa: E402
 
 
-# The paper's MicroHAR is `micro-har`. The earlier version (`nano-har`) is not part of the results.
-MODELS = {"liteway-light": "LITEWAY-Light", "micro-har": "MicroHAR"}
-COST = {"liteway-light": cost.liteway_light, "micro-har": cost.micro_har}
-LATENCY = {"liteway-light": latency_model.liteway_ms, "micro-har": latency_model.micro_har_ms}
+# The paper's two variants (scripts/paper_models.py): MicroHAR (FULL, full mixing convolutions) and MicroHAR-Fast
+# (FAST, depthwise-separable mixing blocks). Keys keep their tags: mh = MicroHAR-Fast, full = MicroHAR.
+import sys  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from paper_models import FAST, MAIN  # noqa: E402
+
+MODELS = {"liteway-light": "LITEWAY-Light", FAST: "MicroHAR-Fast"}
+COST = {"liteway-light": cost.liteway_light, FAST: cost.micro_har}
+LATENCY = {"liteway-light": latency_model.liteway_ms, FAST: latency_model.micro_har_ms}
 # Every model of the results figure (Sec. 5.2 baselines), in plotting order. Models without finished runs are shown as
 # pending, a missing cost model, latency estimate or deployment as n/a. CNN-HAR's
 # estimate leaves out LocalResponseNorm (no int8 kernel), a lower bound. The table and the text compare MODELS only.
+FULL = MAIN
 FIGURE_MODELS = {"random-forest": "Random forest", "cnn-har": "CNN-HAR", "tinyhar": "TinyHAR", "mlp-har": "MLP-HAR",
-                 "tinierhar": "TinierHAR", "liteway": "LITEWAY", "liteway-light": "LITEWAY-Light", "micro-har": "MicroHAR"}
-# One distinct hue per baseline, two blues for the LITEWAY family, orange for MicroHAR (same order as above).
-PALETTE = ["#e6d9a8", "#c4b3e0", "#8fcfc6", "#f2a7b8", "#a9d39e", "#c7d6ea", "#6f93c7", "#e08a3c"]
+                 "tinierhar": "TinierHAR", "liteway": "LITEWAY", "liteway-light": "LITEWAY-Light", FAST: "MicroHAR-Fast",
+                 FULL: "MicroHAR"}
+# Models shown in the figures and tables, in this order: MicroHAR first, the baselines from the fastest neural one to
+# the slowest, and the random forest last. MicroHAR-Fast (separable mixing) appears only in the ablations (Sec. 7)
+# and stays in FIGURE_MODELS for the variables that the ablation text uses.
+SHOWN = [FULL, "liteway-light", "liteway", "tinierhar", "mlp-har", "tinyhar", "cnn-har", "random-forest"]
+# Our variants are compared with the baselines, not with each other, wherever the text speaks of "other models".
+OURS = (FAST, FULL)
+# One distinct hue per baseline, two blues for the LITEWAY family, light and dark orange for MicroHAR-Fast and
+# MicroHAR (same order as above).
+PALETTE = ["#e6d9a8", "#c4b3e0", "#8fcfc6", "#f2a7b8", "#a9d39e", "#c7d6ea", "#6f93c7", "#a3501b", "#e08a3c"]
+COST[FULL] = lambda T, D, C: cost.micro_har(T, D, C, full_mix=True)  # noqa: E731
+LATENCY[FULL] = lambda T, D, C: latency_model.micro_har_ms(T, D, C, full_mix=True)  # noqa: E731
 COST["cnn-har"] = cost.cnn_har
 COST["tinyhar"] = cost.tiny_har
 COST["mlp-har"] = cost.mlp_har
@@ -242,7 +259,7 @@ def plot(rows: list[dict], out: Path) -> None:
     fig = plt.figure(figsize=(7.0, 4.5))
     outer = fig.add_gridspec(n_rows, n_cols, hspace=0.08, wspace=0.22)
     by = {(r["dataset"], r["model"]): r for r in rows}
-    models = latency_order(rows)
+    models = SHOWN
     limits = {"latency_tflm": BUDGET_MS, "ram_tflm": arena_capacity_kb(), "flash_tflm": FLASH_KB}
     for i, ds in enumerate(DATASETS):
         inner = outer[i // n_cols, i % n_cols].subgridspec(len(METRICS), 1, hspace=0.08)
@@ -303,7 +320,7 @@ def plot(rows: list[dict], out: Path) -> None:
     handles = [matplotlib.patches.Patch(facecolor=palette[m], edgecolor="black", linewidth=0.3, label=FIGURE_MODELS[m])
                for m in models]
     fig.legend(handles=handles, loc="lower center", ncol=len(handles), frameon=False, fontsize=6.5,
-               bbox_to_anchor=(0.5, 0.0), handletextpad=0.5, columnspacing=1.6, handlelength=1.6)
+               bbox_to_anchor=(0.5, 0.0), handletextpad=0.4, columnspacing=0.9, handlelength=1.4)
     fig.subplots_adjust(left=0.045, right=0.997, top=0.974, bottom=0.07)
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out)
@@ -311,9 +328,11 @@ def plot(rows: list[dict], out: Path) -> None:
 
 
 COST_KEYS = ("params", "macs", "latency_tflm", "ram_tflm", "flash_tflm")
-# Reference of the summary table and the Pareto figure: costs of every other model as multiples of MicroHAR's on the
-# same datasets (MicroHAR fits on all of them).
-REFERENCE = "micro-har"
+# REFERENCE: MicroHAR-Fast, the reference of the gm/, vsmh/ and ptq/mh/ keys (the text's "MicroHAR-Fast" numbers).
+# TABLE_REFERENCE: MicroHAR, the reference of the summary table, the Pareto figure and the int8 table, whose costs
+# are multiples of MicroHAR's on the same datasets (it fits on all of them).
+REFERENCE = FAST
+TABLE_REFERENCE = FULL
 
 
 def latency_order(rows: list[dict]) -> list[str]:
@@ -379,29 +398,24 @@ def summary(rows: list[dict], reference: str, out: Path) -> None:
     def ratio(x: float) -> str:
         return f"{x:.2f}$\\times$" if x < 10 else f"{x:.0f}$\\times$"
 
-    # Int8: macro-F1 after int8 quantization, absolute for MicroHAR and as the difference to MicroHAR's int8
-    # macro-F1 for every other model, on the datasets where the model fits and its int8 model runs (like Delta F1).
+    # Int8: absolute macro-F1 after int8 quantization, like F1 over every dataset where the int8 model runs
+    # (host evaluation, independent of whether the deployment fits the board).
     q = ptq_results()
-    by = {(r["dataset"], r["model"]): r for r in rows}
     int8 = {}
     for m in FIGURE_MODELS:
-        ds = [d.id for d in DATASETS if (m, d.id) in q and by[(d.id, m)]["tflm_status"] == "ok"]
-        if m == reference:
-            int8[m] = (float(np.mean([q[(m, d)] for d in ds])), len(ds))
-        else:
-            int8[m] = (float(np.mean([q[(m, d)] - q[(reference, d)] for d in ds])) if ds else np.nan, len(ds))
-        stats[m]["int8_delta"] = int8[m][0]
-    cols = [("F1", "f1", max), ("$\\Delta$F1", "fit_delta", max), ("Int8", "int8_delta", max), ("Params", "params", min), ("MACs", "macs", min), ("Lat.", "latency_tflm", min),
+        ds = [d.id for d in DATASETS if (m, d.id) in q]
+        int8[m] = (float(np.mean([q[(m, d)] for d in ds])) if ds else np.nan, len(ds))
+        stats[m]["int8"] = int8[m][0]
+    cols = [("F1", "f1", max), ("Int8", "int8", max), ("Params", "params", min), ("MACs", "macs", min), ("Lat.", "latency_tflm", min),
             ("RAM", "ram_tflm", min), ("Flash", "flash_tflm", min), ("Fits", "fit", max), ("RT", "budget", max)]
     # Compare in units of the reference: 1 for the reference itself.
     unit = lambda m, key: 1.0 if (m == reference and key in COST_KEYS) else stats[m][key]  # noqa: E731
-    # Baselines in the order of the results figure (slowest first), then MicroHAR in its own block.
-    order = [m for m in latency_order(rows) if m != reference] + [reference]
+    # Baselines in the order of the results figure (slowest first), then our two variants in their own block, with
+    # the reference (MicroHAR, absolute values) last.
+    order = SHOWN
     lines = []
     for m in order:
         name = FIGURE_MODELS[m]
-        if m == reference:
-            lines.append("  \\midrule")
         cells = []
         for _, key, better in cols:
             x = stats[m][key]
@@ -410,28 +424,29 @@ def summary(rows: list[dict], reference: str, out: Path) -> None:
                 continue
             if key in COST_KEYS:
                 text = (absolute[key](x) if m == reference else ratio(x)).replace(",", "{,}")
-            elif key == "int8_delta":  # superscript: datasets where the int8 model runs, if not all
-                text = f"{x:.1f}" if m == reference else f"${x:+.1f}$"
-                sup = "" if int8[m][1] == stats[m]["fit"] else f"$^{{{int8[m][1]}}}$"  # int8 fails on some
-                others = [stats[o][key] for o in FIGURE_MODELS if o != reference and np.isfinite(stats[o][key])]
-                best = max(others + [0.0])  # MicroHAR counts as 0, the difference to itself
-                is_best = np.isclose(0.0 if m == reference else x, best, rtol=1e-9)
-                bold = (f"\\textbf{{{text}}}" if m == reference else f"$\\mathbf{{{text[1:-1]}}}$") if is_best else text
-                cells.append(bold)  # the caption names the models whose int8 model fails on some datasets
-                continue
+            elif key == "int8":  # superscript: datasets where the int8 model runs, if not all
+                text = f"{x:.1f}" + ("" if int8[m][1] == n else f"$^{{{int8[m][1]}}}$")
             else:
-                text = f"{x:.1f}" if key == "f1" else f"${x:+.1f}$" if key == "fit_delta" else f"{x:.0f}"
-            values = [unit(o, key) for o in FIGURE_MODELS if np.isfinite(stats[o][key])]
+                text = f"{x:.1f}" if key == "f1" else f"{x:.0f}"
+            # Bold: the best neural model; the random forest, in its own row, only where it beats all of them.
+            values = [unit(o, key) for o in SHOWN if o != "random-forest" and np.isfinite(stats[o][key])]
             best = better(values)
-            bold = f"$\\mathbf{{{text[1:-1]}}}$" if text.startswith("$") and text.endswith("$") else f"\\textbf{{{text}}}"
+            if m == "random-forest":
+                wins = better(best, unit(m, key)) == unit(m, key) and not np.isclose(unit(m, key), best, rtol=1e-9)
+                head = text.split("$")[0]
+                cells.append(f"\\textbf{{{head}}}" + text[len(head):] if wins else text)
+                continue
+            bold = f"$\\mathbf{{{text[1:-1]}}}$" if text.startswith("$") and text.endswith("$") else f"\\textbf{{{text.split('$')[0]}}}" + text[len(text.split('$')[0]):]
             cells.append(bold if np.isclose(unit(m, key), best, rtol=1e-9) else text)
         lines.append(f"    {name} & " + " & ".join(cells) + " \\\\")
+        if m == reference or SHOWN[SHOWN.index(m) + 1:] == ["random-forest"]:  # MicroHAR, neural baselines, forest
+            lines.append("  \\midrule")
     out.write_text("\n".join([
         "% Generated by nano-har/scripts/paper_results.py. Do not edit by hand.",
-        "\\begin{tabular*}{\\linewidth}{@{\\extracolsep{\\fill}}lrrrrrrrrrr@{}}",
+        "\\begin{tabular*}{\\linewidth}{@{\\extracolsep{\\fill}}lrrrrrrrrr@{}}",
         "  \\toprule",
-        f"  & & & & & & \\multicolumn{{3}}{{c}}{{nRF5340}} & \\multicolumn{{2}}{{c}}{{of {n}}} \\\\",
-        "  \\cmidrule(lr){7-9}\\cmidrule(l){10-11}",
+        f"  & & & & & \\multicolumn{{3}}{{c}}{{nRF5340}} & \\multicolumn{{2}}{{c}}{{of {n}}} \\\\",
+        "  \\cmidrule(lr){6-8}\\cmidrule(l){9-10}",
         "  Model & " + " & ".join(h for h, *_ in cols) + " \\\\",
         "  \\midrule",
         *lines,
@@ -453,7 +468,7 @@ def pareto(rows: list[dict], reference: str, out: Path) -> dict[str, list[str]]:
     fronts = {}
     for ax, (key, label) in zip(axes, (("latency_tflm", "Latency"), ("ram_tflm", "Peak RAM"), ("flash_tflm", "Flash"))):
         agg = {}
-        for m in FIGURE_MODELS:
+        for m in SHOWN:
             pts = stats[m][f"{key}/points"]
             if not pts:
                 continue
@@ -482,11 +497,11 @@ def pareto(rows: list[dict], reference: str, out: Path) -> dict[str, list[str]]:
         ax.tick_params(labelsize=5, length=1.5, pad=1)
         sns.despine(ax=ax)
     axes[0].set_ylabel("Macro-F1 difference (points) $\\rightarrow$", fontsize=5.5, labelpad=1.5)
-    shown = [m for m in latency_order(rows) if stats[m]["latency_tflm/points"] or stats[m]["ram_tflm/points"]]
+    shown = [m for m in SHOWN if stats[m]["latency_tflm/points"] or stats[m]["ram_tflm/points"]]
     handles = [matplotlib.lines.Line2D([], [], marker="D", linestyle="", markersize=4.5, markerfacecolor=palette[m],
                                        markeredgecolor="black", markeredgewidth=0.3, label=FIGURE_MODELS[m]) for m in shown]
     fig.legend(handles=handles, loc="lower center", ncol=len(shown), frameon=False, fontsize=6.5,
-               bbox_to_anchor=(0.5, 0.0), handletextpad=0.3, columnspacing=1.6)
+               bbox_to_anchor=(0.5, 0.0), handletextpad=0.2, columnspacing=0.8)
     fig.subplots_adjust(left=0.065, right=0.99, top=0.97, bottom=0.27, wspace=0.08)
     fig.savefig(out)
     plt.close(fig)
@@ -499,66 +514,71 @@ def ptq_table(rows: list[dict], out: Path) -> None:
     by = {(r["dataset"], r["model"]): r for r in rows}
     int8 = ptq_results()
     delta = ptq_delta(rows, int8)
-    order = [m for m in latency_order(rows) if m != REFERENCE] + [REFERENCE]
-    head = {"random-forest": "Random\\\\forest", "liteway-light": "LITEWAY-\\\\Light", "micro-har": "MicroHAR\\\\(ours)"}
+    order = SHOWN
+    head = {"random-forest": "Rand.\\ forest", "liteway-light": "LW-Light", FAST: "MicroHAR-Fast", FULL: "MicroHAR"}  # one line each
     k = len(order)
     lines = ["% Generated by nano-har/scripts/paper_results.py. Do not edit by hand.",
              f"\\begin{{tabular*}}{{\\textwidth}}{{@{{\\extracolsep{{\\fill}}}}l{'rr' * k}@{{}}}}",
              "\\toprule",
-             " & " + " & ".join(f"\\multicolumn{{2}}{{c}}{{\\shortstack{{{head.get(m, FIGURE_MODELS[m])}}}}}"
+             " & " + " & ".join(f"\\multicolumn{{2}}{{c}}{{\\makebox[0pt]{{{head.get(m, FIGURE_MODELS[m])}}}}}"  # zero width: a wide name must not widen its last column
                                 for m in order) + " \\\\",
              "".join(f"\\cmidrule(lr){{{2 + 2 * i}-{3 + 2 * i}}}" for i in range(k)),
              "Dataset & " + " & ".join("FP32 & int8" for _ in order) + " \\\\",
              "\\midrule"]
     for ds in DATASETS:
         cells = []
+        best = max(round(by[(ds.id, m)]["f1"], 1) for m in order)  # bold: best float macro-F1 (replaces tables/results)
+        best8 = max((round(int8[(m, ds.id)], 1) for m in order if (m, ds.id) in int8), default=None)  # bold: best int8
         for m in order:
             f = by[(ds.id, m)]["f1"]
             q = int8.get((m, ds.id))
-            cells += [f"{f:.1f}", "fails" if q is None else f"{q:.1f}"]
+            pending = delta[m][1] == 0  # no PTQ results for this model yet
+            ft = f"{f:.1f}"
+            qt = "--" if pending else "fails" if q is None else f"{q:.1f}"
+            cells += [f"\\textbf{{{ft}}}" if round(f, 1) == best else ft,
+                      f"\\textbf{{{qt}}}" if q is not None and not pending and round(q, 1) == best8 else qt]
         lines.append(f"{ds.name} & " + " & ".join(cells) + " \\\\")
     lines.append("\\midrule")
+    lines.append("Mean FP32 & " + " & ".join(
+        f"\\multicolumn{{2}}{{c}}{{{np.mean([by[(ds.id, m)]['f1'] for ds in DATASETS]):.1f}}}" for m in order) + " \\\\")
+    lines.append("SD over seeds & " + " & ".join(
+        f"\\multicolumn{{2}}{{c}}{{{np.nanmean([by[(ds.id, m)]['f1_sd'] for ds in DATASETS]):.1f}}}" for m in order) + " \\\\")
     lines.append("$\\Delta$ (datasets) & " + " & ".join(
-        f"\\multicolumn{{2}}{{c}}{{${delta[m][0]:+.1f}$ ({delta[m][1]})}}" for m in order) + " \\\\")
+        f"\\multicolumn{{2}}{{c}}{{${delta[m][0]:+.1f}$ ({delta[m][1]})}}" if delta[m][1] else "\\multicolumn{2}{c}{--}"
+        for m in order) + " \\\\")
     lines += ["\\bottomrule", "\\end{tabular*}"]
     out.write_text(no_signed_zero("\n".join(lines)) + "\n")
 
 
 def table(rows: list[dict], comparisons: dict, baseline: str, out: Path) -> None:
+    """tables/results.tex: macro-F1 of MicroHAR and the baseline per dataset, and the difference."""
     by = {(r["dataset"], r["model"]): r for r in rows}
-    other = next(m for m in MODELS if m != baseline)
-    # Bootstrap intervals and Holm p-values were removed from the paper (docs/statistics.md); the comparisons are
-    # still computed for the variables.
-    cell = lambda r: "--" if not np.isfinite(r["f1"]) else f"{r['f1']:.1f}"  # noqa: E731
     lines = [
         "% Generated by nano-har/scripts/paper_results.py. Do not edit by hand.",
         "\\begin{tabular}{@{}lrrr@{}}",
         "\\toprule",
-        f"Dataset & {MODELS[baseline]} & {MODELS[other]} & $\\Delta$ \\\\",
+        f"Dataset & {FIGURE_MODELS[FULL]} & {MODELS[baseline]} & $\\Delta$ \\\\",
         "\\midrule",
     ]
+    done = [d.id for d in DATASETS if np.isfinite(by[(d.id, FULL)]["f1"]) and np.isfinite(by[(d.id, baseline)]["f1"])]
     for ds in DATASETS:
-        a, b = by[(ds.id, baseline)], by[(ds.id, other)]
-        if ds.id in comparisons:
-            delta = b["f1"] - a["f1"]
-            best = max(a["f1"], b["f1"])
-            fa = f"\\textbf{{{a['f1']:.1f}}}" if a["f1"] == best else f"{a['f1']:.1f}"
-            fb = f"\\textbf{{{b['f1']:.1f}}}" if b["f1"] == best else f"{b['f1']:.1f}"
-            lines.append(f"{ds.name} & {fa} & {fb} & ${delta:+.1f}$ \\\\")
+        a, c = by[(ds.id, baseline)], by[(ds.id, FULL)]
+        if ds.id in done:
+            best = max(a["f1"], c["f1"])
+            bold = lambda r: f"\\textbf{{{r['f1']:.1f}}}" if r["f1"] == best else f"{r['f1']:.1f}"  # noqa: E731
+            lines.append(f"{ds.name} & {bold(c)} & {bold(a)} & ${c['f1'] - a['f1']:+.1f}$ \\\\")
         else:
-            lines.append(f"{ds.name} & {cell(a)} & {cell(b)} & -- \\\\")
-    done = list(comparisons)
+            cell = lambda r: "--" if not np.isfinite(r["f1"]) else f"{r['f1']:.1f}"  # noqa: E731
+            lines.append(f"{ds.name} & {cell(c)} & {cell(a)} & -- \\\\")
     if done:
         mean = lambda m: np.mean([by[(d, m)]["f1"] for d in done])  # noqa: E731
-        wins = sum(by[(d, other)]["f1"] > by[(d, baseline)]["f1"] for d in done)
-        mb, mo = f"{mean(baseline):.1f}", f"{mean(other):.1f}"
-        top = max(mean(baseline), mean(other))
-        mb = f"\\textbf{{{mb}}}" if mean(baseline) == top else mb
-        mo = f"\\textbf{{{mo}}}" if mean(other) == top else mo
+        wins_full = sum(by[(d, FULL)]["f1"] > by[(d, baseline)]["f1"] for d in done)
+        top = max(mean(baseline), mean(FULL))
+        fmt = lambda m: f"\\textbf{{{mean(m):.1f}}}" if mean(m) == top else f"{mean(m):.1f}"  # noqa: E731
         lines += ["\\midrule",
-                  f"Mean ({len(done)} of {len(DATASETS)}) & {mb} & {mo} & "
-                  f"${mean(other) - mean(baseline):+.1f}$ \\\\",
-                  f"\\multicolumn{{4}}{{@{{}}l}}{{MicroHAR better on {wins} of {len(done)} datasets}} \\\\"]
+                  f"Mean ({len(done)} of {len(DATASETS)}) & {fmt(FULL)} & {fmt(baseline)} & "
+                  f"${mean(FULL) - mean(baseline):+.1f}$ \\\\",
+                  f"Better on & & & {wins_full} \\\\"]
     lines += ["\\bottomrule", "\\end{tabular}"]
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(no_signed_zero("\n".join(lines)) + "\n")
@@ -583,7 +603,7 @@ def variables(rows: list[dict], comparisons: dict, baseline: str, fronts: dict[s
     v: dict[str, str] = {}
     by = {(r["dataset"], r["model"]): r for r in rows}
     other = next(m for m in MODELS if m != baseline)
-    short = {"liteway-light": "lw", "micro-har": "mh"}
+    short = {"liteway-light": "lw", FAST: "mh"}
 
     # Running example: 3 s at 50 Hz, C = 9 channels, K = 12 classes.
     T, C, K = 150, 9, 12
@@ -594,8 +614,8 @@ def variables(rows: list[dict], comparisons: dict, baseline: str, fronts: dict[s
         v[f"ex/{short[m]}/macs"] = fmt_k(c.macs)
     v["ex/cnn/params"] = f"{cnn.params / 1e3:.1f}k"
     v["ex/cnn/macs"] = fmt_k(cnn.macs)
-    v["ex/ratio/params"] = f"{ex['micro-har'].params / ex['liteway-light'].params:.2f}"
-    v["ex/ratio/macs"] = f"{ex['micro-har'].macs / ex['liteway-light'].macs:.2f}"
+    v["ex/ratio/params"] = f"{ex[FAST].params / ex['liteway-light'].params:.2f}"
+    v["ex/ratio/macs"] = f"{ex[FAST].macs / ex['liteway-light'].macs:.2f}"
     # Per-block costs of MicroHAR are in variables-arch.tex (scripts/paper_arch.py).
     v["ex/lw/projection/params"] = fmt_int(8 * C * 16)  # LITEWAY-Light's shared 1x1 projection, 8C -> 16
 
@@ -638,6 +658,7 @@ def variables(rows: list[dict], comparisons: dict, baseline: str, fronts: dict[s
         v["n/nonsignificant"] = str(len(done) - len(significant))
         for m in MODELS:  # spread over seeds, mean over datasets
             v[f"mean/{short[m]}/sd"] = f"{np.mean([by[(d, m)]['f1_sd'] for d in done]):.1f}"
+        v["mean/full/sd"] = f"{np.mean([by[(d, FULL)]['f1_sd'] for d in done]):.1f}"  # MicroHAR's seed spread
         v["n/lower/sd"] = str(sum(by[(d, other)]["f1_sd"] < by[(d, baseline)]["f1_sd"] for d in done))
         v["significant/names"] = ", ".join(names[d] for d in significant) or "none"
         delta = {d: by[(d, other)]["f1"] - by[(d, baseline)]["f1"] for d in done}
@@ -662,7 +683,7 @@ def variables(rows: list[dict], comparisons: dict, baseline: str, fronts: dict[s
     # MicroHAR relative to LITEWAY-Light, the inverse of gm/lw/... (same datasets, so exact).
     rel = relative(rows, REFERENCE)
     tags = {"liteway-light": "lw", "liteway": "lwfull", "tinierhar": "tinier", "cnn-har": "cnn", "tinyhar": "tiny",
-            "mlp-har": "mlp", "random-forest": "rf"}
+            "mlp-har": "mlp", "random-forest": "rf", FULL: "full"}
     ratio_text = lambda x: f"{x:.2f}" if x < 10 else f"{x:.0f}"  # noqa: E731
     for m, tag in tags.items():
         for key, name in (("params", "params"), ("macs", "macs"), ("latency_tflm", "latency"), ("ram_tflm", "ram"),
@@ -672,11 +693,23 @@ def variables(rows: list[dict], comparisons: dict, baseline: str, fronts: dict[s
                 v[f"gm/{tag}/{name}/n"] = str(rel[m][f"{key}/n"])
                 if m == baseline:
                     v[f"gm/mh/{name}"] = ratio_text(1 / rel[m][key])
+    # The same geometric means relative to MicroHAR-Full instead of MicroHAR (abstract, introduction):
+    # gmfull/<tag>/<cost> is the baseline's cost as a multiple of MicroHAR-Full's, on the datasets where it fits.
+    rel_full = relative(rows, FULL)
+    for m, tag in {**tags, REFERENCE: "mh"}.items():
+        if m == FULL:
+            continue
+        for key, name in (("latency_tflm", "latency"), ("ram_tflm", "ram"), ("flash_tflm", "flash"),
+                          ("params", "params"), ("macs", "macs")):
+            if np.isfinite(rel_full[m][key]):
+                v[f"gmfull/{tag}/{name}"] = ratio_text(rel_full[m][key])
     # Int8 post-training quantization (tables/ptq.tex): mean change per model over the datasets where its int8 model
     # runs (absolute value, the text says "loses"), the datasets where it fails, and the int8 means on all 16.
     int8 = ptq_results()
     dq = ptq_delta(rows, int8)
     for m, tag in {**tags, REFERENCE: "mh"}.items():
+        if dq[m][1] == 0:
+            continue  # no PTQ results yet (MicroHAR-Full until mcu/ptq/run.py has run on it)
         v[f"ptq/{tag}/drop"] = f"{-dq[m][0]:.1f}"
         v[f"ptq/{tag}/n"] = str(dq[m][1])
         v[f"ptq/{tag}/fail/n"] = str(len(DATASETS) - dq[m][1])
@@ -688,13 +721,21 @@ def variables(rows: list[dict], comparisons: dict, baseline: str, fronts: dict[s
                 for m in ("tinyhar", "tinierhar")}
     v["ptq/tiny/fitrun/n"], v["ptq/tinier/fitrun/n"] = str(rel_int8["tinyhar"]), str(rel_int8["tinierhar"])
     v["ptq/tinier/fail"] = ", ".join(d.name for d in DATASETS if ("tinierhar", d.id) not in int8)
-    neural_all = [m for m in FIGURE_MODELS if m != "random-forest" and dq[m][1] == len(DATASETS)]
+    neural_all = [m for m in FIGURE_MODELS if m not in ("random-forest", FULL) and dq[m][1] == len(DATASETS)]
     v["ptq/mh/rank"] = str(sorted(neural_all, key=lambda m: -dq[m][0]).index(REFERENCE) + 1)
     v["ptq/neural/all/n"] = str(len(neural_all))
     worse = lambda a, b: sum(int8[(a, d.id)] < int8[(b, d.id)] for d in DATASETS)  # noqa: E731
     v["ptq/mh/better/lw/n"] = str(worse("liteway-light", REFERENCE))
     v["ptq/mh/better/lwfull/n"] = str(worse("liteway", REFERENCE))
     v["ptq/mh/minus/lw"] = f"{np.mean([int8[(REFERENCE, d.id)] - int8[('liteway-light', d.id)] for d in DATASETS]):.1f}"
+    # MicroHAR-Full after int8: its lead over LITEWAY-Light, and its rank among all models whose int8 model runs on every
+    # dataset (the baselines of neural_all, the forest, and MicroHAR).
+    if dq[FULL][1] == len(DATASETS):
+        v["ptq/full/minus/lw"] = f"{np.mean([int8[(FULL, d.id)] - int8[('liteway-light', d.id)] for d in DATASETS]):.1f}"
+        v["ptq/full/better/lw/n"] = str(worse("liteway-light", FULL))
+        pool = neural_all + ["random-forest", FULL]
+        ranked = sorted(pool, key=lambda m: -np.mean([int8[(m, d.id)] for d in DATASETS]))
+        v["ptq/full/rank"], v["ptq/full/pool/n"] = str(ranked.index(FULL) + 1), str(len(pool))
     best_int8 = max(neural_all + ["random-forest"], key=lambda m: np.mean([int8[(m, d.id)] for d in DATASETS]))
     v["ptq/best"] = FIGURE_MODELS[best_int8]
     usc = {m: int8[(m, "usc_had")] - by[("usc_had", m)]["f1"] for m in (REFERENCE, "liteway-light")}
@@ -710,27 +751,52 @@ def variables(rows: list[dict], comparisons: dict, baseline: str, fronts: dict[s
             v[f"vsmh/{tag}/better"] = str(sum(f1[m][d] > f1[REFERENCE][d] for d in f1[m]))
             v[f"vsmh/{tag}/worse"] = str(sum(f1[m][d] < f1[REFERENCE][d] for d in f1[m]))
             v[f"vsmh/{tag}/gap"] = f"{abs(np.mean([f1[m][d] - f1[REFERENCE][d] for d in f1[m]])):.1f}"
-        means = {m: np.mean(list(x.values())) for m, x in f1.items()}
+        means = {m: np.mean(list(x.values())) for m, x in f1.items() if m != FULL}
         top = max(means, key=means.get)
+        # MicroHAR-Full against every baseline: mean difference and datasets where it is better.
+        full_mean = np.mean(list(f1[FULL].values()))
+        v["mean/full/rank"] = str(sorted(list(means.values()) + [full_mean], reverse=True).index(full_mean) + 1)
+        v["mean/full/best/gap"] = f"{full_mean - means[top]:+.1f}"
+        for m, tag in tags.items():
+            if m != FULL:
+                v[f"vsfull/{tag}/delta"] = f"${np.mean([f1[FULL][d] - f1[m][d] for d in f1[m]]):+.1f}$"
+                v[f"vsfull/{tag}/better"] = str(sum(f1[FULL][d] > f1[m][d] for d in f1[m]))
         v["mean/best/model"], v["mean/best/f1"] = FIGURE_MODELS[top], f"{means[top]:.1f}"
         v["mean/mh/rank"] = str(sorted(means.values(), reverse=True).index(means[REFERENCE]) + 1)
-        v["mean/f1/range"] = f"{max(means.values()) - min(means.values()):.1f}"
+        v["mean/f1/range"] = f"{max(list(means.values()) + [full_mean]) - min(means.values()):.1f}"
         v["mean/best/gap"] = f"{means[top] - means[REFERENCE]:.1f}"
         # The same difference on the datasets where the baseline fits the board, which its Pareto point averages.
         for m, tag in tags.items():
             fit = [d.id for d in DATASETS if by[(d.id, m)]["tflm_status"] == "ok"]
             if fit:
                 v[f"vsmh/{tag}/fit/delta"] = f"${np.mean([f1[m][d] - f1[REFERENCE][d] for d in fit]):+.1f}$"
+                v[f"vsfull/{tag}/fit/delta"] = f"${np.mean([f1[FULL][d] - f1[m][d] for d in fit]):+.1f}$"
     # MicroHAR against the other neural models per dataset (Sec. 6.4, introduction, discussion): the cheapest other
     # neural model's cost as a multiple of MicroHAR's (range over datasets, where it fits), the datasets on which
     # MicroHAR is the cheapest, and how much smaller the cheapest other is where it is not (in %).
-    neural = [m for m in FIGURE_MODELS if m not in ("random-forest", REFERENCE)]
+    neural = [m for m in FIGURE_MODELS if m not in ("random-forest",) + OURS]
     for key, name in (("latency_tflm", "latency"), ("ram_tflm", "ram"), ("flash_tflm", "flash")):
         nxt = [min(by[(d.id, m)][key] for m in neural if np.isfinite(by[(d.id, m)][key])) / by[(d.id, REFERENCE)][key]
                for d in DATASETS]
         v[f"nn/{name}/next/min"], v[f"nn/{name}/next/max"] = f"{min(nxt):.2f}", f"{max(nxt):.2f}"
         v[f"nn/{name}/lowest/n"] = str(sum(x > 1 for x in nxt))
         v[f"nn/{name}/excess/max"] = f"{100 * (1 - min(nxt)):.0f}" if min(nxt) < 1 else "0"
+    # MicroHAR-Full against every other neural model, MicroHAR included: datasets where its peak RAM and flash are the
+    # lowest, and its RAM and flash relative to MicroHAR (range over datasets).
+    for key, name in (("ram_tflm", "ram"), ("flash_tflm", "flash")):
+        others = neural + [REFERENCE]
+        v[f"full/{name}/lowest/n"] = str(sum(
+            by[(d.id, FULL)][key] < min(by[(d.id, m)][key] for m in others if np.isfinite(by[(d.id, m)][key]))
+            for d in DATASETS))
+        r = [by[(d.id, FULL)][key] / by[(d.id, REFERENCE)][key] for d in DATASETS]
+        v[f"full/{name}/min"], v[f"full/{name}/max"] = f"{min(r):.2f}", f"{max(r):.2f}"
+    r = [by[(d.id, FULL)]["latency_tflm"] / by[(d.id, REFERENCE)]["latency_tflm"] for d in DATASETS]
+    v["full/latency/min"], v["full/latency/max"] = f"{min(r):.2f}", f"{max(r):.2f}"
+    v["full/ms/max"] = f"{max(by[(d.id, FULL)]['latency_tflm'] for d in DATASETS):.0f}"
+    v["full/ms/min"] = f"{min(by[(d.id, FULL)]['latency_tflm'] for d in DATASETS):.1f}"
+    for key, name in (("ram_tflm", "arena"), ("flash_tflm", "flash/kb")):
+        x = [by[(d.id, FULL)][key] for d in DATASETS]
+        v[f"full/{name}/min"], v[f"full/{name}/max"] = f"{min(x):.1f}", f"{max(x):.1f}"
     # Datasets on which each model fits and meets the budget, and the neural models that do so on every dataset.
     for m, tag in {**tags, REFERENCE: "mh"}.items():
         v[f"intime/{tag}/n"] = str(sum(by[(d.id, m)]["tflm_status"] == "ok" and by[(d.id, m)]["latency_tflm"] <= BUDGET_MS
@@ -745,7 +811,35 @@ def variables(rows: list[dict], comparisons: dict, baseline: str, fronts: dict[s
         names = ["the random forest" if m == "random-forest" else FIGURE_MODELS[m] for m in FIGURE_MODELS if m in members]
         v[f"pareto/{name}/front"] = " and ".join(names) if len(names) < 3 else ", ".join(names[:-1]) + ", and " + names[-1]
         v[f"pareto/{name}/front/n"] = str(len(members))
-    v["pareto/models/n"] = str(sum(bool(rel[m]["latency_tflm/points"]) for m in FIGURE_MODELS))
+    # Do MACs rank the deployed models by latency? Spearman correlation between MACs and measured TFLM latency of the
+    # neural models within each dataset (those that fit), averaged over datasets (Sec. 6.2).
+    from scipy.stats import spearmanr
+    rhos, sizes = [], []
+    for d in DATASETS:
+        ms = [m for m in SHOWN if m != "random-forest"
+              and np.isfinite(by[(d.id, m)]["macs"]) and np.isfinite(by[(d.id, m)]["latency_tflm"])]
+        if len(ms) >= 3:
+            rhos.append(spearmanr([by[(d.id, m)]["macs"] for m in ms], [by[(d.id, m)]["latency_tflm"] for m in ms])[0])
+            sizes.append(len(ms))
+    v["macrank/rho"] = f"{np.mean(rhos):.2f}"
+    v["macrank/rho/min"], v["macrank/rho/max"] = f"{min(rhos):.2f}", f"{max(rhos):.2f}"
+    v["macrank/n"] = str(len(rhos))
+    v["macrank/models/min"], v["macrank/models/max"] = str(min(sizes)), str(max(sizes))
+    # Pairs of models on the same dataset that MACs order opposite to the measured latency, and how many of them are
+    # MicroHAR against LITEWAY-Light.
+    bad = total = bad_lw = 0
+    for d in DATASETS:
+        ms = [m for m in SHOWN if m != "random-forest"
+              and np.isfinite(by[(d.id, m)]["macs"]) and np.isfinite(by[(d.id, m)]["latency_tflm"])]
+        for i, a in enumerate(ms):
+            for b in ms[i + 1:]:
+                ra, rb = by[(d.id, a)], by[(d.id, b)]
+                total += 1
+                if (ra["macs"] - rb["macs"]) * (ra["latency_tflm"] - rb["latency_tflm"]) < 0:
+                    bad += 1
+                    bad_lw += {a, b} == {FULL, "liteway-light"}
+    v["macrank/pairs/n"], v["macrank/pairs/wrong"], v["macrank/pairs/wrong/lw"] = str(total), str(bad), str(bad_lw)
+    v["pareto/models/n"] = str(sum(bool(rel[m]["latency_tflm/points"]) for m in SHOWN))
     # Datasets behind each model's point in the Pareto figure (finished runs on which it also fits the board).
     v["pareto/datasets/min"] = str(min(len(rel[m]["latency_tflm/points"]) for m in FIGURE_MODELS
                                        if rel[m]["latency_tflm/points"]))
@@ -792,9 +886,9 @@ def main() -> None:
         writer.writerows(rows)
     plot(rows, args.paper_dir / "figures" / "results.pdf")
     table(rows, comparisons, args.baseline, args.paper_dir / "tables" / "results.tex")
-    summary(rows, REFERENCE, args.paper_dir / "tables" / "summary.tex")
+    summary(rows, TABLE_REFERENCE, args.paper_dir / "tables" / "summary.tex")
     ptq_table(rows, args.paper_dir / "tables" / "ptq.tex")
-    fronts = pareto(rows, REFERENCE, args.paper_dir / "figures" / "pareto.pdf")
+    fronts = pareto(rows, TABLE_REFERENCE, args.paper_dir / "figures" / "pareto.pdf")
     variables(rows, comparisons, args.baseline, fronts, args.paper_dir / "variables.tex")
     print(f"{len(comparisons)} of {len(DATASETS)} datasets finished for every model: {', '.join(comparisons)}")
 
