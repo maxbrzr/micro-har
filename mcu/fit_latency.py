@@ -1,7 +1,7 @@
 """Fit the per-kernel latency model on the kernel grid and validate it on the measured model operators.
 
     uv run python mcu/fit_latency.py            # fit, print, validate
-    uv run python mcu/fit_latency.py --write    # also write the coefficients into src/nano_har/latency.py
+    uv run python mcu/fit_latency.py --write    # also write the coefficients into src/micro_har/latency.py
 
 cycles = fixed + a * output pixels + b * output elements + c * MACs per kernel type, fitted with non-negative
 least squares on relative error (each operator weighted by 1 / measured cycles), so small and large operators count
@@ -23,7 +23,7 @@ from scipy.optimize import nnls
 sys.path.insert(0, str(Path(__file__).parent))
 import gen_ops  # noqa: E402
 
-from nano_har import latency  # noqa: E402
+from micro_har import latency  # noqa: E402
 
 RESULTS = Path(__file__).parent / "results"
 LATENCY_PY = Path(latency.__file__)

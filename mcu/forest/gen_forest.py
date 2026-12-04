@@ -1,9 +1,9 @@
 """Write mcu/forest/src/forest_gen.h: one fitted random forest from a run's checkpoint, quantized to int8, plus a test window.
 
-The forest comes from a `random-forest` run (nano_har.baselines.random_forest saves its trees in the checkpoint) and
+The forest comes from a `random-forest` run (micro_har.baselines.random_forest saves its trees in the checkpoint) and
 is quantized as in the int8 evaluation (mcu/ptq/run.py, findings 11.13): calibrated on the same training windows of
 the fold, int8 input, integer features requantized to int8, int8 thresholds, uint8 leaves. The reference is
-nano_har.baselines.random_forest.predict_int8, which the firmware matches bit for bit.
+micro_har.baselines.random_forest.predict_int8, which the firmware matches bit for bit.
 
 The board window is the fold's first test window: the firmware checks its int8 features and predicted class against
 the reference. Its latency barely depends on the values (trees are at most 8 deep, the features are one pass plus a
@@ -23,9 +23,9 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from nano_har.baselines.random_forest import LEAF_SCALE, int8_features, predict_int8, quantize_forest
-from nano_har.benchmark import DATASETS, EXTRA_DATASETS
-from nano_har.data import WharData
+from micro_har.baselines.random_forest import LEAF_SCALE, int8_features, predict_int8, quantize_forest
+from micro_har.benchmark import DATASETS, EXTRA_DATASETS
+from micro_har.data import WharData
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "src" / "forest_gen.h"

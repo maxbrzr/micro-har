@@ -11,9 +11,9 @@ import json
 import sys
 from pathlib import Path
 
-from nano_har.benchmark import DATASETS, SEEDS
-from nano_har.registry import canonical_model
-from nano_har.train import run_name
+from micro_har.benchmark import DATASETS, SEEDS
+from micro_har.registry import canonical_model
+from micro_har.train import run_name
 
 BASE, LW = "nano-har", "liteway-light"
 

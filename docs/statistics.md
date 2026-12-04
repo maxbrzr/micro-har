@@ -4,7 +4,7 @@ The paper used to report, per dataset, a paired bootstrap over test subjects wit
 MicroHAR against LITEWAY-Light. It was taken out of the paper to keep the evaluation simple. This note keeps the
 method and the last numbers so it can be brought back (e.g. if a reviewer asks for significance).
 
-The code is still in place: `nano_har.evaluate.paired_bootstrap`, `two_sided_p`, `holm`, and `nano-har-eval`.
+The code is still in place: `micro_har.evaluate.paired_bootstrap`, `two_sided_p`, `holm`, and `micro-har-eval`.
 `scripts/paper_results.py` still computes the comparisons and writes the `n/significant...`, `<dataset>/ci`, and
 `<dataset>/p` keys to `variables.tex`; only the per-dataset table no longer prints the interval and p-value columns.
 

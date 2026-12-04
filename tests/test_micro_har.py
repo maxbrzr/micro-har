@@ -5,12 +5,12 @@ torch = pytest.importorskip("torch")
 
 import torch.nn as nn  # noqa: E402
 
-from nano_har import cost, latency  # noqa: E402
-from nano_har.benchmark import DATASETS  # noqa: E402
-from nano_har.config import NanoHARConfig, micro_har_config  # noqa: E402
-from nano_har.micro_har import MicroHAR  # noqa: E402
-from nano_har.model import NanoHAR, count_parameters  # noqa: E402
-from nano_har.registry import build_model, canonical_model, parse_model_spec  # noqa: E402
+from micro_har import cost, latency  # noqa: E402
+from micro_har.benchmark import DATASETS  # noqa: E402
+from micro_har.config import NanoHARConfig, micro_har_config  # noqa: E402
+from micro_har.micro_har import MicroHAR  # noqa: E402
+from micro_har.model import NanoHAR, count_parameters  # noqa: E402
+from micro_har.registry import build_model, canonical_model, parse_model_spec  # noqa: E402
 
 
 @pytest.mark.parametrize("D, r", [(1, 1), (2, 2), (3, 2), (4, 4), (6, 4), (9, 4), (15, 4), (16, 4), (18, 4), (52, 4),
@@ -72,9 +72,9 @@ def test_registry_builds_micro_har_with_and_without_options():
 
 @pytest.mark.parametrize("T,D,K", [(60, 3, 6), (150, 9, 12), (300, 52, 12)])
 def test_full_mix_ablation_matches_cost_and_latency_models(T, D, K):
-    from nano_har import cost, latency
-    from nano_har.micro_har import MicroHAR
-    from nano_har.model import count_parameters
+    from micro_har import cost, latency
+    from micro_har.micro_har import MicroHAR
+    from micro_har.model import count_parameters
     model = MicroHAR(D, K, T, full_mix=True)
     assert model(torch.randn(2, T, D)).shape == (2, K)
     assert count_parameters(model) == cost.micro_har(T, D, K, full_mix=True).params

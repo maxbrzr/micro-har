@@ -32,7 +32,7 @@ def _out_len(t: int, k: int, stride: int) -> int:
 
 
 def nano_har(T: int, D: int, C: int, config: NanoHARConfig | None = None, **overrides) -> Cost:
-    """Parameters (BN excluded) and MACs of `nano_har.NanoHAR` for one window (max pooling is free)."""
+    """Parameters (BN excluded) and MACs of `micro_har.NanoHAR` for one window (max pooling is free)."""
     cfg = replace(config or NanoHARConfig(), **overrides)
     D_in, D = D, cfg.encoded_channels(D)
     cfg = cfg.resolve(T, D)

@@ -16,14 +16,14 @@ from pathlib import Path
 
 import numpy as np
 
-NANO_HAR = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(NANO_HAR / "src"))
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "src"))
 
-from nano_har.benchmark import DATASETS  # noqa: E402
-from nano_har.metrics import macro_f1  # noqa: E402
+from micro_har.benchmark import DATASETS  # noqa: E402
+from micro_har.metrics import macro_f1  # noqa: E402
 
-RESULTS = NANO_HAR / "mcu" / "ptq_results"
-OUT = NANO_HAR / "mcu" / "results" / "ptq.csv"
+RESULTS = REPO / "mcu" / "ptq_results"
+OUT = REPO / "mcu" / "results" / "ptq.csv"
 
 
 def main() -> None:
@@ -33,7 +33,7 @@ def main() -> None:
         groups[(r["model"], r["dataset"], r["seed"])].append(r)
     per_seed = {}
     for (model, dataset, seed), folds in groups.items():
-        run = json.loads((NANO_HAR / "runs" / f"{model}_{dataset}_seed{seed}_window3s" / "result.json").read_text())
+        run = json.loads((REPO / "runs" / f"{model}_{dataset}_seed{seed}_window3s" / "result.json").read_text())
         if len(folds) != run["n_splits"]:
             continue  # incomplete: not scored
         pool = lambda key: sum(np.asarray(cm) for f in folds for cm in f[key].values())  # noqa: E731

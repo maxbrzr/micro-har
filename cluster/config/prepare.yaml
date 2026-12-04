@@ -2,7 +2,7 @@
 # --multirun dataset=hapt,pamap2 (basic launcher, one after another).
 
 paths:
-  root: ${oc.env:NANO_HAR_ROOT,.}
+  root: ${oc.env:MICRO_HAR_ROOT,.}
   datasets_dir: ${paths.root}/datasets
 
 dataset: hapt

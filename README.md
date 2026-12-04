@@ -17,7 +17,7 @@ HARena (2026) evaluates 16 HAR architectures on 29 datasets:
 | CNN-HAR (2015) | 74.4 (best mean rank) | 25.9x | 17/29 |
 | LITEWAY-Light (2026) | 72.5 | 1x | 29/29 |
 
-Breaking LITEWAY-Light down by component (`nano_har.cost`) shows where its budget goes:
+Breaking LITEWAY-Light down by component (`micro_har.cost`) shows where its budget goes:
 
 - **52-71% of parameters and ~45% of MACs:** the 1x1 sensor-fusion projection (8·D → 16). It runs at
   every time step and is applied twice.
@@ -63,7 +63,7 @@ larger LITEWAY.
 
 ## Estimated cost vs. the references
 
-Output of `nano-har-cost`. BN and elementwise ops are excluded for all models. These are estimates of
+Output of `micro-har-cost`. BN and elementwise ops are excluded for all models. These are estimates of
 work, not measured latency.
 
 | Input | Model | Params | MACs | vs LITEWAY-Light |
@@ -86,12 +86,12 @@ work, not measured latency.
 ```bash
 uv sync                     # installs torch
 uv run pytest               # cost-model tests always run; model tests need torch
-uv run nano-har-cost        # cost table; e.g. nano-har-cost -T 120 -D 18 -C 12 --virtual-sensors 3
+uv run micro-har-cost        # cost table; e.g. micro-har-cost -T 120 -D 18 -C 12 --virtual-sensors 3
 ```
 
 ```python
 import torch
-from nano_har import NanoHAR, NanoHARConfig, count_parameters
+from micro_har import NanoHAR, NanoHARConfig, count_parameters
 
 model = NanoHAR(n_channels=9, n_classes=12, n_timesteps=150)        # input (B, T, D) or (B, 1, T, D)
 logits = model(torch.randn(32, 150, 9))           # (32, 12)
@@ -104,7 +104,7 @@ Channels must be z-scored with training-set statistics, since all sensors share 
 
 ## Training
 
-`nano-har-train` trains one model with the same protocol for every architecture: up to 10 subject-independent
+`micro-har-train` trains one model with the same protocol for every architecture: up to 10 subject-independent
 folds, 3 s windows and normalization from each fold's training windows. It uses AdamW (lr 1e-3, weight decay
 1e-4), class-weighted cross-entropy and batch 64.
 
@@ -114,17 +114,17 @@ every 5 epochs without a 0.1% improvement in validation loss, training stops aft
 lowest validation loss are restored.
 
 ```bash
-uv run nano-har-train --model nano-har
+uv run micro-har-train --model nano-har
 ```
 
 ```bash
-uv run nano-har-train --model liteway-light --splits 0-2 --window-time 2 --device cpu
+uv run micro-har-train --model liteway-light --splits 0-2 --window-time 2 --device cpu
 ```
 
 `--model` is `cnn-har`, `liteway-light` or `nano-har`. HAPT is downloaded to `--datasets-dir` (default
 `datasets/`) on first use. Each run writes `result.json` and one checkpoint per fold to
 `runs/<model>_<dataset>_seed<seed>_window<seconds>s/`. Re-running the same command skips finished folds;
-`--override` starts fresh. See `nano-har-train --help` for all options.
+`--override` starts fresh. See `micro-har-train --help` for all options.
 
 Each run also appends to `train.log` in its folder: settings, one line per epoch, fold results and any error.
 
@@ -134,19 +134,19 @@ Each run also appends to `train.log` in its folder: settings, one line per epoch
 `NanoHARConfig`. Each variant trains into its own folder:
 
 ```bash
-uv run nano-har-train --model nano-har+n_mix=2,residual=false --seed 1
+uv run micro-har-train --model nano-har+n_mix=2,residual=false --seed 1
 ```
 
 ### Comparing models
 
-`nano-har-eval` scores every model the same way. For each seed it sums the test confusion matrices of all
+`micro-har-eval` scores every model the same way. For each seed it sums the test confusion matrices of all
 folds, computes each class's F1 from those counts, and averages the classes that occur; seeds are averaged
 last. Uncertainty comes from a paired bootstrap over subjects, with Holm-adjusted p-values when several
 models are compared with one baseline. It refuses to compare runs that differ in training protocol, seeds or
 test windows. The per-fold mean is shown as a secondary number only.
 
 ```bash
-uv run nano-har-eval --dataset hapt --seeds 0,1,2 --models liteway-light cnn-har nano-har nano-har+n_mix=2
+uv run micro-har-eval --dataset hapt --seeds 0,1,2 --models liteway-light cnn-har nano-har nano-har+n_mix=2
 ```
 
 The first model is the baseline unless `--baseline` says otherwise.

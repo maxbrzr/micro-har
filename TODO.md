@@ -110,5 +110,5 @@ Open: board run of the int8 forest (`DATASETS_DIR=... sh mcu/forest/run_all.sh`)
 
 ## Cluster (2026-11-19)
 
-Baseline runs can move to HAICORE or bwUniCluster 3.0 (NANO_HAR_CLUSTER): `cluster/README.md` (Hydra + submitit, one Slurm task per dataset that trains all
+Baseline runs can move to HAICORE or bwUniCluster 3.0 (MICRO_HAR_CLUSTER): `cluster/README.md` (Hydra + submitit, one Slurm task per dataset that trains all
 models and seeds, same run folders as local). Not tried on the cluster yet: partition, account and MIG gres follow HARena's configs.

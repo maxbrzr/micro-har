@@ -1,7 +1,7 @@
 [project]
-name = "nano-har"
+name = "micro-har"
 version = "0.1.0"
-description = "NanoHAR: a human activity recognition model smaller than LITEWAY-Light, built on CNN-HAR's structure"
+description = "MicroHAR: tiny human activity recognition models for microcontrollers"
 readme = "README.md"
 authors = [
     { name = "maxbrzr", email = "maximilian.burzer@kit.edu" }
@@ -15,9 +15,9 @@ dependencies = [
 ]
 
 [project.scripts]
-nano-har-cost = "nano_har.cost:main"
-nano-har-train = "nano_har.cli:main"
-nano-har-eval = "nano_har.evaluate:main"
+micro-har-cost = "micro_har.cost:main"
+micro-har-train = "micro_har.cli:main"
+micro-har-eval = "micro_har.evaluate:main"
 
 [dependency-groups]
 cluster = [

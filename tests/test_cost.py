@@ -1,9 +1,9 @@
 """Cost-model tests (no PyTorch needed)."""
 import pytest
 
-from nano_har import NanoHARConfig
+from micro_har import NanoHARConfig
 
-from nano_har.cost import BENCHMARK_SHAPES, cnn_har, liteway_light, nano_har
+from micro_har.cost import BENCHMARK_SHAPES, cnn_har, liteway_light, nano_har
 
 BASE = {"n_mix": 1, "multi_scale": False}  # the single-view design that preceded the default
 

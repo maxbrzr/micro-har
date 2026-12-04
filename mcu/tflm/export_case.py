@@ -1,14 +1,14 @@
-"""Export one nano-har model to TFLite with litert-torch, as HARena's export_tflite.py does for its models.
+"""Export one micro-har model to TFLite with litert-torch, as HARena's export_tflite.py does for its models.
 
-Runs in HARena's litert environment with nano-har on the path (see run.py). Writes the files that HARena's
+Runs in HARena's litert environment with micro-har on the path (see run.py). Writes the files that HARena's
 quantize_tflite.py and finalize_tflite.py expect: model_raw.tflite, input.npy, expected.npy, calibration.npy, and
 export.json. Weights are seeded and untrained (latency and memory do not depend on them), BatchNorm statistics are
 the initial ones.
 
     micro-har         MicroHAR in the deployment layout (deploy.py)
     micro-har-direct  MicroHAR exported directly from the training module (per-channel layout, REDUCE_MAX)
-    liteway-light     LITEWAY-Light as released (nano_har.baselines)
-    liteway, tinierhar, cnn-har, tinyhar, mlp-har   the other neural baselines as released (nano_har.baselines)
+    liteway-light     LITEWAY-Light as released (micro_har.baselines)
+    liteway, tinierhar, cnn-har, tinyhar, mlp-har   the other neural baselines as released (micro_har.baselines)
     <baseline>-fold   the baseline in the folded layout where it applies (fold.py): every per-channel temporal
                       convolution runs on the folded view, the rest of the model is unchanged
 
@@ -32,10 +32,10 @@ sys.path.insert(0, str(Path(__file__).parent))
 from deploy import MicroHARDeploy  # noqa: E402
 from fold import fold_model  # noqa: E402
 
-from nano_har.model import count_parameters  # noqa: E402
-from nano_har.registry import build_model  # noqa: E402
+from micro_har.model import count_parameters  # noqa: E402
+from micro_har.registry import build_model  # noqa: E402
 
-CONSTRUCTION = "nano_har.registry.build_model (mcu/tflm/export_case.py)"
+CONSTRUCTION = "micro_har.registry.build_model (mcu/tflm/export_case.py)"
 BASELINES = ("liteway-light", "liteway", "tinierhar", "cnn-har", "tinyhar", "mlp-har")
 MODELS = ("micro-har", "micro-har-direct", *BASELINES, *(f"{b}-fold" for b in BASELINES))
 HARENA = Path(__file__).resolve().parents[3] / "harena-benchmarking"

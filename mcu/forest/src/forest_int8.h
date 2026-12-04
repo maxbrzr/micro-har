@@ -1,5 +1,5 @@
 /*
- * Int8 random forest, the same post-training quantization as the networks (nano_har.baselines.random_forest,
+ * Int8 random forest, the same post-training quantization as the networks (micro_har.baselines.random_forest,
  * quantize_forest and predict_int8 are the reference, bit-exact):
  *
  *   input       float32 window, quantized per tensor: q = sat8(roundf(x / INPUT_SCALE) + INPUT_ZERO_POINT),

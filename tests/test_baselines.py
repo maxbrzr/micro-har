@@ -5,10 +5,10 @@ import pytest
 torch = pytest.importorskip("torch")
 import torch.nn as nn  # noqa: E402
 
-from nano_har import cost  # noqa: E402
-from nano_har.baselines import LITEWAYClassifier, RandomForestHAR, TinierHARClassifier  # noqa: E402
-from nano_har.baselines.random_forest import FEATURES, minimal_features  # noqa: E402
-from nano_har.registry import MODELS  # noqa: E402
+from micro_har import cost  # noqa: E402
+from micro_har.baselines import LITEWAYClassifier, RandomForestHAR, TinierHARClassifier  # noqa: E402
+from micro_har.baselines.random_forest import FEATURES, minimal_features  # noqa: E402
+from micro_har.registry import MODELS  # noqa: E402
 
 SHAPES = [(150, 9, 6), (60, 3, 6), (300, 52, 12), (75, 45, 19), (151, 7, 11)]
 
@@ -78,7 +78,7 @@ def test_random_forest_fits_predicts_and_scores_like_a_network():
 
 
 def test_random_forest_checkpoint_holds_the_trees_for_the_device(tmp_path):
-    from nano_har.baselines.random_forest import predict_flat
+    from micro_har.baselines.random_forest import predict_flat
     rng = np.random.default_rng(0)
     y = rng.integers(1, 4, 300)  # label 0 never seen: the classes array maps leaf columns back to labels
     x = y[:, None, None] + 0.8 * rng.normal(size=(300, 40, 2))
@@ -100,7 +100,7 @@ def counted_macs(model: nn.Module, T: int, D: int) -> int:
 
 @pytest.mark.parametrize("T, D, K", SHAPES + [(750, 7, 9), (600, 39, 15)])
 def test_tiny_har_cost_model_matches_the_module(T, D, K):
-    from nano_har.baselines import TinyHARClassifier
+    from micro_har.baselines import TinyHARClassifier
     m = TinyHARClassifier(D, K, T)
     assert sum(p.numel() for p in m.parameters()) - bn_params(m) == cost.tiny_har(T, D, K).params
     assert counted_macs(m, T, D) == cost.tiny_har(T, D, K).macs
@@ -109,7 +109,7 @@ def test_tiny_har_cost_model_matches_the_module(T, D, K):
 @pytest.mark.parametrize("T, D, K", SHAPES + [(750, 7, 9), (600, 39, 15)])
 def test_mlp_har_cost_model_matches_the_module(T, D, K):
     """The FLOP counter does not count torch.fft; the cost model counts it as the deployed DFT (2 S^2 per segment)."""
-    from nano_har.baselines import MLPHARClassifier
+    from micro_har.baselines import MLPHARClassifier
     m = MLPHARClassifier(D, K, T)
     n = m.model.num_segments
     assert sum(p.numel() for p in m.parameters()) == cost.mlp_har(T, D, K).params

@@ -5,7 +5,7 @@ paper's ablation and discussion sections. Add every finished experiment here, wi
 single-seed. Starting point and cross-dataset analysis: [weakness-analysis.md](weakness-analysis.md).
 
 Conventions: pooled macro-F1 (%); "seed 0" = one seed, 10 folds; "3 seeds" = 30 folds. Differences with a 95 % interval
-come from `nano-har-eval` (paired subject bootstrap). One-seed differences under about 1 point are within noise
+come from `micro-har-eval` (paired subject bootstrap). One-seed differences under about 1 point are within noise
 (NanoHAR's seed sd: UCI-HAR 0.8, UniMiB-SHAR 1.3, HAPT 1.8). Cost = MACs / params relative to LITEWAY-Light (LW).
 Training loss = mean over folds at the best epoch (class-weighted CE, dropout active).
 
@@ -467,13 +467,13 @@ Source: the PDFs in `papers/`. None of the three baselines mentions TFLite Micro
   25-34 is the concrete contrast. Caveat: different core and clock (M4F @ 120 MHz vs. our M33), so compare
   cycles/MAC and energy, not raw ms; our own LITEWAY-Light measurement (§8.1) is the like-for-like comparison.
 
-### 8.2 Latency model in the package (`nano_har.latency`), 2026-11-17
+### 8.2 Latency model in the package (`micro_har.latency`), 2026-11-17
 
 Kernel grid: 991 operator configurations (depthwise with multiplier 1 / 4-8 / other, conv k x k, 1x1 at stride 1
 and 2, fully connected, pooling, elementwise; channels 1-416, kernels 1-7, several pixel counts), measured on the
 board (`mcu/gen_ops.py --set grid`, raw data `mcu/results/nrf5340_cmsisnn_grid.csv`). Per kernel type,
 cycles = fixed + a x output pixels + b x output elements + c x MACs, fitted with non-negative least squares on
-relative error (`mcu/fit_latency.py`). Coefficients live in `src/nano_har/latency.py`.
+relative error (`mcu/fit_latency.py`). Coefficients live in `src/micro_har/latency.py`.
 
 Validation on the 448 model operators of 8 / 8.1, which the fit never saw:
 - Model totals: NanoHAR -1 to -4 %, NanoHAR folded -1 to -2 %, King -5 to +5 %, LITEWAY-Light -8 to -10 %,
@@ -654,7 +654,7 @@ the latency model, so this is a held-out test. The bench firmware now has the FC
 
 `uv run python mcu/gen_ops.py --set baselines`: the 85 FC operators of the grid (firmware fix of 8.3), LITEWAY-Light
 in the deployment layout (`lwlight_fold`) and as released (`lwlight`), and CNN-HAR (`cnnhar`) on all 16 datasets,
-each exactly as `nano_har.latency` lists it. 976 operators, no errors. Raw data:
+each exactly as `micro_har.latency` lists it. 976 operators, no errors. Raw data:
 `mcu/results/nrf5340_cmsisnn_baselines.csv`. Firmware changes: buffers 64 -> 96 KB (in, out, weights; RAM 81 %),
 MAX_POOL with a stride (CNN-HAR pools 4 steps with stride 2). The latency model counts pooling as output rows and
 elements read (unchanged for global pools).
@@ -1433,7 +1433,7 @@ only), and w-HAR / MotionSense once their cache is available.
 
 ### 11.11 Int8 post-training quantization of the trained models: pipeline and pilot (2026-11-23)
 
-Pipeline `mcu/ptq/` (driver `run.py` in the nano-har env, `worker.py` in HARena's `.venv-litert`, `score.py`):
+Pipeline `mcu/ptq/` (driver `run.py` in the micro-har env, `worker.py` in HARena's `.venv-litert`, `score.py`):
 per dataset, seed and fold the trained `model_split_i.pt` goes through the same export as the board deployments
 (MicroHAR in the deployment layout, baselines with HARena's lowerings), litert-torch, AI Edge Quantizer static int8
 with per-channel weights and FP32 graph input/output (HARena's recipe), calibrated on 256 training windows of the
@@ -1708,7 +1708,7 @@ Verdicts:
 - The rerun of seeds 1-2 rebuilt the MotionSense cache on the SSD and crashed in whar-datasets' nested-archive
   extraction: its os.walk lists "._x.zip" sidecars, extracting x.zip deletes it and macOS its sidecar, and the walk
   then opens the vanished file. The crash left a half-extracted cache, so the retry failed in parsing instead.
-- Fix in `src/nano_har/data.py`: the extraction module gets an `os` whose walk skips "._" files and `__MACOSX`.
+- Fix in `src/micro_har/data.py`: the extraction module gets an `os` whose walk skips "._" files and `__MACOSX`.
   Reproduced on the SSD with a nested zip and xattr sidecars: unpatched fails with the same error after one of three
   inner zips, patched extracts all three. The broken cache must be deleted before the rerun.
 

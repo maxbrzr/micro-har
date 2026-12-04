@@ -1,7 +1,7 @@
 # Training on a Slurm cluster (HAICORE, bwUniCluster 3.0)
 
 Hydra + submitit, after HARena's setup (`harena-benchmarking/hydra`). One Slurm array task per dataset trains every
-listed model for every listed seed (all folds) through the same `run_experiment` as `nano-har-train`. Per seed the
+listed model for every listed seed (all folds) through the same `run_experiment` as `micro-har-train`. Per seed the
 dataset is loaded once, and each fold once for all models. Runs land in the same folder layout
 (`<model>_<dataset>_seed<seed>_window3s`) with the same results as local runs, so they can be copied into `runs/` and
 read by the paper scripts unchanged.
@@ -9,7 +9,7 @@ read by the paper scripts unchanged.
 - `cluster/train.py` – all models and seeds of one dataset; `--multirun dataset=...` gives one task per dataset.
 - `cluster/submit.py` – submits that sweep with the Slurm request that starts soonest, with `--loop` until all is done.
 - `cluster/prepare.py` – download datasets on the login node (compute nodes have no internet access).
-- `cluster/config/train.yaml`, `prepare.yaml` – paths and training defaults (identical to `nano-har-train`).
+- `cluster/config/train.yaml`, `prepare.yaml` – paths and training defaults (identical to `micro-har-train`).
 - `cluster/config/hydra/launcher/` – `gpu` (recommended), `gpu_alt` (another GPU type, if the first is busy), `cpu`.
 - `cluster/clusters.yaml` – what these launchers request on each cluster.
 
@@ -19,11 +19,11 @@ Everything is the same on both clusters except the Slurm request. Set the cluste
 in the repository folder (not committed; `.env.example` lists the variables):
 
 ```bash
-cp .env.example .env      # then set NANO_HAR_CLUSTER=haicore or bwuni, and NANO_HAR_ROOT if wanted
+cp .env.example .env      # then set MICRO_HAR_CLUSTER=haicore or bwuni, and MICRO_HAR_ROOT if wanted
 ```
 
 The cluster scripts read it before Hydra builds the config; a variable set in the shell wins over the file, e.g.
-`NANO_HAR_CLUSTER=haicore uv run ...` for one submission. Unset, the host name decides (`haic...`: HAICORE, `uc3...`: bwUniCluster). The launchers then request:
+`MICRO_HAR_CLUSTER=haicore uv run ...` for one submission. Unset, the host name decides (`haic...`: HAICORE, `uc3...`: bwUniCluster). The launchers then request:
 
 | | `gpu` | `gpu_alt` | `cpu` | tasks at once |
 |---|---|---|---|---|
@@ -37,7 +37,7 @@ The cluster scripts read it before Hydra builds the config; a variable set in th
   GPU nodes are shared between jobs, at most 1,920 cores per user over all running jobs (16 tasks with 24 CPUs use
   384). Per H100 the queue assigns 24 CPUs by default, per Ice Lake A100 16.
 - Another cluster: add a profile to `cluster/clusters.yaml` (and its host name prefix to `HOSTS` in
-  `cluster/common.py`, or set `NANO_HAR_CLUSTER`).
+  `cluster/common.py`, or set `MICRO_HAR_CLUSTER`).
 
 Each task first copies its dataset to the node-local SSD (`$TMPDIR`), as HARena's launchers do, and works from
 there: it extracts, parses and windows the download on its own CPUs, builds the fold caches of its seeds, and
@@ -57,17 +57,17 @@ Everything also runs locally (Hydra's basic launcher, one task after another): l
 ## 1. Set up (once, on the login node)
 
 ```bash
-git clone <nano-har repository> ~/nano-har && cd ~/nano-har
+git clone <micro-har repository> ~/micro-har && cd ~/micro-har
 curl -LsSf https://astral.sh/uv/install.sh | sh
 uv sync --group cluster
 ```
 
-Datasets, runs and Hydra logs go under `NANO_HAR_ROOT` (set it in `.env`), by default the repository folder (`~/nano-har/datasets`,
+Datasets, runs and Hydra logs go under `MICRO_HAR_ROOT` (set it in `.env`), by default the repository folder (`~/micro-har/datasets`,
 `runs`, `hydra`). It must be on the shared file system, which the compute nodes see (home is; a login node's local
 disk is not), with about 100-200 GB free (`df -h ~`). A workspace works as well and does not count against the home
-quota, but expires: `ws_allocate nano-har 60`, then `NANO_HAR_ROOT=<path printed by ws_find nano-har>` in `.env`.
+quota, but expires: `ws_allocate micro-har 60`, then `MICRO_HAR_ROOT=<path printed by ws_find micro-har>` in `.env`.
 
-Submit from `~/nano-har` with `uv run --group cluster ...`: the Slurm tasks reuse the virtual environment of the
+Submit from `~/micro-har` with `uv run --group cluster ...`: the Slurm tasks reuse the virtual environment of the
 submitting Python, so the compute nodes need no setup.
 
 ## 2. Datasets (login node)
@@ -138,7 +138,7 @@ Extra `train.py` overrides go after `--`, e.g. `cluster/submit.py --loop -- "mod
 - Launcher settings are overrides too: `hydra.launcher.account=<account>`, `hydra.launcher.timeout_min=600`,
   `hydra.launcher.partition=<queue>`.
 - Single folds: `splits='0,1'`. Fresh start: `override=true`.
-- `squeue -u $USER` shows the tasks; logs are in `$NANO_HAR_ROOT/hydra/train-sweeps/<time>/<n>_<dataset>/`.
+- `squeue -u $USER` shows the tasks; logs are in `$MICRO_HAR_ROOT/hydra/train-sweeps/<time>/<n>_<dataset>/`.
 - Do not train the same run on the cluster and locally at the same time: both would write the same folder.
 
 ## 4. Copy the runs back

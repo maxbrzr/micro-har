@@ -1,6 +1,6 @@
 """Post-training int8 quantization of trained fold models, evaluated on the fold's test windows.
 
-Runs in HARena's litert environment (MCUBenchmarkTFLITE/.venv-litert) with nano-har's src on PYTHONPATH, called by
+Runs in HARena's litert environment (MCUBenchmarkTFLITE/.venv-litert) with micro-har's src on PYTHONPATH, called by
 mcu/ptq/run.py once per fold. For every model of the fold, the same export as the board deployments
 (mcu/tflm/export_case.py, with the trained checkpoint instead of seeded weights):
 
@@ -36,7 +36,7 @@ sys.path.insert(0, str(HARENA))
 
 from deploy import MicroHARDeploy  # noqa: E402
 
-from nano_har.registry import build_model  # noqa: E402
+from micro_har.registry import build_model  # noqa: E402
 
 
 CONVERSION_CHECK = 200  # windows on which the float32 TFLite model is compared with PyTorch

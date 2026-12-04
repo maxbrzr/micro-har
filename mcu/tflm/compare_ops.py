@@ -1,4 +1,4 @@
-"""Compare the operator lists of the latency model (nano_har.latency) with the actual int8 TFLite exports.
+"""Compare the operator lists of the latency model (micro_har.latency) with the actual int8 TFLite exports.
 
 For MicroHAR, LITEWAY-Light, and CNN-HAR on every paper dataset, counts the operators of each type in the deployed
 model.tflite and the MACs of its convolutions and fully connected layers (from the tensor shapes), and compares both
@@ -22,8 +22,8 @@ import ai_edge_litert.schema_py_generated as schema
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from nano_har import latency  # noqa: E402
-from nano_har.benchmark import DATASETS  # noqa: E402
+from micro_har import latency  # noqa: E402
+from micro_har.benchmark import DATASETS  # noqa: E402
 
 OPS = {v: k for k, v in vars(schema.BuiltinOperator).items() if not k.startswith("_")}
 KIND = {"CONV_2D": "CONV", "DEPTHWISE_CONV_2D": "DW", "FULLY_CONNECTED": "FC", "ADD": "ADD", "MUL": "MUL",

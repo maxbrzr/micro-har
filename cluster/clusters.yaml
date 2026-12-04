@@ -1,5 +1,5 @@
 # Slurm settings per cluster, used by the launchers in cluster/config/hydra/launcher (gpu, gpu_alt, cpu).
-# Pick the cluster with NANO_HAR_CLUSTER=haicore or bwuni, in the repository's .env (see .env.example) or the shell;
+# Pick the cluster with MICRO_HAR_CLUSTER=haicore or bwuni, in the repository's .env (see .env.example) or the shell;
 # unset, the login node's host name decides (cluster/common.py).
 # Every value can still be overridden per submission, e.g. hydra.launcher.timeout_min=600.
 #

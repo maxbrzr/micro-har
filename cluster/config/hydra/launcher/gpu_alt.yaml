@@ -1,5 +1,5 @@
 # Slurm launcher "gpu_alt": partition and resources come from the cluster profile in cluster/clusters.yaml
-# (NANO_HAR_CLUSTER=haicore or bwuni). Override single values per submission, e.g. hydra.launcher.timeout_min=600.
+# (MICRO_HAR_CLUSTER=haicore or bwuni). Override single values per submission, e.g. hydra.launcher.timeout_min=600.
 defaults:
   - submitit_slurm
 
@@ -13,5 +13,5 @@ nodes: 1
 tasks_per_node: 1
 account: null
 setup:
-  - 'echo ">>> nano-har job $SLURM_JOB_ID on $(hostname), partition $SLURM_JOB_PARTITION, GPU $CUDA_VISIBLE_DEVICES"'
+  - 'echo ">>> micro-har job $SLURM_JOB_ID on $(hostname), partition $SLURM_JOB_PARTITION, GPU $CUDA_VISIBLE_DEVICES"'
   - 'export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK'

@@ -2,8 +2,8 @@
 # Usage: uv run python scripts/pooling_probe.py hapt 0 0,1,2   (dataset must be on disk, run with checkpoints)
 import sys, json, numpy as np, torch
 from pathlib import Path
-from nano_har.data import WharData
-from nano_har.model import NanoHAR
+from micro_har.data import WharData
+from micro_har.model import NanoHAR
 torch.manual_seed(0)
 ds, seed, folds = sys.argv[1], int(sys.argv[2]), [int(x) for x in sys.argv[3].split(",")]
 run = Path("runs") / f"nano-har_{ds}_seed{seed}_window3s"

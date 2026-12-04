@@ -1,6 +1,6 @@
 # Next NanoHAR base architecture and ablation plan
 
-Status (2026-11-17, evening): implemented as its own model, **MicroHAR** (`micro-har`, `src/nano_har/micro_har.py`),
+Status (2026-11-17, evening): implemented as its own model, **MicroHAR** (`micro-har`, `src/micro_har/micro_har.py`),
 so NanoHAR stays unchanged. MicroHAR = NanoHAR with `residual=false`, `stem1_linear=true` and the new
 `fusion_rule=pow2`: r = 2 below 4 channels, 4 below 16, 8 from 16 on (replaces the sqrt rule and its cap). Ablations
 as `micro-har+relu_mid=true`. First run: all 16 datasets, 3 seeds (commands in section 4).
@@ -12,7 +12,7 @@ Earlier status: ablation 1 screened on UTD-MHAD, HAPT, USC-HAD (findings.md 4.9)
 shortcuts is level with NanoHAR (+0.38 points on average) at 0.44x LITEWAY-Light's latency. Next: all 16 datasets.
 Earlier status: proposal. It follows from the on-device latency measurements
 ([findings.md](findings.md), section 8) and the F1 evidence of sections 4 and 6. The cost numbers below come from
-`nano_har.cost` (params, MACs) and `nano_har.latency` (estimated nRF5340 latency, Cortex-M33 with CMSIS-NN at 128
+`micro_har.cost` (params, MACs) and `micro_har.latency` (estimated nRF5340 latency, Cortex-M33 with CMSIS-NN at 128
 MHz, deployment layout). Shapes and receptive fields are checked against the PyTorch model.
 
 ## 1. Architecture
@@ -163,6 +163,6 @@ caffeinate -is uv run python scripts/run_paper_datasets.py --keep --datasets-dir
 caffeinate -is uv run python scripts/run_paper_datasets.py --keep --datasets-dir "/Volumes/Samsung SSD/nano-har/datasets" --seeds 0 1 2 --only usc_had unimib_shar hapt motion_sense uca_ehar up_fall --models micro-har 2>&1 | tee logs/micro_3.log
 ```
 
-Comparison per dataset: `nano-har-eval --dataset X --seeds 0,1,2 --models nano-har micro-har liteway-light` (and
+Comparison per dataset: `micro-har-eval --dataset X --seeds 0,1,2 --models nano-har micro-har liteway-light` (and
 `nano-har+max_fused=48` where it binds). MHEALTH: the SSD copy has other subject ids than the original NanoHAR and
 LW runs, so only the C48 runs pair with it.

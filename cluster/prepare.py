@@ -19,7 +19,7 @@ from omegaconf import DictConfig
 sys.path.insert(0, str(Path(__file__).parent))
 from common import MARKERS, LockedData, locked, mark_prepared, use_slurm_cpus  # noqa: E402
 
-from nano_har.data import download  # noqa: E402
+from micro_har.data import download  # noqa: E402
 
 
 @hydra.main(version_base=None, config_path="config", config_name="prepare")

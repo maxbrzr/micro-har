@@ -1,4 +1,4 @@
-"""`nano-har-train`: train CNN-HAR, LITEWAY-Light or NanoHAR on HAPT."""
+"""`micro-har-train`: train CNN-HAR, LITEWAY-Light or NanoHAR on HAPT."""
 from __future__ import annotations
 
 import argparse

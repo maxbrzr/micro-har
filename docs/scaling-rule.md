@@ -1,7 +1,7 @@
 # NanoHAR's scaling rule
 
 NanoHAR adapts two sizes to its input: how often it halves the time axis (`n_strides`) and how wide sensor fusion is
-(`virtual_sensors`, r). Both are set in `NanoHARConfig.resolve` (`src/nano_har/config.py`). This page explains what
+(`virtual_sensors`, r). Both are set in `NanoHARConfig.resolve` (`src/micro_har/config.py`). This page explains what
 the rule does, what it costs on the 16 paper datasets, and why we propose capping the fusion width
 (`max_fused=32`). Evidence and run details are in [findings.md](findings.md) (sections 4 and 6).
 

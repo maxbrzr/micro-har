@@ -21,14 +21,14 @@ import torch
 import yaml
 from omegaconf import OmegaConf
 
-from nano_har.data import WharData
+from micro_har.data import WharData
 
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 
 
 def load_env(path: Path = ENV_FILE) -> None:
     """Read KEY=VALUE lines from the repository's .env (if there is one) into the environment, before Hydra builds
-    the config (paths.root reads NANO_HAR_ROOT, the launchers NANO_HAR_CLUSTER). Variables already set in the shell
+    the config (paths.root reads MICRO_HAR_ROOT, the launchers MICRO_HAR_CLUSTER). Variables already set in the shell
     win. Blank lines and # comments are skipped, `export ` prefixes and surrounding quotes are allowed."""
     if not path.exists():
         return
@@ -45,15 +45,15 @@ def load_env(path: Path = ENV_FILE) -> None:
 
 load_env()
 
-# Host name prefixes of the clusters' login and compute nodes, for when NANO_HAR_CLUSTER is not set.
+# Host name prefixes of the clusters' login and compute nodes, for when MICRO_HAR_CLUSTER is not set.
 HOSTS = {"haic": "haicore", "uc3": "bwuni"}
 
 
 def cluster_name() -> str:
-    name = os.environ.get("NANO_HAR_CLUSTER") or next(
+    name = os.environ.get("MICRO_HAR_CLUSTER") or next(
         (c for prefix, c in HOSTS.items() if socket.gethostname().startswith(prefix)), None)
     if name is None:
-        raise SystemExit("unknown cluster: set NANO_HAR_CLUSTER to one of the profiles in cluster/clusters.yaml")
+        raise SystemExit("unknown cluster: set MICRO_HAR_CLUSTER to one of the profiles in cluster/clusters.yaml")
     return name
 
 
@@ -62,7 +62,7 @@ def cluster_setting(launcher: str, key: str):
     profiles = yaml.safe_load((Path(__file__).parent / "clusters.yaml").read_text())
     name = cluster_name()
     if name not in profiles:
-        raise SystemExit(f"NANO_HAR_CLUSTER={name}: no such profile in cluster/clusters.yaml ({', '.join(profiles)})")
+        raise SystemExit(f"MICRO_HAR_CLUSTER={name}: no such profile in cluster/clusters.yaml ({', '.join(profiles)})")
     return profiles[name][launcher][key]
 
 
@@ -143,7 +143,7 @@ def stage(datasets_dir: str | Path, dataset: str, mode: str, fold_caches: bool) 
     tmp = os.environ.get("TMPDIR")
     if mode == "false" or not tmp or (mode == "auto" and "SLURM_JOB_ID" not in os.environ):
         return src_root
-    src, dst_root = src_root / dataset, Path(tmp) / "nano-har" / "datasets"
+    src, dst_root = src_root / dataset, Path(tmp) / "micro-har" / "datasets"
     skip = {"samples"} if not fold_caches else set()
     # Everything else is copied as it is, with its modification times: whar-datasets fingerprints the extracted
     # files by name, size and mtime, and a different listing would make it extract, parse and window again.

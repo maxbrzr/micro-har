@@ -6,7 +6,7 @@
 
 One task per dataset: for each seed the dataset is loaded once, and each fold is loaded once and trained with every
 model before the next fold, so the models share the loading work. Runs go to
-<paths.runs_dir>/<model>_<dataset>_seed<seed>_window3s, the same folders and files as nano-har-train and
+<paths.runs_dir>/<model>_<dataset>_seed<seed>_window3s, the same folders and files as micro-har-train and
 scripts/run_paper_datasets.py (same order of seeding, loading and training per fold, so the same results), and can be
 copied into runs/ for the paper scripts. Finished runs are skipped, interrupted ones resume at their next fold, so a
 sweep that hit the time limit continues when it is submitted again. A model that fails is reported and the others go
@@ -25,8 +25,8 @@ from omegaconf import DictConfig
 sys.path.insert(0, str(Path(__file__).parent))
 from common import LockedData, stage, use_slurm_cpus, wait_prepared  # noqa: E402
 
-from nano_har.registry import canonical_model  # noqa: E402
-from nano_har.train import (TrainConfig, parse_splits, resolve_device, run_experiment, run_name,  # noqa: E402
+from micro_har.registry import canonical_model  # noqa: E402
+from micro_har.train import (TrainConfig, parse_splits, resolve_device, run_experiment, run_name,  # noqa: E402
                             seed_everything)
 
 

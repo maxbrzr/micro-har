@@ -1,9 +1,9 @@
 """Layout asymmetry and time steps after downsampling for the paper feedback (findings 17)."""
 import csv,json,math,numpy as np,sys
 sys.path.insert(0,'src')
-from nano_har import latency
-from nano_har.benchmark import DATASETS as A
-from nano_har.config import *
+from micro_har import latency
+from micro_har.benchmark import DATASETS as A
+from micro_har.config import *
 cyc={}
 for f in('baselines','full'):
     for r in csv.DictReader(open(f'mcu/results/nrf5340_cmsisnn_{f}.csv')): cyc[r['model'],r['dataset'],r['name']]=int(r['median_cycles'])

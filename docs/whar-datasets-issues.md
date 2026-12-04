@@ -1,7 +1,7 @@
 # Issues to fix upstream in whar-datasets
 
-Problems found while running nano-har that belong in the whar-datasets library, not in this repository. Each entry
-says where the bug is, how to reproduce it, the workaround nano-har uses until it is fixed, and a suggested fix.
+Problems found while running micro-har that belong in the whar-datasets library, not in this repository. Each entry
+says where the bug is, how to reproduce it, the workaround micro-har uses until it is fixed, and a suggested fix.
 Remove the workaround here once a fixed release is installed.
 
 Version checked: whar-datasets 0.1.0 (`.venv/lib/python3.12/site-packages/whar_datasets`).
@@ -21,7 +21,7 @@ The parsing step already ignores these (`_is_sidecar_entry` and `_ignore_sidecar
 - **Where:** `processing/utils/extracting.py`, `find_archives`.
 - **Problem:** it matches files by suffix (`.rar`, `.gz`) as well as by content, so the sidecar `._x.rar` is
   returned as a second archive, and `unrar` fails on it.
-- **Workaround in nano-har:** `src/nano_har/data.py` wraps `extracting_step.find_archives` and drops names starting
+- **Workaround in micro-har:** `src/micro_har/data.py` wraps `extracting_step.find_archives` and drops names starting
   with `._`.
 - **Suggested fix:** skip sidecar entries in `find_archives`, with the same rule as the parsing step:
 
@@ -51,7 +51,7 @@ The parsing step already ignores these (`_is_sidecar_entry` and `_ignore_sidecar
   three nested zips, copied to an exFAT volume, with an extended attribute set on every extracted file. Unpatched,
   `extract` fails after the first nested zip. Patched, it extracts all three (checked 2026-11-27, see
   `docs/findings.md` §14.3).
-- **Workaround in nano-har:** `src/nano_har/data.py` replaces the `os` module that `extracting.py` uses with a
+- **Workaround in micro-har:** `src/micro_har/data.py` replaces the `os` module that `extracting.py` uses with a
   wrapper whose `walk` skips `._` files and `__MACOSX` folders (that `os.walk` is the module's only use of `os`).
 - **Suggested fix:** filter the walk in `extract`, and tolerate files that vanish during it:
 
@@ -78,7 +78,7 @@ The parsing step already ignores these (`_is_sidecar_entry` and `_ignore_sidecar
   doesn't exist at .../chrome-headless-shell`. The cache was complete, and the same seeds then ran serially without
   a download. Likely one process rewrote a step's hash or metadata while another was checking it, so the second saw
   the cache as out of date. Not reproduced in isolation.
-- **Workaround in nano-har:** none in code; run one process per dataset (`--jobs` splits datasets x seeds, so give
+- **Workaround in micro-har:** none in code; run one process per dataset (`--jobs` splits datasets x seeds, so give
   each dataset's seeds to one job, or rerun the failed seeds serially).
 - **Suggested fix:** a lock file per dataset cache around the pipeline's check-and-rebuild steps, and write hashes
   and metadata atomically (temporary file, then rename), so readers never see a half-written state.
@@ -92,6 +92,6 @@ The parsing step already ignores these (`_is_sidecar_entry` and `_ignore_sidecar
   although the file had just been written. An immediate rerun found the download hash up to date and continued from
   the existing extracted files. Most likely a file-system problem rather than a library bug, but the step has no
   guard for it.
-- **Workaround in nano-har:** none; rerun.
+- **Workaround in micro-har:** none; rerun.
 - **Suggested fix:** check `temporary_path.exists()` before the size check and raise a clear "download produced no
   file" error (or retry), so the failure names its cause instead of a bare `stat()` error.

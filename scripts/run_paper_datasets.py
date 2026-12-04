@@ -26,9 +26,9 @@ import sys
 import time
 from pathlib import Path
 
-from nano_har.benchmark import DATASETS, EXTRA_DATASETS, MODELS, SEEDS
-from nano_har.registry import canonical_model
-from nano_har.train import run_name
+from micro_har.benchmark import DATASETS, EXTRA_DATASETS, MODELS, SEEDS
+from micro_har.registry import canonical_model
+from micro_har.train import run_name
 
 
 def remove(path: Path, attempts: int = 5) -> None:
@@ -60,7 +60,7 @@ def size(path: Path) -> str:
 
 
 def train(model: str, dataset: str, seed: int, datasets_dir: Path, runs_dir: Path, extra: list[str]) -> bool:
-    cmd = [sys.executable, "-c", "import sys; from nano_har.cli import main; sys.exit(main())",
+    cmd = [sys.executable, "-c", "import sys; from micro_har.cli import main; sys.exit(main())",
            "--model", model, "--dataset", dataset, "--seed", str(seed),
            "--window-time", f"{WINDOW_TIME:g}", "--datasets-dir", str(datasets_dir), "--output-dir", str(runs_dir), *extra]
     print(f"\n=== {dataset}  {model}  seed {seed}  ({time.strftime('%H:%M')})", flush=True)
@@ -77,7 +77,7 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true", help="only list the runs that are missing")
     ap.add_argument("--models", nargs="+", default=MODELS, help="model specs, e.g. nano-har+view_pool=mixed")
     ap.add_argument("--seeds", nargs="+", type=int, default=SEEDS)
-    ap.add_argument("--train-args", default="", help="extra nano-har-train arguments, e.g. \"--epochs 1\" for a smoke test")
+    ap.add_argument("--train-args", default="", help="extra micro-har-train arguments, e.g. \"--epochs 1\" for a smoke test")
     args = ap.parse_args()
     args.models = [canonical_model(m) for m in args.models]  # same folder names as the training CLI
 

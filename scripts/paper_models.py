@@ -19,8 +19,8 @@ SEEDS = (0, 1, 2)
 
 def complete(model: str) -> list[str]:
     """What is missing for a model: runs, board deployments, PTQ rows (empty when complete)."""
-    from nano_har.benchmark import DATASETS
-    from nano_har.train import run_name
+    from micro_har.benchmark import DATASETS
+    from micro_har.train import run_name
 
     missing = []
     for ds in DATASETS:

@@ -18,8 +18,8 @@ from __future__ import annotations
 import torch
 import torch.nn as nn
 
-from nano_har.layers import FullMix
-from nano_har.model import NanoHAR
+from micro_har.layers import FullMix
+from micro_har.model import NanoHAR
 
 
 def _bn(bn: nn.BatchNorm2d) -> tuple[torch.Tensor, torch.Tensor]:

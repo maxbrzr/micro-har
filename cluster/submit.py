@@ -34,9 +34,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from common import cluster_name, load_env  # noqa: E402  (load_env also ran on import)
 
-from nano_har.benchmark import DATASETS  # noqa: E402
-from nano_har.registry import canonical_model  # noqa: E402
-from nano_har.train import run_name  # noqa: E402
+from micro_har.benchmark import DATASETS  # noqa: E402
+from micro_har.registry import canonical_model  # noqa: E402
+from micro_har.train import run_name  # noqa: E402
 
 TIME_LIMITS_H = [72, 48, 24, 12, 8, 4]
 
@@ -53,7 +53,7 @@ def train_config(overrides: list[str]):
 
 def unfinished(cfg, datasets: list[str]) -> list[str]:
     """Datasets with at least one run (model x seed) that is missing or has unfinished folds."""
-    runs_dir = Path(str(cfg.paths.runs_dir))  # resolves ${oc.env:NANO_HAR_ROOT,.}
+    runs_dir = Path(str(cfg.paths.runs_dir))  # resolves ${oc.env:MICRO_HAR_ROOT,.}
     if not runs_dir.is_absolute():
         runs_dir = HERE.parent / runs_dir  # train.py runs from the repository folder
     models = [canonical_model(str(m)) for m in cfg.models]

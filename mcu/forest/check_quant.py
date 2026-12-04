@@ -16,10 +16,10 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from nano_har.baselines.random_forest import minimal_features, predict_flat, predict_flat_batch
-from nano_har.benchmark import DATASETS
-from nano_har.data import WharData
-from nano_har.metrics import macro_f1
+from micro_har.baselines.random_forest import minimal_features, predict_flat, predict_flat_batch
+from micro_har.benchmark import DATASETS
+from micro_har.data import WharData
+from micro_har.metrics import macro_f1
 
 OUT = Path(__file__).resolve().parents[1] / "results" / "forest_quant_check.csv"
 

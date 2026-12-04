@@ -17,9 +17,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from nano_har.benchmark import DATASETS, EXTRA_DATASETS
-from nano_har.config import NanoHARConfig
-from nano_har.model_king import NanoHARv16Config, widen
+from micro_har.benchmark import DATASETS, EXTRA_DATASETS
+from micro_har.config import NanoHARConfig
+from micro_har.model_king import NanoHARv16Config, widen
 
 OUT = Path(__file__).parent / "bench" / "src" / "ops_gen.h"
 BENCH_DATASETS = ["wisdm", "uci_har", "hugadb", "pamap2"]
@@ -309,11 +309,11 @@ def models() -> list[Op]:
 
 
 def micro_har(ds, model="microhar", fold=True) -> list[Op]:
-    """MicroHAR exactly as the latency model lists it (nano_har.latency.micro_har_ops), so measured and estimated
+    """MicroHAR exactly as the latency model lists it (micro_har.latency.micro_har_ops), so measured and estimated
     latency compare operator by operator. MicroHAR was not used to fit the latency model."""
     from dataclasses import asdict
 
-    from nano_har import latency
+    from micro_har import latency
     return [Op(model, ds.id, **asdict(o)) for o in latency.micro_har_ops(ds.T, ds.C, ds.K, fold=fold)]
 
 
@@ -326,7 +326,7 @@ def baselines() -> list[Op]:
     """Re-measurement of the fully connected grid (firmware fix of findings 8.3), LITEWAY-Light in both layouts and
     CNN-HAR on every paper dataset, all as the latency model lists them. CNN-HAR operators that do not fit the
     96 KB buffers are left out (and are too large for the board's RAM in practice)."""
-    from nano_har import latency
+    from micro_har import latency
     ops = [o for o in grid() if o.kind == "FC"]
     for ds in DATASETS:
         ops += from_latency("lwlight_fold", ds, latency.liteway_ops(ds.T, ds.C, ds.K, fold=True))
@@ -362,7 +362,7 @@ def full() -> list[Op]:
     """MicroHAR with full mixing convolutions (the paper's MicroHAR since findings 14.14; the ReLU after Stem 1 is fused
     and adds no operator) as the latency model lists it, on every paper dataset, plus the separable MicroHAR on three
     datasets as a control for drift against the earlier micro run."""
-    from nano_har import latency
+    from micro_har import latency
     ops: list[Op] = []
     for ds in DATASETS:
         ops += [o for o in from_latency("microhar_full", ds, latency.micro_har_ops(ds.T, ds.C, ds.K, full_mix=True))

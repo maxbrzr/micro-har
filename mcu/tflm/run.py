@@ -1,4 +1,4 @@
-"""Measure nano-har models as full TFLite Micro deployments on the nRF5340, with HARena's TFLM pipeline.
+"""Measure micro-har models as full TFLite Micro deployments on the nRF5340, with HARena's TFLM pipeline.
 
 HARena (harena-benchmarking/MCUBenchmarkTFLITE) quantizes to int8 (AI Edge Quantizer, static, per-channel),
 checks the model on a host build of TFLM, builds the firmware (TFLM + CMSIS-NN, -Os, 128 MHz) and measures
@@ -20,18 +20,18 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-NANO_HAR = HERE.parents[1]
-HARENA = Path(os.environ.get("HARENA", NANO_HAR.parent / "harena-benchmarking")).resolve()
+REPO = HERE.parents[1]
+HARENA = Path(os.environ.get("HARENA", REPO.parent / "harena-benchmarking")).resolve()
 sys.path.insert(0, str(HARENA))
-sys.path.insert(0, str(NANO_HAR / "src"))
-os.environ["PYTHONPATH"] = str(NANO_HAR / "src")  # for the litert subprocesses
+sys.path.insert(0, str(REPO / "src"))
+os.environ["PYTHONPATH"] = str(REPO / "src")  # for the litert subprocesses
 
 import scripts.run_nrf5340_tflite_models as tflm  # noqa: E402
 
-from nano_har.benchmark import DATASETS  # noqa: E402
+from micro_har.benchmark import DATASETS  # noqa: E402
 
 TFLM_DIR = HARENA / "MCUBenchmarkTFLITE"
-CONSTRUCTION = "nano_har.registry.build_model (mcu/tflm/export_case.py)"
+CONSTRUCTION = "micro_har.registry.build_model (mcu/tflm/export_case.py)"
 _run_command = tflm.run_command
 
 
@@ -65,7 +65,7 @@ def main() -> None:
     a = ap.parse_args()
     global BUILD_TYPE
     BUILD_TYPE = a.build_type
-    out = NANO_HAR / "mcu" / "tflm_results" / a.out
+    out = REPO / "mcu" / "tflm_results" / a.out
     toolchain = sorted((Path.home() / "opt").glob("arm-gnu-toolchain-14.3.rel1-*-arm-none-eabi"))[-1]
     args = argparse.Namespace(
         output_dir=out, runs=a.runs, precision="int8", onnx_fallback=False, build_only=a.build_only,

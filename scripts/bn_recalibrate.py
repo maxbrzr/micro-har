@@ -14,10 +14,10 @@ import numpy as np
 import torch
 from torch import nn
 
-from nano_har.data import WharData
-from nano_har.evaluate import paired_bootstrap, two_sided_p
-from nano_har.metrics import macro_f1
-from nano_har.registry import build_model
+from micro_har.data import WharData
+from micro_har.evaluate import paired_bootstrap, two_sided_p
+from micro_har.metrics import macro_f1
+from micro_har.registry import build_model
 
 K = 0  # number of classes, set in main()
 

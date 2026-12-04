@@ -7,10 +7,10 @@ import pytest
 torch = pytest.importorskip("torch")
 from torch.utils.data import DataLoader, TensorDataset  # noqa: E402
 
-from nano_har import count_parameters  # noqa: E402
-from nano_har.cost import cnn_har, liteway, liteway_light, micro_har, nano_har, tinierhar  # noqa: E402
-from nano_har.registry import MODELS, build_model, canonical_model, parse_model_spec  # noqa: E402
-from nano_har.train import TrainConfig, evaluate, parse_splits, run_experiment, train_fold  # noqa: E402
+from micro_har import count_parameters  # noqa: E402
+from micro_har.cost import cnn_har, liteway, liteway_light, micro_har, nano_har, tinierhar  # noqa: E402
+from micro_har.registry import MODELS, build_model, canonical_model, parse_model_spec  # noqa: E402
+from micro_har.train import TrainConfig, evaluate, parse_splits, run_experiment, train_fold  # noqa: E402
 
 COSTS = {"cnn-har": cnn_har, "liteway-light": liteway_light, "nano-har": nano_har, "micro-har": micro_har,
          "liteway": liteway, "tinierhar": tinierhar}
@@ -93,7 +93,7 @@ def test_validation_loss_drives_lr_decay_and_stopping(monkeypatch):
     def scripted(*args, **kwargs):
         return {"loss": next(losses), "f1": 0.5, "accuracy": 0.5}
 
-    monkeypatch.setattr("nano_har.train.evaluate", scripted)
+    monkeypatch.setattr("micro_har.train.evaluate", scripted)
     model = torch.nn.Linear(6, 2)
     ds = TensorDataset(torch.zeros(16, dtype=torch.long), torch.zeros(16, 6))
     loaders = {k: DataLoader(ds, batch_size=16) for k in ("train", "val")}

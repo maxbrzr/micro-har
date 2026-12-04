@@ -3,8 +3,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from nano_har.evaluate import Run, check_comparable, holm, macro_f1, paired_bootstrap, report, two_sided_p
-from nano_har.metrics import per_class_f1
+from micro_har.evaluate import Run, check_comparable, holm, macro_f1, paired_bootstrap, report, two_sided_p
+from micro_har.metrics import per_class_f1
 
 
 def test_pooled_f1_penalizes_false_positives_on_a_class_a_subject_lacks():
@@ -45,7 +45,7 @@ def test_session_val_split_hits_the_fraction_exactly_and_never_overlaps():
     pytest.importorskip("whar_datasets")
     from types import SimpleNamespace
 
-    from nano_har.data import session_val_split
+    from micro_har.data import session_val_split
 
     sessions = pd.DataFrame({"session_id": range(8), "subject_id": 0, "activity_id": [0, 0, 0, 1, 1, 1, 1, 2]})
     rows = [(s, 75 * k, 75 * k + 150) for s, n in enumerate([20, 20, 20, 3, 1, 2, 2, 1]) for k in range(n)]

@@ -4,7 +4,7 @@ For each dataset, seed, and fold, this loads the fold's data as training did (Wh
 CALIBRATION training windows for calibration, and hands the fold's models to mcu/ptq/worker.py in HARena's litert
 environment, which exports, quantizes, and runs them on the test windows. The random forest is quantized here with
 the same recipe (int8 input, integer features requantized to int8, int8 thresholds, uint8 leaves, calibrated on the
-same windows, nano_har.baselines.random_forest.quantize_forest). Writes one JSON per model, dataset, seed, and fold:
+same windows, micro_har.baselines.random_forest.quantize_forest). Writes one JSON per model, dataset, seed, and fold:
 
     mcu/ptq_results/<model>/<dataset>_seed<s>_fold<i>.json
         int8 and float test confusion matrices by subject, agreement, and whether the float predictions here
@@ -31,17 +31,17 @@ from pathlib import Path
 import numpy as np
 import torch
 
-NANO_HAR = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(NANO_HAR / "src"))
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "src"))
 
-from nano_har.baselines.random_forest import (minimal_features, predict_flat_batch, predict_int8,  # noqa: E402
+from micro_har.baselines.random_forest import (minimal_features, predict_flat_batch, predict_int8,  # noqa: E402
                                              quantize_forest)
-from nano_har.benchmark import DATASETS  # noqa: E402
-from nano_har.data import WharData  # noqa: E402
+from micro_har.benchmark import DATASETS  # noqa: E402
+from micro_har.data import WharData  # noqa: E402
 
-OUT = NANO_HAR / "mcu" / "ptq_results"
+OUT = REPO / "mcu" / "ptq_results"
 WORKER = Path(__file__).resolve().parent / "worker.py"
-LITERT = NANO_HAR.parent / "harena-benchmarking" / "MCUBenchmarkTFLITE" / ".venv-litert" / "bin" / "python"
+LITERT = REPO.parent / "harena-benchmarking" / "MCUBenchmarkTFLITE" / ".venv-litert" / "bin" / "python"
 NEURAL = ("micro-har", "liteway-light", "liteway", "tinierhar", "tinyhar", "mlp-har", "cnn-har")
 MODELS = NEURAL + ("random-forest",)
 CALIBRATION = 256  # training windows per fold, drawn at random with a fixed seed
@@ -73,7 +73,7 @@ def fold_data(data: WharData, split, seed: int, index: int, n_cal: int = CALIBRA
 def run_dataset(ds_id: str, seed: int, models: list[str], folds: list[int] | None, datasets_dir: str,
                 litert: Path, out: Path = OUT, n_cal: int = CALIBRATION) -> list[str]:
     ds = next(d for d in DATASETS if d.id == ds_id)
-    runs = {m: NANO_HAR / "runs" / f"{m}_{ds_id}_seed{seed}_window3s" for m in models}
+    runs = {m: REPO / "runs" / f"{m}_{ds_id}_seed{seed}_window3s" for m in models}
     cfg = json.loads((runs[models[0]] / "result.json").read_text())["config"]
     data = WharData(ds_id, datasets_dir, cfg["window_time"], cfg["seed"], cfg["num_folds"], cfg["val_fraction"])
     # Runs trained on another download with other subject ids (MHEALTH, findings 11.15) get the data with their ids.
@@ -143,7 +143,7 @@ def run_folds(ds, ds_id: str, seed: int, models: list[str], folds: list[int] | N
                 (job / "jobs.json").write_text(json.dumps([
                     dict(model=m, checkpoint=str(runs[m] / f"model_split_{index}.pt"), T=ds.T, D=ds.C, K=ds.K)
                     for m in neural]))
-                env = {**os.environ, "PYTHONPATH": str(NANO_HAR / "src")}
+                env = {**os.environ, "PYTHONPATH": str(REPO / "src")}
                 proc = subprocess.run([str(litert), str(WORKER), str(job)], env=env, capture_output=True, text=True)
                 for m in neural:
                     if not (job / f"{m}.npz").exists():

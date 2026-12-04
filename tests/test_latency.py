@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from nano_har import cost, latency
-from nano_har.benchmark import DATASETS, EXTRA_DATASETS
-from nano_har.config import NanoHARConfig
+from micro_har import cost, latency
+from micro_har.benchmark import DATASETS, EXTRA_DATASETS
+from micro_har.config import NanoHARConfig
 
 ROOT = Path(__file__).resolve().parents[1]
 MCU = ROOT / "mcu"

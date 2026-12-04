@@ -4,9 +4,9 @@ import pytest
 torch = pytest.importorskip("torch")
 nn = torch.nn
 
-from nano_har import NanoHAR, NanoHARConfig, count_parameters  # noqa: E402
-from nano_har.cost import BENCHMARK_SHAPES, nano_har  # noqa: E402
-from nano_har.layers import AttentionPool, SensorDropout, SeparableFusion, SensorFusion  # noqa: E402
+from micro_har import NanoHAR, NanoHARConfig, count_parameters  # noqa: E402
+from micro_har.cost import BENCHMARK_SHAPES, nano_har  # noqa: E402
+from micro_har.layers import AttentionPool, SensorDropout, SeparableFusion, SensorFusion  # noqa: E402
 
 # The single-view model that was the default before multi_scale; ablations of that design are tested on it.
 BASE = {"n_mix": 1, "multi_scale": False}
@@ -313,7 +313,7 @@ def test_mix_residual_adds_no_parameters_and_keeps_the_short_view():
 
 
 def test_identity_shortcut_rejects_strided_blocks():
-    from nano_har.layers import DWSep
+    from micro_har.layers import DWSep
     with pytest.raises(ValueError):
         DWSep(8, 8, stride=2, identity=True)
 
