@@ -1,0 +1,370 @@
+{
+ "cnnhar": {
+  "sim": 0.0
+ },
+ "deepconvlstm": {
+  "sim": 0.0
+ },
+ "tinyhar": {
+  "sim": 0.0
+ },
+ "mlphar": {
+  "sim": 0.0
+ },
+ "tinierhar": {
+  "sim": 0.0
+ },
+ "liteway": {
+  "sim": 0.0
+ },
+ "harena": {
+  "sim": 0.0
+ },
+ "mobilenet": {
+  "sim": 0.0
+ },
+ "tflm": {
+  "sim": 0.0
+ },
+ "cmsisnn": {
+  "sim": 0.0
+ },
+ "resnet": {
+  "sim": 0.0
+ },
+ "highway": {
+  "sim": 1.0,
+  "bib": "@article{srivastava2015training,\n  title={Training very deep networks},\n  author={Srivastava, Rupesh K and Greff, Klaus and Schmidhuber, J{\\\"u}rgen},\n  journal={Advances in neural information processing systems},\n  volume={28},\n  year={2015}\n}",
+  "scholar_title": "Training very deep networks"
+ },
+ "batchnorm": {
+  "sim": 0.0
+ },
+ "dropout": {
+  "sim": 0.0
+ },
+ "adamw": {
+  "sim": 0.0
+ },
+ "forman2010apples": {
+  "sim": 1.0,
+  "bib": "@article{forman2010apples,\n  title={Apples-to-apples in cross-validation studies: pitfalls in classifier performance measurement},\n  author={Forman, George and Scholz, Martin},\n  journal={Acm Sigkdd Explorations Newsletter},\n  volume={12},\n  number={1},\n  pages={49--57},\n  year={2010},\n  publisher={ACM, New York, NY, USA}\n}",
+  "scholar_title": "Apples-to-apples in cross-validation studies: pitfalls in classifier performance measurement"
+ },
+ "holm1979": {
+  "sim": 1.0,
+  "bib": "@article{holm1979simple,\n  title={A simple sequentially rejective multiple test procedure},\n  author={Holm, Sture},\n  journal={Scandinavian journal of statistics},\n  pages={65--70},\n  year={1979},\n  publisher={JSTOR}\n}",
+  "scholar_title": "A simple sequentially rejective multiple test procedure"
+ },
+ "reyesortiz2016hapt": {
+  "sim": 1.0,
+  "bib": "@article{reyes2016transition,\n  title={Transition-aware human activity recognition using smartphones},\n  author={Reyes-Ortiz, Jorge-L and Oneto, Luca and Sam{\\`a}, Albert and Parra, Xavier and Anguita, Davide},\n  journal={Neurocomputing},\n  volume={171},\n  pages={754--767},\n  year={2016},\n  publisher={Elsevier}\n}",
+  "scholar_title": "Transition-aware human activity recognition using smartphones"
+ },
+ "micucci2017unimib": {
+  "sim": 1.0,
+  "bib": "@article{micucci2017unimib,\n  title={Unimib shar: A dataset for human activity recognition using acceleration data from smartphones},\n  author={Micucci, Daniela and Mobilio, Marco and Napoletano, Paolo},\n  journal={Applied Sciences},\n  volume={7},\n  number={10},\n  pages={1101},\n  year={2017},\n  publisher={MDPI}\n}",
+  "scholar_title": "Unimib shar: A dataset for human activity recognition using acceleration data from smartphones"
+ },
+ "reiss2012pamap2": {
+  "sim": 1.0,
+  "bib": "@inproceedings{reiss2012introducing,\n  title={Introducing a new benchmarked dataset for activity monitoring},\n  author={Reiss, Attila and Stricker, Didier},\n  booktitle={2012 16th international symposium on wearable computers},\n  pages={108--109},\n  year={2012},\n  organization={IEEE}\n}",
+  "scholar_title": "Introducing a new benchmarked dataset for activity monitoring"
+ },
+ "banos2014mhealthdroid": {
+  "sim": 1.0,
+  "bib": "@inproceedings{banos2014mhealthdroid,\n  title={mHealthDroid: a novel framework for agile development of mobile health applications},\n  author={Banos, Oresti and Garcia, Rafael and Holgado-Terriza, Juan A and Damas, Miguel and Pomares, Hector and Rojas, Ignacio and Saez, Alejandro and Villalonga, Claudia},\n  booktitle={International workshop on ambient assisted living},\n  pages={91--98},\n  year={2014},\n  organization={Springer}\n}",
+  "scholar_title": "mHealthDroid: a novel framework for agile development of mobile health applications"
+ },
+ "casilari2017umafall": {
+  "sim": 1.0,
+  "bib": "@article{casilari2017umafall,\n  title={Umafall: A multisensor dataset for the research on automatic fall detection},\n  author={Casilari, Eduardo and Santoyo-Ram{\\'o}n, Jose A and Cano-Garc{\\'\\i}a, Jose M},\n  journal={Procedia Computer Science},\n  volume={110},\n  pages={32--39},\n  year={2017},\n  publisher={Elsevier}\n}",
+  "scholar_title": "Umafall: A multisensor dataset for the research on automatic fall detection"
+ },
+ "chen2015utdmhad": {
+  "sim": 1.0,
+  "bib": "@inproceedings{chen2015utd,\n  title={UTD-MHAD: A multimodal dataset for human action recognition utilizing a depth camera and a wearable inertial sensor},\n  author={Chen, Chen and Jafari, Roozbeh and Kehtarnavaz, Nasser},\n  booktitle={2015 IEEE International conference on image processing (ICIP)},\n  pages={168--172},\n  year={2015},\n  organization={IEEE}\n}",
+  "scholar_title": "UTD-MHAD: A multimodal dataset for human action recognition utilizing a depth camera and a wearable inertial sensor"
+ },
+ "anguita2013public": {
+  "sim": 1.0,
+  "bib": "@inproceedings{anguita2013public,\n  title={A public domain dataset for human activity recognition using smartphones.},\n  author={Anguita, Davide and Ghio, Alessandro and Oneto, Luca and Parra, Xavier and Reyes-Ortiz, Jorge Luis and others},\n  booktitle={Esann},\n  volume={3},\n  number={1},\n  pages={3--4},\n  year={2013}\n}",
+  "scholar_title": "A public domain dataset for human activity recognition using smartphones."
+ },
+ "bhat2020whar": {
+  "sim": 1.0,
+  "bib": "@article{bhat2020w,\n  title={w-HAR: An activity recognition dataset and framework using low-power wearable devices},\n  author={Bhat, Ganapati and Tran, Nicholas and Shill, Holly and Ogras, Umit Y},\n  journal={Sensors},\n  volume={20},\n  number={18},\n  pages={5356},\n  year={2020},\n  publisher={MDPI}\n}",
+  "scholar_title": "w-HAR: An activity recognition dataset and framework using low-power wearable devices"
+ },
+ "martinez2019upfall": {
+  "sim": 1.0,
+  "bib": "@article{martinez2019up,\n  title={UP-fall detection dataset: A multimodal approach},\n  author={Mart{\\'\\i}nez-Villase{\\~n}or, Lourdes and Ponce, Hiram and Brieva, Jorge and Moya-Albor, Ernesto and N{\\'u}{\\~n}ez-Mart{\\'\\i}nez, Jos{\\'e} and Pe{\\~n}afort-Asturiano, Carlos},\n  journal={Sensors},\n  volume={19},\n  number={9},\n  pages={1988},\n  year={2019},\n  publisher={MDPI}\n}",
+  "scholar_title": "UP-fall detection dataset: A multimodal approach"
+ },
+ "altun2010dsads": {
+  "sim": 1.0,
+  "bib": "@article{altun2010comparative,\n  title={Comparative study on classifying human activities with miniature inertial and magnetic sensors},\n  author={Altun, Kerem and Barshan, Billur and Tun{\\c{c}}el, Orkun},\n  journal={Pattern Recognition},\n  volume={43},\n  number={10},\n  pages={3605--3620},\n  year={2010},\n  publisher={Elsevier}\n}",
+  "scholar_title": "Comparative study on classifying human activities with miniature inertial and magnetic sensors"
+ },
+ "chereshnev2017hugadb": {
+  "sim": 1.0,
+  "bib": "@inproceedings{chereshnev2017hugadb,\n  title={Hugadb: Human gait database for activity recognition from wearable inertial sensor networks},\n  author={Chereshnev, Roman and Kert{\\'e}sz-Farkas, Attila},\n  booktitle={International Conference on Analysis of Images, Social Networks and Texts},\n  pages={131--141},\n  year={2017},\n  organization={Springer}\n}",
+  "scholar_title": "Hugadb: Human gait database for activity recognition from wearable inertial sensor networks"
+ },
+ "zhang2012uschad": {
+  "sim": 1.0,
+  "bib": "@inproceedings{zhang2012usc,\n  title={USC-HAD: A daily activity dataset for ubiquitous activity recognition using wearable sensors},\n  author={Zhang, Mi and Sawchuk, Alexander A},\n  booktitle={Proceedings of the 2012 ACM conference on ubiquitous computing},\n  pages={1036--1043},\n  year={2012}\n}",
+  "scholar_title": "USC-HAD: A daily activity dataset for ubiquitous activity recognition using wearable sensors"
+ },
+ "malekzadeh2019motionsense": {
+  "sim": 1.0,
+  "bib": "@inproceedings{malekzadeh2019mobile,\n  title={Mobile sensor data anonymization},\n  author={Malekzadeh, Mohammad and Clegg, Richard G and Cavallaro, Andrea and Haddadi, Hamed},\n  booktitle={Proceedings of the international conference on internet of things design and implementation},\n  pages={49--58},\n  year={2019}\n}",
+  "scholar_title": "Mobile sensor data anonymization"
+ },
+ "novac2022ucaehar": {
+  "sim": 1.0,
+  "bib": "@article{novac2022uca,\n  title={UCA-EHAR: A dataset for human activity recognition with embedded AI on smart glasses},\n  author={Novac, Pierre-Emmanuel and Pegatoquet, Alain and Miramond, Beno{\\^\\i}t and Caquineau, Christophe},\n  journal={Applied Sciences},\n  volume={12},\n  number={8},\n  pages={3849},\n  year={2022},\n  publisher={MDPI}\n}",
+  "scholar_title": "UCA-EHAR: A dataset for human activity recognition with embedded AI on smart glasses"
+ },
+ "kwapisz2011wisdm": {
+  "sim": 1.0,
+  "bib": "@article{kwapisz2011activity,\n  title={Activity recognition using cell phone accelerometers},\n  author={Kwapisz, Jennifer R and Weiss, Gary M and Moore, Samuel A},\n  journal={ACM SigKDD Explorations Newsletter},\n  volume={12},\n  number={2},\n  pages={74--82},\n  year={2011},\n  publisher={ACM, New York, NY, USA}\n}",
+  "scholar_title": "Activity recognition using cell phone accelerometers"
+ },
+ "moore2008daphnet": {
+  "sim": 1.0,
+  "bib": "@article{moore2008ambulatory,\n  title={Ambulatory monitoring of freezing of gait in Parkinson's disease},\n  author={Moore, Steven T and MacDougall, Hamish G and Ondo, William G},\n  journal={Journal of neuroscience methods},\n  volume={167},\n  number={2},\n  pages={340--348},\n  year={2008},\n  publisher={Elsevier}\n}",
+  "scholar_title": "Ambulatory monitoring of freezing of gait in Parkinson's disease"
+ },
+ "spectra": {
+  "sim": 1.0,
+  "bib": "@inproceedings{gurung2026spectra,\n  title={SPECTRA: An Efficient Spectral-Informed Neural Network for Sensor-Based Activity Recognition},\n  author={Gurung, Deepika and Ray, Lala Shakti Swarup and Liu, Mengxi and Zhou, Bo and Lukowicz, Paul},\n  booktitle={2026 IEEE International Conference on Pervasive Computing and Communications (PerCom)},\n  pages={1--10},\n  year={2026},\n  organization={IEEE}\n}",
+  "scholar_title": "SPECTRA: An Efficient Spectral-Informed Neural Network for Sensor-Based Activity Recognition"
+ },
+ "micronas": {
+  "sim": 1.0,
+  "bib": "@article{king2025micronas,\n  title={MicroNAS for memory and latency constrained hardware aware neural architecture search in time series classification on microcontrollers},\n  author={King, Tobias and Zhou, Yexu and R{\\\"o}ddiger, Tobias and Beigl, Michael},\n  journal={Scientific Reports},\n  volume={15},\n  number={1},\n  pages={7575},\n  year={2025},\n  publisher={Nature Publishing Group UK, London}\n}",
+  "scholar_title": "MicroNAS for memory and latency constrained hardware aware neural architecture search in time series classification on microcontrollers"
+ },
+ "tinytnas": {
+  "sim": 0.9515418502202643,
+  "bib": "@article{saha2408tinytnas,\n  title={TinyTNAS: GPU-free, time-bound, hardware-aware neural architecture search for TinyML time series classification. arXiv 2024},\n  author={Saha, B and Samanta, R and Ghosh, SK and Roy, RB},\n  journal={arXiv preprint arXiv:2408.16535}\n}",
+  "scholar_title": "TinyTNAS: GPU-free, time-bound, hardware-aware neural architecture search for TinyML time series classification. arXiv 2024"
+ },
+ "storm": {
+  "sim": 1.0,
+  "bib": "@article{varaldi2026storm,\n  title={STORM: Hardware-Aware Tiny Transformer Co-Design for Low-Power Inertial Human Activity Recognition},\n  author={Varaldi, Alessandro and Genta, Claudio and Manzone, Alberto and Vacca, Marco},\n  journal={Electronics},\n  volume={15},\n  number={9},\n  pages={1924},\n  year={2026},\n  publisher={MDPI}\n}",
+  "scholar_title": "STORM: Hardware-Aware Tiny Transformer Co-Design for Low-Power Inertial Human Activity Recognition"
+ },
+ "jeaqhar": {
+  "sim": 1.0,
+  "bib": "@article{lamaakal2026joint,\n  title={Joint entropy-aware quantization for energy-efficient TinyML human activity recognition on IoT edge devices},\n  author={Lamaakal, Ismail and Yahyati, Chaymae and Makkaoui, Khalid El and Ouahbi, Ibrahim},\n  journal={Scientific Reports},\n  year={2026},\n  publisher={Nature Publishing Group UK, London}\n}",
+  "scholar_title": "Joint entropy-aware quantization for energy-efficient TinyML human activity recognition on IoT edge devices"
+ },
+ "fieldhar": {
+  "sim": 1.0,
+  "bib": "@inproceedings{liu2023fieldhar,\n  title={Fieldhar: A fully integrated end-to-end rtl framework for human activity recognition with neural networks from heterogeneous sensors},\n  author={Liu, Mengxi and Zhou, Bo and Zhao, Zimin and Hong, Hyeonseok and Kim, Hyun and Suh, Sungho and Rey, Vitor Fortes and Lukowicz, Paul},\n  booktitle={2023 IEEE 34th International Conference on Application-specific Systems, Architectures and Processors (ASAP)},\n  pages={110--118},\n  year={2023},\n  organization={IEEE}\n}",
+  "scholar_title": "Fieldhar: A fully integrated end-to-end rtl framework for human activity recognition with neural networks from heterogeneous sensors"
+ },
+ "mcunet": {
+  "sim": 1.0,
+  "bib": "@article{lin2020mcunet,\n  title={Mcunet: Tiny deep learning on iot devices},\n  author={Lin, Ji and Chen, Wei-Ming and Lin, Yujun and Gan, Chuang and Han, Song and others},\n  journal={Advances in neural information processing systems},\n  volume={33},\n  pages={11711--11722},\n  year={2020}\n}",
+  "scholar_title": "Mcunet: Tiny deep learning on iot devices"
+ },
+ "micronets": {
+  "sim": 1.0,
+  "bib": "@article{banbury2021micronets,\n  title={Micronets: Neural network architectures for deploying tinyml applications on commodity microcontrollers},\n  author={Banbury, Colby and Zhou, Chuteng and Fedorov, Igor and Matas, Ramon and Thakker, Urmish and Gope, Dibakar and Janapa Reddi, Vijay and Mattina, Matthew and Whatmough, Paul},\n  journal={Proceedings of machine learning and systems},\n  volume={3},\n  pages={517--532},\n  year={2021}\n}",
+  "scholar_title": "Micronets: Neural network architectures for deploying tinyml applications on commodity microcontrollers"
+ },
+ "munas": {
+  "sim": 1.0,
+  "bib": "@inproceedings{liberis2021munas,\n  title={$\\mu$nas: Constrained neural architecture search for microcontrollers},\n  author={Liberis, Edgar and Dudziak, {\\L}ukasz and Lane, Nicholas D},\n  booktitle={Proceedings of the 1st Workshop on Machine Learning and Systems},\n  pages={70--79},\n  year={2021}\n}",
+  "scholar_title": "\u03bcnas: Constrained neural architecture search for microcontrollers"
+ },
+ "bulling2014tutorial": {
+  "sim": 1.0,
+  "bib": "@article{bulling2014tutorial,\n  title={A tutorial on human activity recognition using body-worn inertial sensors},\n  author={Bulling, Andreas and Blanke, Ulf and Schiele, Bernt},\n  journal={ACM Computing Surveys (CSUR)},\n  volume={46},\n  number={3},\n  pages={1--33},\n  year={2014},\n  publisher={ACM, New York, NY, USA}\n}",
+  "scholar_title": "A tutorial on human activity recognition using body-worn inertial sensors"
+ },
+ "openearable2": {
+  "sim": 1.0,
+  "bib": "@article{roddiger2025openearable,\n  title={Openearable 2.0: Open-source earphone platform for physiological ear sensing},\n  author={R{\\\"o}ddiger, Tobias and K{\\\"u}ttner, Michael and Lepold, Philipp and King, Tobias and Moschina, Dennis and Bagge, Oliver and Paradiso, Joseph A and Clarke, Christopher and Beigl, Michael},\n  journal={Proceedings of the ACM on Interactive, Mobile, Wearable and Ubiquitous Technologies},\n  volume={9},\n  number={1},\n  pages={1--33},\n  year={2025},\n  publisher={ACM, New York, NY, USA}\n}",
+  "scholar_title": "Openearable 2.0: Open-source earphone platform for physiological ear sensing"
+ },
+ "executorch": {
+  "sim": 1.0,
+  "bib": "@article{nachin2026executorch,\n  title={ExecuTorch-A Unified PyTorch Solution to Run ML Models On-Device},\n  author={Nachin, Mergen and Desai, Digant and Jia, Stephen and Lai, Chen and Liu, Mengwei and Szwejbka, Jacob and Alvarez, Raziel and Ascani, RJ and Bort, Dave and Candales, Manuel and others},\n  journal={Proceedings of Machine Learning and Systems},\n  volume={8},\n  pages={569--609},\n  year={2026}\n}",
+  "scholar_title": "ExecuTorch-A Unified PyTorch Solution to Run ML Models On-Device"
+ },
+ "burzer2025whar": {
+  "sim": 1.0,
+  "bib": "@inproceedings{burzer2025whar,\n  title={WHAR datasets: an open source library for wearable human activity recognition},\n  author={Burzer, Maximilian and King, Tobias and Riedel, Till and Beigl, Michael and R{\\\"o}ddiger, Tobias},\n  booktitle={Companion of the 2025 ACM International Joint Conference on Pervasive and Ubiquitous Computing},\n  pages={1315--1322},\n  year={2025}\n}",
+  "scholar_title": "WHAR datasets: an open source library for wearable human activity recognition"
+ },
+ "stisen2015hhar": {
+  "sim": 0.9953488372093023,
+  "bib": "@inproceedings{stisen2015smart,\n  title={Smart devices are different: Assessing and mitigatingmobile sensing heterogeneities for activity recognition},\n  author={Stisen, Allan and Blunck, Henrik and Bhattacharya, Sourav and Prentow, Thor Siiger and Kj{\\ae}rgaard, Mikkel Baun and Dey, Anind and Sonne, Tobias and Jensen, Mads M{\\o}ller},\n  booktitle={Proceedings of the 13th ACM conference on embedded networked sensor systems},\n  pages={127--140},\n  year={2015}\n}",
+  "scholar_title": "Smart devices are different: Assessing and mitigatingmobile sensing heterogeneities for activity recognition"
+ },
+ "shoaib2014sad": {
+  "sim": 1.0,
+  "bib": "@article{shoaib2014fusion,\n  title={Fusion of smartphone motion sensors for physical activity recognition},\n  author={Shoaib, Muhammad and Bosch, Stephan and Incel, Ozlem Durmaz and Scholten, Hans and Havinga, Paul JM},\n  journal={Sensors},\n  volume={14},\n  number={6},\n  pages={10146--10176},\n  year={2014},\n  publisher={Multidisciplinary Digital Publishing Institute}\n}",
+  "scholar_title": "Fusion of smartphone motion sensors for physical activity recognition"
+ },
+ "bock2024wear": {
+  "sim": 1.0,
+  "bib": "@article{bock2024wear,\n  title={Wear: An outdoor sports dataset for wearable and egocentric activity recognition},\n  author={Bock, Marius and Kuehne, Hilde and Van Laerhoven, Kristof and Moeller, Michael},\n  journal={Proceedings of the ACM on Interactive, Mobile, Wearable and Ubiquitous Technologies},\n  volume={8},\n  number={4},\n  pages={1--21},\n  year={2024},\n  publisher={ACM, New York, NY, USA}\n}",
+  "scholar_title": "Wear: An outdoor sports dataset for wearable and egocentric activity recognition"
+ },
+ "bian2026foundation": {
+  "sim": 1.0,
+  "bib": "@article{bian2026foundation,\n  title={Foundation Models Defining A New Era In Sensor-based Human Activity Recognition: A Survey And Outlook},\n  author={Bian, Sizhen and Liu, Mengxi and Ray, Lala Shakti Swarup and Zhou, Bo and Guo, Bin and Yu, Zhiwen and Pl{\\\"o}tz, Thomas and Lukowicz, Paul and Yuan, Siyu and Rey, Vitor Fortes},\n  journal={Proceedings of the ACM on Interactive, Mobile, Wearable and Ubiquitous Technologies},\n  volume={10},\n  number={2},\n  pages={1--38},\n  year={2026},\n  publisher={ACM, New York, NY, USA}\n}",
+  "scholar_title": "Foundation Models Defining A New Era In Sensor-based Human Activity Recognition: A Survey And Outlook"
+ },
+ "bayahar": {
+  "sim": 1.0,
+  "bib": "@inproceedings{burzer2026bayahar,\n  title={BayaHAR: Lightweight Bayesian Few-Shot User Adaptation for On-Device Personalized Human Activity Recognition},\n  author={Burzer, Maximilian and Riedel, Till and Beigl, Michael and R{\\\"o}ddiger, Tobias},\n  booktitle={Proceedings of the 2026 ACM International Symposium on Wearable Computers},\n  pages={15--21},\n  year={2026}\n}",
+  "scholar_title": "BayaHAR: Lightweight Bayesian Few-Shot User Adaptation for On-Device Personalized Human Activity Recognition"
+ },
+ "daghero2024": {
+  "sim": 1.0,
+  "bib": "@inproceedings{daghero2024accelerating,\n  title={Accelerating depthwise separable convolutions on ultra-low-power devices},\n  author={Daghero, Francesco and Burrello, Alessio and Poncino, Massimo and Macii, Enrico and Jahier Pagliari, Daniele},\n  booktitle={International Conference on Embedded Computer Systems: Architectures, Modeling, and Simulation},\n  pages={46--58},\n  year={2024},\n  organization={Springer}\n}",
+  "scholar_title": "Accelerating depthwise separable convolutions on ultra-low-power devices"
+ },
+ "shufflenetv2": {
+  "sim": 1.0,
+  "bib": "@inproceedings{ma2018shufflenet,\n  title={Shufflenet v2: Practical guidelines for efficient cnn architecture design},\n  author={Ma, Ningning and Zhang, Xiangyu and Zheng, Hai-Tao and Sun, Jian},\n  booktitle={European conference on computer vision},\n  pages={122--138},\n  year={2018},\n  organization={Springer}\n}",
+  "scholar_title": "Shufflenet v2: Practical guidelines for efficient cnn architecture design"
+ },
+ "oftta": {
+  "sim": 1.0,
+  "bib": "@article{wang2024optimization,\n  title={Optimization-free test-time adaptation for cross-person activity recognition},\n  author={Wang, Shuoyuan and Wang, Jindong and Xi, Huajun and Zhang, Bob and Zhang, Lei and Wei, Hongxin},\n  journal={Proceedings of the ACM on Interactive, Mobile, Wearable and Ubiquitous Technologies},\n  volume={7},\n  number={4},\n  pages={1--27},\n  year={2024},\n  publisher={ACM, New York, NY, USA}\n}",
+  "scholar_title": "Optimization-free test-time adaptation for cross-person activity recognition"
+ },
+ "kawsar2026calibration": {
+  "sim": 1.0,
+  "bib": "@article{kawsar2026calibration,\n  title={Calibration: The unseen constraint on pervasive inference},\n  author={Kawsar, Fahim},\n  journal={IEEE Pervasive Computing},\n  volume={25},\n  number={02},\n  pages={5--11},\n  year={2026},\n  publisher={IEEE Computer Society}\n}",
+  "scholar_title": "Calibration: The unseen constraint on pervasive inference"
+ },
+ "chen2021deep": {
+  "sim": 1.0,
+  "bib": "@article{chen2021deep,\n  title={Deep learning for sensor-based human activity recognition: Overview, challenges, and opportunities},\n  author={Chen, Kaixuan and Zhang, Dalin and Yao, Lina and Guo, Bin and Yu, Zhiwen and Liu, Yunhao},\n  journal={ACM Computing Surveys (CSUR)},\n  volume={54},\n  number={4},\n  pages={1--40},\n  year={2021},\n  publisher={ACM, New York, NY, USA}\n}",
+  "scholar_title": "Deep learning for sensor-based human activity recognition: Overview, challenges, and opportunities"
+ },
+ "wang2019deep": {
+  "sim": 1.0,
+  "bib": "@article{wang2019deep,\n  title={Deep learning for sensor-based activity recognition: A survey},\n  author={Wang, Jindong and Chen, Yiqiang and Hao, Shuji and Peng, Xiaohui and Hu, Lisha},\n  journal={Pattern recognition letters},\n  volume={119},\n  pages={3--11},\n  year={2019},\n  publisher={Elsevier}\n}",
+  "scholar_title": "Deep learning for sensor-based activity recognition: A survey"
+ },
+ "lara2012survey": {
+  "sim": 1.0,
+  "bib": "@article{lara2012survey,\n  title={A survey on human activity recognition using wearable sensors},\n  author={Lara, Oscar D and Labrador, Miguel A},\n  journal={IEEE communications surveys \\& tutorials},\n  volume={15},\n  number={3},\n  pages={1192--1209},\n  year={2012},\n  publisher={IEEE}\n}",
+  "scholar_title": "A survey on human activity recognition using wearable sensors"
+ },
+ "trotta2023optimizing": {
+  "sim": 1.0,
+  "bib": "@inproceedings{trotta2023optimizing,\n  title={Optimizing IoT-based human activity recognition on extreme edge devices},\n  author={Trotta, Angelo and Montori, Federico and Vallasciani, Giacomo and Bononi, Luciano and Di Felice, Marco},\n  booktitle={2023 IEEE International Conference on Smart Computing (SMARTCOMP)},\n  pages={41--48},\n  year={2023},\n  organization={IEEE}\n}",
+  "scholar_title": "Optimizing IoT-based human activity recognition on extreme edge devices"
+ },
+ "jacob2018quantization": {
+  "sim": 1.0,
+  "bib": "@inproceedings{jacob2018quantization,\n  title={Quantization and training of neural networks for efficient integer-arithmetic-only inference},\n  author={Jacob, Benoit and Kligys, Skirmantas and Chen, Bo and Zhu, Menglong and Tang, Matthew and Howard, Andrew and Adam, Hartwig and Kalenichenko, Dmitry},\n  booktitle={2018 IEEE/CVF conference on computer vision and pattern recognition},\n  pages={2704--2713},\n  year={2018},\n  organization={IEEE}\n}",
+  "scholar_title": "Quantization and training of neural networks for efficient integer-arithmetic-only inference"
+ },
+ "paszke2019pytorch": {
+  "sim": 1.0,
+  "bib": "@article{paszke2019pytorch,\n  title={Pytorch: An imperative style, high-performance deep learning library},\n  author={Paszke, Adam and Gross, Sam and Massa, Francisco and Lerer, Adam and Bradbury, James and Chanan, Gregory and Killeen, Trevor and Lin, Zeming and Gimelshein, Natalia and Antiga, Luca and others},\n  journal={Advances in neural information processing systems},\n  volume={32},\n  year={2019}\n}",
+  "scholar_title": "Pytorch: An imperative style, high-performance deep learning library"
+ },
+ "abadi2016tensorflow": {
+  "sim": 1.0,
+  "bib": "@inproceedings{abadi2016tensorflow,\n  title={$\\{$TensorFlow$\\}$: a system for $\\{$Large-Scale$\\}$ machine learning},\n  author={Abadi, Mart{\\'\\i}n and Barham, Paul and Chen, Jianmin and Chen, Zhifeng and Davis, Andy and Dean, Jeffrey and Devin, Matthieu and Ghemawat, Sanjay and Irving, Geoffrey and Isard, Michael and others},\n  booktitle={12th USENIX symposium on operating systems design and implementation (OSDI 16)},\n  pages={265--283},\n  year={2016}\n}",
+  "scholar_title": "{TensorFlow}: a system for {Large-Scale} machine learning"
+ },
+ "tan2019mnasnet": {
+  "sim": 1.0,
+  "bib": "@inproceedings{tan2019mnasnet,\n  title={Mnasnet: Platform-aware neural architecture search for mobile},\n  author={Tan, Mingxing and Chen, Bo and Pang, Ruoming and Vasudevan, Vijay and Sandler, Mark and Howard, Andrew and Le, Quoc V},\n  booktitle={2019 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},\n  pages={2815--2823},\n  year={2019},\n  organization={IEEE}\n}",
+  "scholar_title": "Mnasnet: Platform-aware neural architecture search for mobile"
+ },
+ "banos2014window": {
+  "sim": 1.0,
+  "bib": "@article{banos2014window,\n  title={Window size impact in human activity recognition},\n  author={Banos, Oresti and Galvez, Juan-Manuel and Damas, Miguel and Pomares, Hector and Rojas, Ignacio},\n  journal={Sensors},\n  volume={14},\n  number={4},\n  pages={6474--6499},\n  year={2014},\n  publisher={MDPI}\n}",
+  "scholar_title": "Window size impact in human activity recognition"
+ },
+ "fida2015window": {
+  "sim": 1.0,
+  "bib": "@article{fida2015varying,\n  title={Varying behavior of different window sizes on the classification of static and dynamic physical activities from a single accelerometer},\n  author={Fida, Benish and Bernabucci, Ivan and Bibbo, Daniele and Conforto, Silvia and Schmid, Maurizio},\n  journal={Medical engineering \\& physics},\n  volume={37},\n  number={7},\n  pages={705--711},\n  year={2015},\n  publisher={IOP Publishing}\n}",
+  "scholar_title": "Varying behavior of different window sizes on the classification of static and dynamic physical activities from a single accelerometer"
+ },
+ "tang2023multiscale": {
+  "sim": 1.0,
+  "bib": "@article{tang2022multiscale,\n  title={Multiscale deep feature learning for human activity recognition using wearable sensors},\n  author={Tang, Yin and Zhang, Lei and Min, Fuhong and He, Jun},\n  journal={IEEE Transactions on Industrial Electronics},\n  volume={70},\n  number={2},\n  pages={2106--2116},\n  year={2022},\n  publisher={IEEE}\n}",
+  "scholar_title": "Multiscale deep feature learning for human activity recognition using wearable sensors"
+ },
+ "rajasekaran2022mstcn": {
+  "sim": 1.0,
+  "bib": "@article{sekaran2022mstcn,\n  title={MSTCN: A multiscale temporal convolutional network for user independent human activity recognition},\n  author={Sekaran, Sarmela Raja and Pang, Ying Han and Ling, Goh Fan and Yin, Ooi Shih},\n  journal={F1000Research},\n  volume={10},\n  pages={1261},\n  year={2022}\n}",
+  "scholar_title": "MSTCN: A multiscale temporal convolutional network for user independent human activity recognition"
+ },
+ "zhang2021nnmeter": {
+  "sim": 1.0,
+  "bib": "@inproceedings{zhang2021nn,\n  title={Nn-meter: Towards accurate latency prediction of deep-learning model inference on diverse edge devices},\n  author={Zhang, Li Lyna and Han, Shihao and Wei, Jianyu and Zheng, Ningxin and Cao, Ting and Yang, Yuqing and Liu, Yunxin},\n  booktitle={Proceedings of the 19th Annual International Conference on Mobile Systems, Applications, and Services},\n  pages={81--93},\n  year={2021}\n}",
+  "scholar_title": "Nn-meter: Towards accurate latency prediction of deep-learning model inference on diverse edge devices"
+ },
+ "banbury2020tinyml": {
+  "sim": 1.0,
+  "bib": "@article{banbury2020benchmarking,\n  title={Benchmarking tinyml systems: Challenges and direction},\n  author={Banbury, Colby R and Reddi, Vijay Janapa and Lam, Max and Fu, William and Fazel, Amin and Holleman, Jeremy and Huang, Xinyuan and Hurtado, Robert and Kanter, David and Lokhmotov, Anton and others},\n  journal={arXiv preprint arXiv:2003.04821},\n  year={2020}\n}",
+  "scholar_title": "Benchmarking tinyml systems: Challenges and direction"
+ },
+ "instmeter": {
+  "sim": 1.0,
+  "bib": "@inproceedings{liu2026instmeter,\n  title={InstMeter: An Instruction-Level Method to Predict Energy and Latency of DL Model Inference on MCUs},\n  author={Liu, Hao and Wang, Qing and Zamalloa, Marco Z{\\'u}{\\~n}iga},\n  booktitle={Proceedings of the 32nd Annual International Conference on Mobile Computing and Networking},\n  pages={1--15},\n  year={2026}\n}",
+  "scholar_title": "InstMeter: An Instruction-Level Method to Predict Energy and Latency of DL Model Inference on MCUs"
+ },
+ "lupe": {
+  "sim": 1.0,
+  "bib": "@inproceedings{xiang2025lupe,\n  title={Lupe: Integrating the top-down approach with DNN execution on ultra-low-power devices},\n  author={Xiang, Mingyuan and Gholami, Pouya Mahdi and Hoffmann, Henry},\n  booktitle={Proceedings of the 23rd ACM Conference on Embedded Networked Sensor Systems},\n  pages={357--370},\n  year={2025}\n}",
+  "scholar_title": "Lupe: Integrating the top-down approach with DNN execution on ultra-low-power devices"
+ },
+ "soro2019": {
+  "sim": 1.0,
+  "bib": "@article{soro2019recognition,\n  title={Recognition and repetition counting for complex physical exercises with deep learning},\n  author={Soro, Andrea and Brunner, Gino and Tanner, Simon and Wattenhofer, Roger},\n  journal={sensors},\n  volume={19},\n  number={3},\n  pages={714},\n  year={2019},\n  publisher={MDPI}\n}",
+  "scholar_title": "Recognition and repetition counting for complex physical exercises with deep learning"
+ },
+ "demsar2006": {
+  "sim": 0.0
+ },
+ "microbiconvlstm": {
+  "sim": 1.0,
+  "bib": "@article{mandal2026microbi,\n  title={MicroBi-ConvLSTM: An Ultra-Lightweight Efficient Model for Human Activity Recognition on Resource Constrained Devices},\n  author={Mandal, Mridankan},\n  journal={arXiv preprint arXiv:2602.06523},\n  year={2026}\n}",
+  "scholar_title": "MicroBi-ConvLSTM: An Ultra-Lightweight Efficient Model for Human Activity Recognition on Resource Constrained Devices"
+ },
+ "hppinet": {
+  "sim": 1.0,
+  "bib": "@article{li2026real,\n  title={Real-time human activity recognition on edge microcontrollers: dynamic hierarchical inference with multi-spectral sensor fusion},\n  author={Li, Boyu and Zuo, Kuangji and Li, Lincong and Wu, Yonghui},\n  journal={arXiv preprint arXiv:2602.00152},\n  year={2026}\n}",
+  "scholar_title": "Real-time human activity recognition on edge microcontrollers: dynamic hierarchical inference with multi-spectral sensor fusion"
+ },
+ "prism": {
+  "sim": 1.0,
+  "bib": "@article{zucchi2026prism,\n  title={Prism: Lightweight multivariate time-series classification through symmetric multi-resolution convolutional layers},\n  author={Zucchi, Federico and Lampert, Thomas},\n  journal={Neurocomputing},\n  pages={133513},\n  year={2026},\n  publisher={Elsevier}\n}",
+  "scholar_title": "Prism: Lightweight multivariate time-series classification through symmetric multi-resolution convolutional layers"
+ },
+ "tsfresh": {
+  "sim": 0.0
+ },
+ "breiman2001rf": {
+  "sim": 1.0,
+  "bib": "@article{breiman2001random,\n  title={Random forests},\n  author={Breiman, Leo},\n  journal={Machine learning},\n  volume={45},\n  number={1},\n  pages={5--32},\n  year={2001},\n  publisher={Springer}\n}",
+  "scholar_title": "Random forests"
+ },
+ "scikitlearn": {
+  "sim": 1.0,
+  "bib": "@article{pedregosa2011scikit,\n  title={Scikit-learn: Machine learning in Python},\n  author={Pedregosa, Fabian and Varoquaux, Ga{\\\"e}l and Gramfort, Alexandre and Michel, Vincent and Thirion, Bertrand and Grisel, Olivier and Blondel, Mathieu and Prettenhofer, Peter and Weiss, Ron and Dubourg, Vincent and others},\n  journal={the Journal of machine Learning research},\n  volume={12},\n  pages={2825--2830},\n  year={2011},\n  publisher={JMLR. org}\n}",
+  "scholar_title": "Scikit-learn: Machine learning in Python"
+ },
+ "lawson1974nnls": {
+  "sim": 1.0,
+  "bib": "@book{lawson1995solving,\n  title={Solving least squares problems},\n  author={Lawson, Charles L and Hanson, Richard J},\n  year={1995},\n  publisher={SIAM}\n}",
+  "scholar_title": "Solving least squares problems"
+ }
+}

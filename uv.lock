@@ -1010,6 +1010,7 @@ name = "micro-har"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "playwright" },
     { name = "scikit-learn" },
     { name = "torch" },
     { name = "tqdm" },
@@ -1030,6 +1031,7 @@ plots = [
 
 [package.metadata]
 requires-dist = [
+    { name = "playwright", specifier = ">=1.64.1" },
     { name = "scikit-learn", specifier = ">=1.5" },
     { name = "torch", specifier = ">=2.2" },
     { name = "tqdm", specifier = ">=4.67" },
