@@ -1,85 +1,56 @@
-# NanoHAR
+# MicroHAR
 
-NanoHAR is a sensor-based human activity recognition (HAR) model for microcontrollers. It aims to be
-**smaller than LITEWAY-Light** and **more accurate than it**. It gets there by spending a tiny
-budget the way CNN-HAR, the most accurate model in the HARena benchmark, spends a large one.
+MicroHAR is a convolutional model for sensor-based human activity recognition (HAR) on microcontrollers. It was
+designed with a cost model of the int8 CMSIS-NN kernels on the Arm Cortex-M33 of an nRF5340, not with MAC counts:
+the cost per MAC depends on the kernel and the layer shape, and much of the time goes to operators with few MACs.
+MicroHAR therefore uses only operators with optimized kernels and views each window at two time scales, a short view
+for brief events (transitions, falls) and a long view for sustained motion.
 
-> **Status:** on HAPT and UniMiB-SHAR (3 seeds each), NanoHAR beats LITEWAY-Light by 2.7 and 1.9 points of pooled
-> macro-F1 with about half its MACs. PAMAP2, MHEALTH and UMAFall have only been run with the earlier single-view
-> design (`nano-har+multi_scale=false,n_mix=1`). Latency and int8 accuracy have not been measured on an MCU.
+This repository holds the model, the training and evaluation pipeline, the baselines, the kernel cost model and
+the MCU deployment and measurement code behind the MobiSys 2027 submission.
 
-## Motivation
+## Results
 
-HARena (2026) evaluates 16 HAR architectures on 29 datasets:
+16 datasets, 3 s windows, subject-independent folds, 3 seeds. Latency, RAM and flash are measured on the nRF5340
+(int8, TFLite Micro + CMSIS-NN, 128 MHz) and given as geometric means over the datasets.
 
-| | Mean test macro-F1 (3 s windows) | MCU latency vs LITEWAY-Light | Fits on MCU |
-|---|---|---|---|
-| CNN-HAR (2015) | 74.4 (best mean rank) | 25.9x | 17/29 |
-| LITEWAY-Light (2026) | 72.5 | 1x | 29/29 |
+| | Mean macro-F1 | vs MicroHAR |
+|---|---|---|
+| **MicroHAR** | **80.6** | |
+| TinierHAR (most accurate baseline) | 80.3 | 6.3x the latency, 12x the peak RAM |
+| LITEWAY-Light (fastest baseline) | 79.0 | 2.65x the latency |
 
-Breaking LITEWAY-Light down by component (`micro_har.cost`) shows where its budget goes:
+The kernel cost model predicts the kernel latency of unseen models with a median error of 4.5 %, against 46 % for
+MACs. Details, per-dataset numbers and every decision are logged in [docs/findings.md](docs/findings.md).
 
-- **52-71% of parameters and ~45% of MACs:** the 1x1 sensor-fusion projection (8·D → 16). It runs at
-  every time step and is applied twice.
-- **~28% of MACs:** four depthwise-only blocks that never mix feature maps.
+## Models
 
-CNN-HAR does the opposite. It mixes feature maps in every layer (50 → 40 → 20 maps) and fuses all sensors
-**once**, at every time step, before a global max over time.
+| `--model` | What it is |
+|---|---|
+| `micro-har+full_mix=true,stem1_linear=false` | **MicroHAR** as in the paper: full k x 1 convolutions in the mixing blocks, ReLU after Stem 1 |
+| `micro-har+stem1_linear=false` | MicroHAR-Fast: depthwise-separable mixing blocks |
+| `micro-har` | The `MicroHAR` class defaults (separable, linear Stem 1), the base for both specs above |
+| `nano-har` | NanoHAR, the predecessor MicroHAR is built on (stem shortcuts, square-root fusion rule) |
+| `cnn-har`, `liteway-light`, `liteway`, `tinierhar`, `tinyhar`, `mlp-har`, `random-forest` | Baselines as released |
 
-NanoHAR keeps that layout and makes each layer cheap: strided depthwise-separable convs replace full convs
-and pooling, and a factorized fusion layer replaces the full one.
+`scripts/paper_models.py` holds the two paper specs. MicroHAR differs from NanoHAR in two ways, both from the
+on-device measurements: no stem shortcuts (about 40 % of NanoHAR's latency), and the fusion width r is 2 below
+4 channels and 4 otherwise, because CMSIS-NN runs depthwise convolutions with multiplier 4 on its fast path.
 
-## Architecture
+```
+input            (B, 1, T, D)       window as a one-map image: time x sensor axes
+stem 1           (B, 4, T/2, D)     ordinary k5 conv, stride 2, ReLU
+stem 2           (B, 8, T/4, D)     k5, stride 2, ReLU
+mixing blocks    (B, 8, T', D)      one per further stride, then two more without stride
+                                      short view after the strided ones, long view after the last
+sensor fusion    (B, 8*r, T', 1)    per view, shared weights: r combinations of the sensor axes per map
+global max       (B, 2*8*r)         over time, both views side by side
+classifier       (B, n_classes)
+```
 
-Shapes and costs for one 3 s window at 50 Hz (T = 150) with D = 9 channels and C = 12 classes:
-
-| # | Block | Output (maps × time × sensors) | Params | MACs | Job |
-|---|---|---|---|---|---|
-| 1 | Stem 1: ordinary k5 conv, stride 2, residual | 4 × 75 × 9 | 24 | 16.2k | First 4 filters on the raw signal |
-| 2 | Stem 2: depthwise-separable k5, stride 2, residual | 8 × 38 × 9 | 84 | 28.7k | Halves time, combines into 8 maps |
-| 3 | Mixing block: depthwise-separable k5, stride 2 | 8 × 19 × 9 | 104 | 17.8k | Short patterns (29 samples); **short view** |
-| 4 | Extra mixing block, no stride | 8 × 19 × 9 | 104 | 17.8k | Extends the view to 61 samples |
-| 5 | Extra mixing block, no stride | 8 × 19 × 9 | 104 | 17.8k | Extends the view to 93 samples; **long view** |
-| 6 | Sensor fusion at every time step, 4 combinations per map, shared by both views | 2 × (32 × 19) | 288 | 10.9k | Combines sensors; one BatchNorm per view |
-| 7 | Global max over time, per view | 2 × 32 | 0 | 0 | Peaks of brief and of sustained patterns |
-| 8 | Classifier on both views | 12 | 780 | 0.8k | |
-| | **Total** | | **1,488** | **110.0k** | |
-
-The short view keeps brief events, such as postural transitions, and the long view keeps sustained motion, such as a
-walking cycle. Pooling both side by side gave the best results on HAPT and UniMiB-SHAR (3 seeds each). Shorter
-contexts lost on UniMiB-SHAR, and the long view alone lost HAPT's transition classes.
-
-The model adapts to its input. A longer window adds one strided block, so the views keep pace with the sampling
-rate. More channels add fused features, about 11 times the square root of the channel count, and the number of
-virtual sensors follows from that and the width. Over the shapes in the tests (2-160 channels, 30-1000 time steps) it
-stays below LITEWAY-Light in MACs everywhere, and in parameters up to 19 classes; at 33 classes the doubled classifier
-puts parameters 1-5% above it. These rules are design choices fitted on a handful of datasets.
-
-The only activation is ReLU, which has an int8 kernel in TFLite Micro / CMSIS-NN. In HARena,
-LITEWAY-Light's LeakyReLU and ELU stay in float32 after quantization, which raises its MCU RAM above the
-larger LITEWAY.
-
-[docs/architecture.md](docs/architecture.md) explains every block in detail.
-
-## Estimated cost vs. the references
-
-Output of `micro-har-cost`. BN and elementwise ops are excluded for all models. These are estimates of
-work, not measured latency.
-
-| Input | Model | Params | MACs | vs LITEWAY-Light |
-|---|---|---|---|---|
-| 6 ch, 3 s @ 50 Hz | CNN-HAR | 63.6k | 6.24M | 41x / 47x |
-| | LITEWAY-Light | 1,533 | 132k | 1x / 1x |
-| | **NanoHAR** | **858** | **71k** | **0.56x / 0.54x** |
-| 9 ch, 3 s @ 50 Hz | CNN-HAR | 90.0k | 9.35M | 40x / 48x |
-| | LITEWAY-Light | 2,235 | 196k | 1x / 1x |
-| | **NanoHAR** | **1,488** | **110k** | **0.67x / 0.56x** |
-| 45 ch, 3 s @ 25 Hz | CNN-HAR | 381k | 19.92M | 45x / 41x |
-| | LITEWAY-Light | 8,514 | 486k | 1x / 1x |
-| | **NanoHAR** | **6,415** | **321k** | **0.75x / 0.66x** |
-| 77 ch, 3 s @ 30 Hz | CNN-HAR | 636k | 43.74M | 46x / 44x |
-| | LITEWAY-Light | 13,857 | 1.00M | 1x / 1x |
-| | **NanoHAR** | **11,286** | **701k** | **0.81x / 0.70x** |
+Every block maps to one CMSIS-NN operator with BN folded and ReLU fused. The deployed model uses a folded memory
+layout; see [docs/architecture-next.md](docs/architecture-next.md) and [docs/architecture.md](docs/architecture.md)
+(NanoHAR).
 
 ## Usage
 
@@ -91,13 +62,11 @@ uv run micro-har-cost        # cost table; e.g. micro-har-cost -T 120 -D 18 -C 1
 
 ```python
 import torch
-from micro_har import NanoHAR, NanoHARConfig, count_parameters
+from micro_har import MicroHAR, count_parameters
 
-model = NanoHAR(n_channels=9, n_classes=12, n_timesteps=150)        # input (B, T, D) or (B, 1, T, D)
-logits = model(torch.randn(32, 150, 9))           # (32, 12)
-print(count_parameters(model))                    # 1488 (BN excluded; it folds at export)
-
-variant = NanoHAR(9, 12, 150, NanoHARConfig(width=12), n_mix=2)   # config + keyword overrides
+model = MicroHAR(n_channels=9, n_classes=12, n_timesteps=150, full_mix=True, stem1_linear=False)
+logits = model(torch.randn(32, 150, 9))           # input (B, T, D) or (B, 1, T, D) -> (32, 12)
+print(count_parameters(model))                    # 2100 (BN excluded; it folds at export)
 ```
 
 Channels must be z-scored with training-set statistics, since all sensors share the encoder filters.
@@ -114,27 +83,27 @@ every 5 epochs without a 0.1% improvement in validation loss, training stops aft
 lowest validation loss are restored.
 
 ```bash
-uv run micro-har-train --model nano-har
+uv run micro-har-train --model micro-har+full_mix=true,stem1_linear=false
 ```
 
 ```bash
 uv run micro-har-train --model liteway-light --splits 0-2 --window-time 2 --device cpu
 ```
 
-`--model` is `cnn-har`, `liteway-light` or `nano-har`. HAPT is downloaded to `--datasets-dir` (default
+`--model` is any key from the table above. HAPT is downloaded to `--datasets-dir` (default
 `datasets/`) on first use. Each run writes `result.json` and one checkpoint per fold to
 `runs/<model>_<dataset>_seed<seed>_window<seconds>s/`. Re-running the same command skips finished folds;
 `--override` starts fresh. See `micro-har-train --help` for all options.
 
 Each run also appends to `train.log` in its folder: settings, one line per epoch, fold results and any error.
 
-### NanoHAR variants
+### Variants and ablations
 
-`--model` also takes NanoHAR options as `nano-har+field=value,field=value`, with any field of
-`NanoHARConfig`. Each variant trains into its own folder:
+`micro-har` and `nano-har` take options as `micro-har+field=value,field=value`, with any field of `NanoHARConfig`
+(`src/micro_har/config.py`). Each variant trains into its own folder:
 
 ```bash
-uv run micro-har-train --model nano-har+n_mix=2,residual=false --seed 1
+uv run micro-har-train --model micro-har+full_mix=true,stem1_linear=false,multi_scale=false --seed 1
 ```
 
 ### Comparing models
@@ -146,7 +115,7 @@ models are compared with one baseline. It refuses to compare runs that differ in
 test windows. The per-fold mean is shown as a secondary number only.
 
 ```bash
-uv run micro-har-eval --dataset hapt --seeds 0,1,2 --models liteway-light cnn-har nano-har nano-har+n_mix=2
+uv run micro-har-eval --dataset hapt --seeds 0,1,2 --models liteway-light micro-har+full_mix=true,stem1_linear=false tinierhar
 ```
 
 The first model is the baseline unless `--baseline` says otherwise.
@@ -156,39 +125,13 @@ The first model is the baseline unless `--baseline` says otherwise.
 Sweeps of models x datasets x seeds can run as Slurm array jobs on HAICORE or bwUniCluster 3.0 (Hydra + submitit, optional dependency
 group `cluster`). The runs have the same format as local ones. See [cluster/README.md](cluster/README.md).
 
-## Configuration and planned ablations
+## MCU measurements and paper figures
 
-A component stays only if removing it costs more than seed-to-seed noise in pooled macro-F1.
-
-| Field | Default | Ablation question |
-|---|---|---|
-| `residual` | `True` | Do the two stem shortcuts earn their parameters? |
-| `n_strides` | auto (3-4, from window length) | Time steps left near 19; set it to compare other depths |
-| `multi_scale` | `True` | Pools the short view (before the extra blocks) and the long view side by side, sharing fusion weights. Needs `n_mix` ≥ 2 |
-| `mix_residual` | `False` | Identity shortcut around each extra mixing block, so longer context adds to the short view instead of replacing it |
-| `n_mix` | `3` | Mixing blocks after the strided ones; each extra one adds 32 samples of view at 3 strides. `n_mix=1,multi_scale=false` is the earlier single-view model |
-| `map_mixing` | `False` | Keeps per-map sensor weights and adds map mixing within each virtual sensor |
-| `mean_pool` | `False` | Adds the mean over time to global max, so brief peaks and sustained activity are both visible |
-| `sensor_dropout` | `0.0` | Removes whole sensors during training, to reduce reliance on specific channels |
-| `separable_fusion` | `False` | One sensor matrix shared by all maps, then one map-mixing matrix. Far fewer parameters, and adds map mixing |
-| `virtual_sensors` | auto (fused features ≈ 11·√channels, divided by `width`) | Fusion capacity: +`width` params per channel for each extra one |
-| `width` / `stem_width` | `8` / `4` | Map count; the 1×1 mixing cost grows quadratically |
-| `kernel` | `5` | Temporal kernel of every conv |
-| `dropout` | `0.3` | Dropout going into sensor fusion, as in LITEWAY-Light. Use `dropout=0` to remove it |
-| `attention_pool` | `False` | Does global max explain the gains on short events? Uses one attention weighting over time instead |
-
-## Validation plan
-
-1. Add NanoHAR to the HARena / WHAR models pipeline. Train with HARena's protocol (AdamW, lr 1e-3,
-   cosine, weight decay 1e-4, batch 64, ≤100 epochs, early stopping on validation macro-F1), with
-   subject-independent folds and 2 s and 3 s windows.
-2. Compare mean test macro-F1 and mean rank against LITEWAY-Light, TinierHAR and CNN-HAR on **≥10
-   datasets** spanning both channel groups (< 9 and ≥ 9). HARena shows 2-4 datasets do not give a stable
-   ranking.
-3. Export with 8-bit static quantization to TFLite Micro + CMSIS-NN and measure latency, peak RAM,
-   flash and energy on the MCU. MAC counts do not replace measurement.
-4. Optional, reported separately because it changes the training protocol: knowledge distillation from
-   a trained CNN-HAR teacher, and sensor-channel dropout.
+- `mcu/tflm/` exports models to int8 TFLite and runs them as full TFLite Micro deployments on the nRF5340 DK;
+  `mcu/ptq/` scores int8 post-training quantization; `mcu/forest/` is the int8 random-forest firmware.
+- `src/micro_har/latency.py` is the kernel cost model, fitted with `mcu/fit_latency.py`.
+- `scripts/paper_*.py` and `mcu/paper_mcu.py` write the paper's tables and LaTeX variables
+  (`--paper-dir` points at the paper repository).
 
 ## References
 
