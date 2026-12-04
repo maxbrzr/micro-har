@@ -7,7 +7,7 @@ Every variant is compared with MicroHAR (full mixing convolutions, ReLU after St
 its runs and MicroHAR's are complete. Until then it falls back to the same change on MicroHAR-Fast's stand-in, the
 linear-stem depthwise-separable model the ablations were first trained on (findings 14.12, 14.14), and its keys
 abl/<tag>/base say which model the row is on. The mixing row is MicroHAR-Fast against MicroHAR. The fusion width
-(r = 8) stays on MicroHAR-Fast's stand-in.
+(r = 8) is compared on the wide datasets (C >= 16) only.
 
 Costs: parameters and MACs (Conv2d and Linear layers) of the built models; latency, peak RAM (used tensor arena), and flash of the full TFLM
 deployments on the nRF5340 (mcu/tflm_results/main), both as geometric means of the ratio to the reference. Per activity group: per-class F1

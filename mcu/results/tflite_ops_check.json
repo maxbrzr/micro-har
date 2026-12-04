@@ -1198,5 +1198,453 @@
    "CUSTOM": 4,
    "DIV": 4
   }
+ },
+ {
+  "model": "liteway-light-fold",
+  "dataset": "wisdm",
+  "match": false,
+  "macs": 26142,
+  "macs_model": 26142,
+  "n_ops": 61,
+  "missing": {
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "TRANSPOSE": 7
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 13,
+   "PAD": 2,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light-fold",
+  "dataset": "unimib_shar",
+  "match": false,
+  "macs": 66245,
+  "macs_model": 66245,
+  "n_ops": 60,
+  "missing": {
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "TRANSPOSE": 7
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 13,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light-fold",
+  "dataset": "hapt",
+  "match": false,
+  "macs": 130570,
+  "macs_model": 130570,
+  "n_ops": 60,
+  "missing": {
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "TRANSPOSE": 7
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 13,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light-fold",
+  "dataset": "utd_mhad",
+  "match": false,
+  "macs": 131050,
+  "macs_model": 131050,
+  "n_ops": 60,
+  "missing": {
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "TRANSPOSE": 7
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 13,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light-fold",
+  "dataset": "usc_had",
+  "match": false,
+  "macs": 257484,
+  "macs_model": 257484,
+  "n_ops": 61,
+  "missing": {
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "TRANSPOSE": 7
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 13,
+   "PAD": 2,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light-fold",
+  "dataset": "hhar",
+  "match": false,
+  "macs": 130378,
+  "macs_model": 130378,
+  "n_ops": 60,
+  "missing": {
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "TRANSPOSE": 7
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 13,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light-fold",
+  "dataset": "w_har",
+  "match": false,
+  "macs": 751069,
+  "macs_model": 751069,
+  "n_ops": 60,
+  "missing": {
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "TRANSPOSE": 7
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 13,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light-fold",
+  "dataset": "uci_har",
+  "match": false,
+  "macs": 194863,
+  "macs_model": 194863,
+  "n_ops": 60,
+  "missing": {
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "TRANSPOSE": 7
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 13,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light-fold",
+  "dataset": "wear",
+  "match": false,
+  "macs": 259732,
+  "macs_model": 259732,
+  "n_ops": 60,
+  "missing": {
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "TRANSPOSE": 7
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 13,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light-fold",
+  "dataset": "motion_sense",
+  "match": false,
+  "macs": 388318,
+  "macs_model": 388318,
+  "n_ops": 60,
+  "missing": {
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "TRANSPOSE": 7
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 13,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light-fold",
+  "dataset": "mhealth",
+  "match": false,
+  "macs": 496017,
+  "macs_model": 496017,
+  "n_ops": 60,
+  "missing": {
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "TRANSPOSE": 7
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 13,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light-fold",
+  "dataset": "uma_fall",
+  "match": false,
+  "macs": 3316380,
+  "macs_model": 3316380,
+  "n_ops": 61,
+  "missing": {
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "TRANSPOSE": 7
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 13,
+   "PAD": 2,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light-fold",
+  "dataset": "up_fall",
+  "match": false,
+  "macs": 357412,
+  "macs_model": 357412,
+  "n_ops": 61,
+  "missing": {
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "TRANSPOSE": 7
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 13,
+   "PAD": 2,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light-fold",
+  "dataset": "dsads",
+  "match": false,
+  "macs": 485146,
+  "macs_model": 485146,
+  "n_ops": 60,
+  "missing": {
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "TRANSPOSE": 7
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 13,
+   "DEQUANTIZE": 4,
+   "PAD": 1,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light-fold",
+  "dataset": "pamap2",
+  "match": false,
+  "macs": 2210216,
+  "macs_model": 2210216,
+  "n_ops": 61,
+  "missing": {
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "TRANSPOSE": 7
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 13,
+   "PAD": 2,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
+ },
+ {
+  "model": "liteway-light-fold",
+  "dataset": "sad",
+  "match": false,
+  "macs": 1291140,
+  "macs_model": 1291140,
+  "n_ops": 60,
+  "missing": {
+   "LUT": 2,
+   "AVGPOOL": 1
+  },
+  "extra": {
+   "TRANSPOSE": 7
+  },
+  "export_only": {
+   "QUANTIZE": 6,
+   "RESHAPE": 13,
+   "PAD": 1,
+   "DEQUANTIZE": 4,
+   "CUSTOM": 1,
+   "EXP": 1,
+   "SUB": 1,
+   "GREATER_EQUAL": 1,
+   "SELECT_V2": 1,
+   "CONCATENATION": 1,
+   "SUM": 1
+  }
  }
 ]

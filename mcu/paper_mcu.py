@@ -182,14 +182,16 @@ def tflm(v: dict[str, str]) -> None:
     check = RESULTS / "tflite_ops_check.json"
     if check.exists():
         rows = json.loads(check.read_text())
-        for tag, model in (("full", "micro-har+full_mix=true,stem1_linear=false"), ("lw", "liteway-light")):
+        for tag, model in (("full", "micro-har+full_mix=true,stem1_linear=false"), ("lw", "liteway-light"),
+                           ("lwfold", "liteway-light-fold")):
             n = [r["n_ops"] for r in rows if r["model"] == model and "n_ops" in r]
             if n:
                 v[f"mcu/tflite/{tag}/ops/min"], v[f"mcu/tflite/{tag}/ops/max"] = str(min(n)), str(max(n))
-        for d in ("hapt", "uci_har", "uma_fall", "pamap2"):
-            v[f"mcu/tflm/{tag}/{d}/ms"] = fmt(ms[tag][d])
-            v[f"mcu/tflm/{tag}/{d}/arena"] = kb(arena[tag][d])
-            v[f"mcu/tflm/{tag}/{d}/flash"] = kb(flash[tag][d])
+        for tag in ("mh", "lw"):  # the released LITEWAY-Light here (tag lw)
+            for d in ("hapt", "uci_har", "uma_fall", "pamap2"):
+                v[f"mcu/tflm/{tag}/{d}/ms"] = fmt(ms[tag][d])
+                v[f"mcu/tflm/{tag}/{d}/arena"] = kb(arena[tag][d])
+                v[f"mcu/tflm/{tag}/{d}/flash"] = kb(flash[tag][d])
     ar = {d: arena["mh"][d] / arena["lw"][d] for d in arena["mh"]}
     v["mcu/tflm/arena/ratio/min"], v["mcu/tflm/arena/ratio/max"] = fmt(min(ar.values()), 2), fmt(max(ar.values()), 2)
     v["mcu/tflm/flash/smaller/n"] = str(sum(flash["mh"][d] < flash["lw"][d] for d in flash["mh"]))
@@ -197,10 +199,17 @@ def tflm(v: dict[str, str]) -> None:
     budget = 1500.0  # half of a 3 s window (50 % overlap), Sec. 5.4
     late = [names[d] for d in ms["lw"] if ms["lw"][d] > budget]
     v["mcu/tflm/lw/late"] = ", ".join(late) or "none"
+    # LITEWAY-Light as compared in the paper: in the folded layout (fold.py, findings 18.1). The keys above stay on
+    # the released export, which the kernel measurements and the HARENA comparison use.
+    fold_ms = {d.id: load("liteway-light-fold", d.id)["mean_ms"] for d in ALL}
+    v["mcu/tflm/lwfold/late"] = ", ".join(names[d] for d in fold_ms if fold_ms[d] > budget) or "none"
+    for d in ("uci_har", "uma_fall"):
+        v[f"mcu/tflm/lwfold/{d}/ms"] = fmt(fold_ms[d])
     v["mcu/tflm/mh/late/n"] = str(sum(x > budget for x in ms["mh"].values()))
     # The other neural baselines: on how many datasets they fit the board (RAM and flash) and meet the budget.
-    for tag, model in (("lwfull", "liteway"), ("cnn", "cnn-har"), ("tinier", "tinierhar"), ("tiny", "tinyhar"),
-                       ("mlp", "mlp-har")):
+    # Folded where it lowers latency (LITEWAY, TinierHAR, TinyHAR), as in paper_results.py (findings 18.1).
+    for tag, model in (("lwfull", "liteway-fold"), ("cnn", "cnn-har"), ("tinier", "tinierhar-fold"),
+                       ("tiny", "tinyhar-fold"), ("mlp", "mlp-har")):
         res = {d.id: load(model, d.id) for d in ALL}
         ok = {d: r for d, r in res.items() if r["status"] in ("runs_within_window", "runs_slower_than_window")}
         v[f"mcu/tflm/{tag}/fit/n"] = str(len(ok))
@@ -228,7 +237,7 @@ def tflm(v: dict[str, str]) -> None:
     v["mcu/rf/flash/max"] = fmt(max(rf_flash.values()), 0)
     v["mcu/rf/faster/n"] = str(sum(rf_ms[d] < ms["mh"][d] for d in rf_ms if d in ms["mh"]))
     v["mcu/rf/flash/max/dataset"] = names[max(rf_flash, key=rf_flash.get)]
-    v["mcu/tflm/lwfull/late"] = listing([names[d] for d in ms["mh"] if load("liteway", d)["mean_ms"] > budget])
+    v["mcu/tflm/lwfull/late"] = listing([names[d] for d in ms["mh"] if load("liteway-fold", d)["mean_ms"] > budget])
     v["mcu/tflm/lw/late/n"] = str(len(late))
 
     # Deployment layout against the direct export of the same trained MicroHAR, as full TFLM deployments.

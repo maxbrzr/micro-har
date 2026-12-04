@@ -9,6 +9,8 @@ the initial ones.
     micro-har-direct  MicroHAR exported directly from the training module (per-channel layout, REDUCE_MAX)
     liteway-light     LITEWAY-Light as released (nano_har.baselines)
     liteway, tinierhar, cnn-har, tinyhar, mlp-har   the other neural baselines as released (nano_har.baselines)
+    <baseline>-fold   the baseline in the folded layout where it applies (fold.py): every per-channel temporal
+                      convolution runs on the folded view, the rest of the model is unchanged
 
 Baselines go through HARena's equivalent lowerings (global adaptive max pool -> amax, LocalResponseNorm channel
 average -> slices and adds), as HARena does, because TFLite has no builtin for the original operators.
@@ -28,12 +30,14 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).parent))
 from deploy import MicroHARDeploy  # noqa: E402
+from fold import fold_model  # noqa: E402
 
 from nano_har.model import count_parameters  # noqa: E402
 from nano_har.registry import build_model  # noqa: E402
 
 CONSTRUCTION = "nano_har.registry.build_model (mcu/tflm/export_case.py)"
-MODELS = ("micro-har", "micro-har-direct", "liteway-light", "liteway", "tinierhar", "cnn-har", "tinyhar", "mlp-har")
+BASELINES = ("liteway-light", "liteway", "tinierhar", "cnn-har", "tinyhar", "mlp-har")
+MODELS = ("micro-har", "micro-har-direct", *BASELINES, *(f"{b}-fold" for b in BASELINES))
 HARENA = Path(__file__).resolve().parents[3] / "harena-benchmarking"
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -52,12 +56,17 @@ torch.manual_seed(42)
 T, D, K = args.ts_len, args.num_sensors, args.num_classes
 config = dict(ts_len=T, num_sensors=D, num_classes=K)
 
+folded = args.model.endswith("-fold") and not args.model.startswith("micro-har")
 direct = args.model.startswith("micro-har-direct")  # the training module as is, without the deployment layout
-spec = args.model.replace("micro-har-direct", "micro-har", 1) if direct else args.model
+spec = args.model.replace("micro-har-direct", "micro-har", 1) if direct else args.model.removesuffix("-fold") if folded else args.model
 deployed = not direct and (spec == "micro-har" or spec.startswith("micro-har+"))
 trained = build_model(spec, T, D, K).eval()
+parameters = count_parameters(trained)  # before folding, which repeats the per-channel weights
 model = MicroHARDeploy(trained).eval() if deployed else trained
 inputs = torch.randn(1, T, D)
+folded_layers = []
+if folded:
+    model, folded_layers = fold_model(model, D, inputs)  # checks that the outputs stay the same
 lowerings = []
 with torch.no_grad():
     expected = model(inputs)
@@ -72,7 +81,7 @@ with torch.no_grad():
 meta = dict(model=args.model, config=config, weights="seeded_random_not_trained", seed=42, input="randn window",
             torch_version=torch.__version__, converter="litert-torch",
             converter_version=importlib.metadata.version("litert-torch"), construction_method=CONSTRUCTION,
-            architecture_overrides={}, parameters=count_parameters(trained), precision="FP32",
+            architecture_overrides={}, parameters=parameters, folded_layers=folded_layers, precision="FP32",
             output_validation="fp32_reference_parity", stochastic_operators=[], architecture_repr=repr(trained),
             operator_lowerings=lowerings)
 

@@ -33,6 +33,9 @@ MODELS = {  # artifact directory -> latency-model operator list
     "micro-har+full_mix=true,stem1_linear=false": lambda d: latency.micro_har_ops(d.T, d.C, d.K, full_mix=True),
     "liteway-light": lambda d: latency.liteway_ops(d.T, d.C, d.K, fold=False),
     "cnn-har": lambda d: latency.cnn_har_ops(d.T, d.C, d.K),
+    # LITEWAY-Light in the folded layout as deployed (export_case.py, fold.py), against the latency model's
+    # deployment layout (fold=True).
+    "liteway-light-fold": lambda d: latency.liteway_ops(d.T, d.C, d.K, fold=True),
 }
 
 

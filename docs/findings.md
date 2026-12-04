@@ -2077,3 +2077,83 @@ ablations (short, long, attention) are now on MicroHAR itself (r = 8 stays on th
 - 2026-12-02: appendix ablation tables split: tab:ablation-datasets (F1 + dF1 only) and new tab:ablation-latency (per-dataset latency ratio of every variant incl. direct export), both from paper_ablation.py.
 - 2026-12-02: per-dataset ablation tables merged into one table* (tab:ablation-datasets): per variant dF1, latency, RAM, flash ratios; direct export lat/RAM/flash. tab:ablation-latency removed. MACs per dataset not shown (analytic).
 - 2026-12-02: appendix tab:activity-groups (scripts/paper_activity_groups.py from figures/activity.csv): class names per group per dataset; counts 34/89/16/16 + 42 not grouped match act/*/n. Baselines sentence in A.2: architecture-internal hyperparameters as original implementations (as in HARENA).
+- 2026-12-03: r = 8 ablation rerun on MicroHAR itself (`micro-har+full_mix=true,stem1_linear=false,virtual_sensors=8`,
+  7 wide datasets x 3 seeds, all deployed and within the window). Against MicroHAR: params x1.63, MACs x1.05, latency
+  x1.06 (1.04-1.08), RAM x1.02, flash x1.02, dF1 -0.2 mean / -0.4 median, W/L 3/4 (best MotionSense +0.7, worst
+  MHEALTH -1.3); per class static +0.1, periodic -0.2, transitions -0.5 (3 classes), falls -0.8 (8 classes).
+  Verdict: r = 4 stays. On the separable stand-in it was +0.2 / 0.0, 3/3, so the conclusion is unchanged. No ablation
+  uses the stand-in any more; Sec. 7 comment and the tab:ablation-datasets caption updated.
+
+## 17. Checks for the paper feedback (2026-12-03, full analysis in NanoHAR/feedback/analysis.md)
+
+One-off scripts over existing results: `scripts/feedback_stats.py`, `mcu/feedback_layout.py` (run from the repo root).
+- Layout asymmetry: on the board only MicroHAR uses the folded layout, LITEWAY-Light is deployed as released. LITEWAY-Light /
+  MicroHAR latency: 3.16x as in the paper, 2.45x (2.20-2.84) with MicroHAR's direct export; kernels only (15 datasets)
+  2.60x as released, 2.02x (1.88-2.32) with both folded. Folding speeds up LITEWAY-Light's kernels 1.29x. Verdict: claim
+  holds, must be disclosed. Open: folded LITEWAY-Light deployment on the board.
+- Wilcoxon over 16 datasets, Holm: FP32 better than LITEWAY-Light (p 0.026), LITEWAY (0.016), MLP-HAR (0.001); n.s. against
+  TinierHAR (0.50), CNN-HAR (0.39), TinyHAR (0.20), forest (0.09). Int8: LITEWAY-Light 0.001, CNN-HAR 0.33, forest 0.09.
+- Hop: at 3 s LITEWAY-Light also meets the budget on 16/16; MicroHAR is the only neural model from 0.6 to 1.9 s.
+- Int8 lead on fitting datasets: LITEWAY-Light +3.8, TinierHAR +3.3 (11), CNN-HAR -2.2 (8; FP32 -1.05).
+- "About 19 steps remain" is wrong on 5 datasets: WISDM and UP-Fall 8, DSADS 10, UMAFall 38, w-HAR 47.
+- Feedback worked into the paper (branch `feedback` of NanoHAR, 10pt). `paper_results.py` now writes the numbers: `gmfull/lw/latency/direct`
+  (2.45, neither model in the folded layout), `ptq/fit/<tag>/{n,delta,float}` (int8 lead where the baseline fits), and
+  `sig/...` (Wilcoxon with Holm, FP32). Regenerated `variables.tex` differs from the old one only by these keys.
+
+## 18. Which baselines the folded layout applies to (2026-12-04)
+
+Question: can the paper say "where applicable, the baselines also use the memory layout"? Checked the deployed int8
+exports (`mcu/tflm_results/main/artifacts/<model>/<dataset>/window_3s/model.tflite`, UCI-HAR and PAMAP2) for depthwise
+convolutions that slide over time and run per sensor channel (input width = C > 1, kernel width 1). Only these fold.
+
+| Model | Foldable DW layers | Share of MACs (UCI-HAR / PAMAP2) |
+|---|---|---|
+| LITEWAY-Light | 8 (whole encoder) | 36 % / 36 % |
+| LITEWAY | 8 (whole encoder) | 37 % / 37 % |
+| TinierHAR | 8 (encoder, same layer list as LITEWAY-Light) | 16 % / 18 % |
+| TinyHAR | 1 (first layer, multiplier 32) | 2 % / 2 % |
+| CNN-HAR | 1 (first layer, multiplier 50) | 4 % / 3 % |
+| MLP-HAR | 0 | 0 % |
+
+Depthwise layers cost several times more cycles per MAC than convolutions (Sec. 3), so their share of the latency is
+larger than of the MACs. Verdict: the sentence is **not** true yet. No baseline runs folded on the board. The layout
+applies to LITEWAY-Light, LITEWAY, and the encoder of TinierHAR; for TinyHAR and CNN-HAR only to the first layer, and
+MLP-HAR has no such layer. To claim it, fold and remeasure the first three (TODOs.md in NanoHAR). Script: one-off,
+flatbuffer read with HARena's litert venv.
+
+### 18.1 Folded exports of the baselines (2026-12-04)
+
+- `mcu/tflm/fold.py`: generic module swap, model names `<baseline>-fold` in `export_case.py`. Finds every Conv2d with
+  kernel width 1 and groups = input maps whose input is (B, c, t, D) on the example window, folds a BatchNorm that
+  directly consumes it (fx graph, or the next module of an nn.Sequential when fx cannot trace), and runs it on the
+  folded view with repeated weights. Whole blocks of per-channel layers (folded convs, BN, activations, pooling over
+  time) run folded end to end, so their activations and residual ADDs do not sit between transposes.
+  `fold_model` asserts the same outputs (rtol 1e-4); `fuse_reshapes.py` checks bit-identical TFLite outputs.
+- `fuse_reshapes.py`: second pass for branching layout chains (a folded tensor feeding two layers). MicroHAR's export
+  is byte-identical with the old and new pass (UCI-HAR, checked).
+- Host exports, UCI-HAR (TRANSPOSE count original -> folded): LITEWAY-Light 7 -> 8 (the extra one is the real reorder
+  before its GRU), TinierHAR 1 -> 1, TinyHAR 2 -> 2, LITEWAY 6 -> 20 (its SE block averages over all channels between
+  each depthwise conv and its BN, so these blocks cannot run folded), CNN-HAR 8 -> 11 (pooling between the folded
+  first layer and the cross-map LRN). Exports and fusion pass also for T300/D52 (PAMAP2) and T600/D39 (UMAFall).
+- Rule for the paper: every baseline with foldable layers is exported folded and measured; the folded export is kept
+  where it lowers the latency on the board (expected for LITEWAY-Light, TinierHAR; to be seen for LITEWAY, CNN-HAR).
+  MLP-HAR has no foldable layer.
+- Board results (nRF5340, `mcu/tflm/run.py --out main`, all 16 datasets). Geometric mean of folded / released over the
+  datasets where both fit:
+
+  | Model | Latency | Peak RAM | Flash | Fits | Verdict |
+  |---|---|---|---|---|---|
+  | LITEWAY-Light | 0.84 | 1.11 | 1.13 | 16/16 | folded (UCI-HAR 110.0 vs 130.7 ms, UMAFall 1571.7 vs 1966.5 ms, still late) |
+  | LITEWAY | 0.93 | 1.22 | 1.16 | 16/16 | folded, now late on UMAFall and PAMAP2 only (was also SAD) |
+  | TinierHAR | 0.87 | 1.05 | 1.07 | 12/16 | folded, same 4 datasets do not fit |
+  | TinyHAR | 1.00 | 1.02 | 1.03 | 12/16 | folded (0.998, one layer only, kept for the uniform rule) |
+  | CNN-HAR | 1.03 | | | 8/16 | slower, stays as released |
+
+  Folded LITEWAY-Light runs 60 to 61 operators against 54 to 55 as released (`compare_ops.py`), but is faster.
+- Effect on the paper (`paper_results.py` `FOLDED`, `paper_mcu.py`): MicroHAR vs LITEWAY-Light latency 3.16x -> 2.65x
+  (`gmfull/lw/latency`, the released one stays as `gmfull/lw/latency/released`), peak RAM 2.95x -> 3.26x, flash
+  1.29x -> 1.46x. TinierHAR 7.22x -> 6.26x latency. MicroHAR still has the lowest latency, RAM and flash of all
+  neural models on all 16 datasets (next model: 2.92x to 3.96x latency). Neither folded stays 2.45x.
+  Kept on the released export: the LITEWAY-Light profile (Sec. 3), kernel-overhead ratios and the HARENA HAPT check.
+- Verdict: the paper now says every baseline with per-channel temporal convolutions is exported in the layout and
+  kept where it lowers latency (Sec. 5.3, 6.2, A.4). The layout explains only part of the gap, the architecture the rest.

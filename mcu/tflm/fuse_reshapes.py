@@ -86,6 +86,51 @@ def main(case: Path) -> None:
         fused += 1
     g.operators = [op for op in g.operators if id(op) not in removed]
 
+    # Second pass, for branching chains (a layout tensor that feeds several layers, as in a folded baseline,
+    # fold.py): every last layout operator before a layer is rewritten as one RESHAPE from the chain's source if the
+    # whole path keeps the memory order, and layout operators that nothing reads any more are dropped.
+    producer = {o: op for op in g.operators for o in op.outputs}
+    consumers = {}
+    for op in g.operators:
+        for i in op.inputs:
+            consumers.setdefault(i, []).append(op)
+    reshape_code = next((k for k, c in enumerate(model.operatorCodes) if c.builtinCode == RESHAPE), None)
+    for leaf in list(g.operators):
+        if code(leaf) not in layout or reshape_code is None:
+            continue
+        if any(code(c) in layout for c in consumers.get(leaf.outputs[0], [])):
+            continue                                  # not the last layout operator of its path
+        path = [leaf]
+        while (p := producer.get(path[0].inputs[0])) is not None and code(p) in layout:
+            path.insert(0, p)
+        if len(path) < 2:
+            continue
+        src, dst = path[0].inputs[0], leaf.outputs[0]
+        x = np.arange(int(np.prod(g.tensors[src].shape))).reshape(g.tensors[src].shape)
+        for o in path:
+            x = np.transpose(x, const(o.inputs[1])) if code(o) == TRANSPOSE else x.reshape(g.tensors[o.outputs[0]].shape)
+        if not np.array_equal(x.ravel(), np.arange(x.size)):
+            continue
+        shape = np.asarray(g.tensors[dst].shape, dtype=np.int32)
+        buf = schema.BufferT()
+        buf.data = shape.view(np.uint8).copy()
+        model.buffers.append(buf)
+        t = schema.TensorT()
+        t.shape, t.type, t.buffer = [len(shape)], schema.TensorType.INT32, len(model.buffers) - 1
+        t.name = f"fused_shape_{fused}".encode()
+        g.tensors.append(t)
+        leaf.opcodeIndex, leaf.inputs = reshape_code, [src, len(g.tensors) - 1]
+        opts = schema.ReshapeOptionsT()
+        opts.newShape = shape.tolist()
+        leaf.builtinOptionsType, leaf.builtinOptions = schema.BuiltinOptions.ReshapeOptions, opts
+        fused += 1
+    while True:                                       # drop layout operators whose output nothing reads
+        read = {i for op in g.operators for i in op.inputs} | set(g.outputs)
+        dead = [op for op in g.operators if code(op) in layout and op.outputs[0] not in read]
+        if not dead:
+            break
+        g.operators = [op for op in g.operators if op not in dead]
+
     # Drop tensors nothing refers to any more.
     used = sorted({i for op in g.operators for i in [*op.inputs, *op.outputs] if i >= 0} | set(g.inputs) | set(g.outputs))
     index = {old: new for new, old in enumerate(used)}
