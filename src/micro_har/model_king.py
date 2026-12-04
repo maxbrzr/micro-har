@@ -1,4 +1,7 @@
-"""V16 HAR
+"""V16 HAR (an earlier architecture-search candidate, not a released model)
+
+Kept only because its measured operators (mcu/results/nrf5340_cmsisnn_ops.csv) are part of the latency-model fit;
+mcu/gen_ops.py rebuilds their operator lists from this module. It is not registered as a trainable model.
 
 v16 picks one of two per-axis trunks from the number of sensor axes D, then runs the same tail:
 

@@ -161,7 +161,7 @@ def signed(x: float) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--paper-dir", type=Path, default=ROOT.parent / "NanoHAR")
-    ap.add_argument("--datasets-dir", type=Path, default=Path("/Volumes/Samsung SSD/nano-har/datasets"))
+    ap.add_argument("--datasets-dir", type=Path, default=Path("datasets"))
     a = ap.parse_args()
     v: dict[str, str] = {}
     table_rows: dict[str, list[str]] = {"architecture": [], "deployment": []}

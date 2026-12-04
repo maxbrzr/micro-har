@@ -12,9 +12,9 @@ same windows, micro_har.baselines.random_forest.quantize_forest). Writes one JSO
 
 Existing files are skipped, so the run resumes. Score with mcu/ptq/score.py.
 
-    uv run python mcu/ptq/run.py --datasets-dir "/Volumes/Samsung SSD/nano-har/datasets" \
+    uv run python mcu/ptq/run.py --datasets-dir datasets \
         --datasets hapt --seeds 0 --folds 0 --models micro-har liteway-light cnn-har      (pilot)
-    uv run python mcu/ptq/run.py --datasets-dir "/Volumes/Samsung SSD/nano-har/datasets" --jobs 4  (everything)
+    uv run python mcu/ptq/run.py --datasets-dir datasets --jobs 4  (everything)
 """
 from __future__ import annotations
 

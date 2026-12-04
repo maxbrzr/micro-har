@@ -1688,7 +1688,7 @@ Notes:
 - "Short view only" (`n_mix=1`) also drops two mixing blocks, so it is the cheaper, shallower model, not just the
   other readout; "long view only" is the same encoder without the short-view readout.
 - r = 4 misses MotionSense seeds 1-2: the batch-2 command left motion_sense out of `--only` (my mistake). Rerun:
-  `uv run python scripts/run_paper_datasets.py --datasets-dir "/Volumes/Samsung SSD/nano-har/datasets" --only motion_sense --models "micro-har+virtual_sensors=4"`.
+  `uv run python scripts/run_paper_datasets.py --datasets-dir datasets --only motion_sense --models "micro-har+virtual_sensors=4"`.
 
 Verdicts:
 - Two views: supported. Both single-view variants lose on average and on most datasets, and the loss concentrates

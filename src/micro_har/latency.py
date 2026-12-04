@@ -7,7 +7,7 @@ W = sensor axes, C = maps). Each operator's cycles come from a per-kernel model 
 
 The kernel type matters more than the MAC count on this target: depthwise convs cost about 18-22 cycles per MAC,
 regular and 1x1 convs about 2, and every output pixel and element carries a fixed cost. Measurements, the kernel
-grid, and the validation are in docs/findings.md (section 8) and mcu/ (firmware and raw data).
+grid, and the validation are in docs/notes/findings.md (section 8) and mcu/ (firmware and raw data).
 
 The estimate covers the kernels only: no TFLite Micro interpreter overhead per operator, weights in RAM.
 """

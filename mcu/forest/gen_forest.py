@@ -10,7 +10,7 @@ the reference. Its latency barely depends on the values (trees are at most 8 dee
 median per channel). --host-test N also writes N test windows and their reference features and classes for
 mcu/forest/host_test.sh, which runs the same C code on the host.
 
-    uv run python mcu/forest/gen_forest.py --datasets-dir "/Volumes/Samsung SSD/nano-har/datasets" \
+    uv run python mcu/forest/gen_forest.py --datasets-dir datasets \
         --run runs/random-forest_wisdm_seed1_window3s --fold 0 [--host-test 2000]
 """
 from __future__ import annotations

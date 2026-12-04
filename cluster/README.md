@@ -93,7 +93,7 @@ Options:
   which makes whar-datasets preprocess again) and marks them.
 
   ```bash
-  rsync -a --exclude 'samples' "/Volumes/Samsung SSD/nano-har/datasets/" <user>@<login node>:<root>/datasets/
+  rsync -a --exclude 'samples' datasets/ <user>@<login node>:<root>/datasets/
   ```
 - `mode=full folds=true seed=<n>` also builds the fold caches of a seed; training then needs
   `stage.fold_caches=true` to copy them, up to 25 GB per dataset (PAMAP2) into every task. Rarely worth it.

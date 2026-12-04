@@ -9,7 +9,7 @@ MIN_STRIDES = 3        # a third stride halves the cost of everything after it w
 MIN_EXPLICIT_STRIDES = 2  # the two stem blocks always stride; set n_strides=2 to keep T/4 on short windows
 MAX_STRIDES = 4        # one extra block; caps W-HAR and UMAFall at 4 (the cost model estimates a fifth as cheaper, findings: 2026-12-01)
 FUSED_FEATURES_PER_ROOT_CHANNEL = 11  # fused features = this * sqrt(channels)
-MAX_FUSED_FEATURES = 120  # old cap, binds only at >= 119 channels; see max_fused and docs/scaling-rule.md
+MAX_FUSED_FEATURES = 120  # old cap, binds only at >= 119 channels; see max_fused and docs/notes/scaling-rule.md
 FEW_CHANNELS = 4       # fusion_rule="pow2": below this many channels r = 2 (r = 4 would exceed the channel count)
 
 
@@ -35,7 +35,7 @@ class NanoHARConfig:
     dropout_site: str = "fusion"  # where dropout acts: "fusion" (encoder output) or "pooled" (classifier input)
     fusion_scale: float = 1.0  # multiplies the automatic number of fused features (and its cap)
     max_fused: float = MAX_FUSED_FEATURES  # cap on fused features per view; 32 (proposed) gives r <= 4, which
-    #   shrinks fusion and classifier on many-channel datasets where the wide fusion overfits (docs/scaling-rule.md)
+    #   shrinks fusion and classifier on many-channel datasets where the wide fusion overfits (docs/notes/scaling-rule.md)
     early_short: bool = False  # multi_scale: take the short view after stem 2 (T/4), before the third stride
     fine_blocks: int = 0       # extra blocks at T/4 after stem 2, before the third stride (identity shortcut)
     fine_mix: bool = False     # fine blocks: full mixing blocks (True) or depthwise-only (False)
@@ -131,7 +131,7 @@ class NanoHARConfig:
         return self.residual and self.stem_shortcuts in ("both", f"stem{stem}")
 
     def resolve(self, n_timesteps: int, n_channels: int) -> NanoHARConfig:
-        """Fill in the automatic values for one input shape (reasoning and examples: docs/scaling-rule.md).
+        """Fill in the automatic values for one input shape (reasoning and examples: docs/notes/scaling-rule.md).
 
         n_strides keeps the time axis near TARGET_STEPS, so the receptive field stays a similar share of
         the window. With 3 s windows this compresses to about 6 Hz: 50 Hz data gets 3 strides (150 -> 19 steps),
@@ -159,7 +159,7 @@ class NanoHARConfig:
         return replace(self, n_strides=strides, virtual_sensors=sensors)
 
 
-# MicroHAR: NanoHAR made for CMSIS-NN (docs/architecture-next.md). No stem shortcuts (about 40 % of NanoHAR's
+# MicroHAR: NanoHAR made for CMSIS-NN (docs/notes/architecture-next.md). No stem shortcuts (about 40 % of NanoHAR's
 # on-device latency), a linear stem 1 in their place, and r from the pow2 rule.
 MICRO_HAR_DEFAULTS = {"residual": False, "stem1_linear": True, "fusion_rule": "pow2"}
 

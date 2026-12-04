@@ -152,15 +152,15 @@ Three terminals, balanced to about 62 min per seed each (about 3 h in total, plu
 SSD and are kept. Logs in `logs/`. Finished runs are skipped on a restart.
 
 ```bash
-caffeinate -is uv run python scripts/run_paper_datasets.py --keep --datasets-dir "/Volumes/Samsung SSD/nano-har/datasets" --seeds 0 1 2 --only uma_fall wisdm w_har utd_mhad mhealth --models micro-har 2>&1 | tee logs/micro_1.log
+caffeinate -is uv run python scripts/run_paper_datasets.py --keep --datasets-dir datasets --seeds 0 1 2 --only uma_fall wisdm w_har utd_mhad mhealth --models micro-har 2>&1 | tee logs/micro_1.log
 ```
 
 ```bash
-caffeinate -is uv run python scripts/run_paper_datasets.py --keep --datasets-dir "/Volumes/Samsung SSD/nano-har/datasets" --seeds 0 1 2 --only dsads pamap2 hugadb uci_har daphnet --models micro-har 2>&1 | tee logs/micro_2.log
+caffeinate -is uv run python scripts/run_paper_datasets.py --keep --datasets-dir datasets --seeds 0 1 2 --only dsads pamap2 hugadb uci_har daphnet --models micro-har 2>&1 | tee logs/micro_2.log
 ```
 
 ```bash
-caffeinate -is uv run python scripts/run_paper_datasets.py --keep --datasets-dir "/Volumes/Samsung SSD/nano-har/datasets" --seeds 0 1 2 --only usc_had unimib_shar hapt motion_sense uca_ehar up_fall --models micro-har 2>&1 | tee logs/micro_3.log
+caffeinate -is uv run python scripts/run_paper_datasets.py --keep --datasets-dir datasets --seeds 0 1 2 --only usc_had unimib_shar hapt motion_sense uca_ehar up_fall --models micro-har 2>&1 | tee logs/micro_3.log
 ```
 
 Comparison per dataset: `micro-har-eval --dataset X --seeds 0,1,2 --models nano-har micro-har liteway-light` (and

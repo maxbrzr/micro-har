@@ -5,7 +5,7 @@
 
 cycles = fixed + a * output pixels + b * output elements + c * MACs per kernel type, fitted with non-negative
 least squares on relative error (each operator weighted by 1 / measured cycles), so small and large operators count
-alike. Validation: the model operator lists of docs/findings.md section 8, which the fit never sees.
+alike. Validation: the model operator lists of docs/notes/findings.md section 8, which the fit never sees.
 """
 from __future__ import annotations
 

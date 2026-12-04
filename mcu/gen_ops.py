@@ -5,7 +5,7 @@ shapes of one dataset, in NHWC: H = time, W = sensor axes, C = maps. The firmwar
 random data and prints cycles, so per-operator latency can be compared between models and kernel choices.
 
     uv run python mcu/gen_ops.py --set grid     # kernel grid for the latency model -> mcu/bench/src/ops_gen.h
-    uv run python mcu/gen_ops.py --set models   # the model operator lists of docs/findings.md section 8
+    uv run python mcu/gen_ops.py --set models   # the model operator lists of docs/notes/findings.md section 8
     uv run python mcu/gen_ops.py --set micro    # MicroHAR on all 16 datasets, deployment and direct layout
     uv run python mcu/gen_ops.py --set baselines  # FC grid, LITEWAY-Light, and CNN-HAR on all 16 datasets
     uv run python mcu/gen_ops.py --set full     # MicroHAR with full mixing convolutions (paper's MicroHAR), all 16
@@ -297,7 +297,7 @@ def grid() -> list[Op]:
 
 
 def models() -> list[Op]:
-    """Every model operator list measured so far (sections 8 and 8.1 of docs/findings.md)."""
+    """Every model operator list measured so far (sections 8 and 8.1 of docs/notes/findings.md)."""
     by_id = {d.id: d for d in DATASETS + EXTRA_DATASETS}  # the kernel benchmark set predates the 2026-11-19 swap
     ops: list[Op] = []
     for i in BENCH_DATASETS:

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Bit-exactness of the int8 forest firmware code (src/forest_int8.h) against micro_har's predict_int8, on the host,
 # for every paper dataset (seed 1, fold 0, the forests on the board): all test windows of the fold, up to 5000.
-#     DATASETS_DIR="/Volumes/Samsung SSD/nano-har/datasets" sh mcu/forest/host_test.sh [dataset ...]
+#     DATASETS_DIR=datasets sh mcu/forest/host_test.sh [dataset ...]
 set -e
 cd "$(dirname "$0")/../.."
 H=mcu/build_forest_host

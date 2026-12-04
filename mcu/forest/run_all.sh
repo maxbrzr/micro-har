@@ -3,7 +3,7 @@
 # Int8 forest (findings 11.13), calibrated on the fold's training windows, so the datasets are needed.
 # Writes mcu/results/nrf5340_forest.csv: the firmware's F, line plus the build's FLASH and RAM totals.
 # (The uint8-leaves forest with float features is kept in nrf5340_forest_uint8_leaves.csv.)
-#     DATASETS_DIR="/Volumes/Samsung SSD/nano-har/datasets" sh mcu/forest/run_all.sh [dataset ...]
+#     DATASETS_DIR=datasets sh mcu/forest/run_all.sh [dataset ...]
 set -e
 cd "$(dirname "$0")/../.."
 P=$PWD

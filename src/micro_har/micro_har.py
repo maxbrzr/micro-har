@@ -1,6 +1,6 @@
-"""MicroHAR: NanoHAR made for microcontroller inference with CMSIS-NN (docs/architecture-next.md).
+"""MicroHAR: NanoHAR made for microcontroller inference with CMSIS-NN (docs/notes/architecture-next.md).
 
-Same layout as NanoHAR, changed where the on-device measurements (docs/findings.md, section 8) showed time going
+Same layout as NanoHAR, changed where the on-device measurements (docs/notes/findings.md, section 8) showed time going
 to operators that do not pay for themselves:
 
     input            (B, 1, T, D)
@@ -16,7 +16,7 @@ to operators that do not pay for themselves:
 - r = 2 below 4 channels, 4 below 16, 8 from 16 on (fusion_rule="pow2"). Fusion runs as a depthwise conv with
   channel multiplier r, which CMSIS-NN runs on its fast path only for multiples of 4.
 - Deployment: every block maps to one CMSIS-NN operator (conv, depthwise conv, max pool, fully connected) with BN
-  folded and ReLU fused; no add and no transpose (layout in docs/architecture-next.md).
+  folded and ReLU fused; no add and no transpose (layout in docs/notes/architecture-next.md).
 
 Built on NanoHAR's code with a fixed configuration (config.MICRO_HAR_DEFAULTS), so options for ablations still
 work as micro-har+relu_mid=true and the cost and latency models apply unchanged.

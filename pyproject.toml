@@ -3,6 +3,8 @@ name = "micro-har"
 version = "0.1.0"
 description = "MicroHAR: tiny human activity recognition models for microcontrollers"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "maxbrzr", email = "maximilian.burzer@kit.edu" }
 ]

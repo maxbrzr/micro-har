@@ -4,7 +4,7 @@ For each paper dataset, the forest of fold 0 of a `random-forest` run (seed 1, t
 test windows of fold 0 with float32 leaves (the trained forest) and with uint8 leaves (the firmware). Writes
 mcu/results/forest_quant_check.csv: agreement and the fold's macro-F1 for both.
 
-    uv run python mcu/forest/check_quant.py --datasets-dir "/Volumes/Samsung SSD/nano-har/datasets"
+    uv run python mcu/forest/check_quant.py --datasets-dir datasets
 """
 from __future__ import annotations
 

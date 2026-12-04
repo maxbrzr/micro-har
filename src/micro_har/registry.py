@@ -11,7 +11,6 @@ from .baselines import (CNNHAR, LITEWAYClassifier, LITEWAYLightClassifier, MLPHA
                         TinierHARClassifier, TinyHARClassifier)
 from .micro_har import MicroHAR
 from .model import NanoHAR
-from .model_king import NanoHARv16
 
 # Each builder takes (n_timesteps, n_channels, n_classes).
 MODELS: dict[str, Callable[[int, int, int], nn.Module]] = {
@@ -24,7 +23,6 @@ MODELS: dict[str, Callable[[int, int, int], nn.Module]] = {
     "random-forest": lambda T, D, C: RandomForestHAR(D, C, T),  # fitted, not trained (train.py)
     "nano-har": lambda T, D, C: NanoHAR(D, C, T),
     "micro-har": lambda T, D, C: MicroHAR(D, C, T),
-    "king": lambda T, D, C: NanoHARv16(D, C, T),  # v16 from the architecture search (model_king.py)
 }
 CONFIGURABLE = {"nano-har": NanoHAR, "micro-har": MicroHAR}
 

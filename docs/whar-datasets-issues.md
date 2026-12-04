@@ -50,7 +50,7 @@ The parsing step already ignores these (`_is_sidecar_entry` and `_ignore_sidecar
 - **Reproduce:** MotionSense with `datasets_dir` on an exFAT volume, on macOS. Minimal version: a zip that contains
   three nested zips, copied to an exFAT volume, with an extended attribute set on every extracted file. Unpatched,
   `extract` fails after the first nested zip. Patched, it extracts all three (checked 2026-11-27, see
-  `docs/findings.md` §14.3).
+  `docs/notes/findings.md` §14.3).
 - **Workaround in micro-har:** `src/micro_har/data.py` replaces the `os` module that `extracting.py` uses with a
   wrapper whose `walk` skips `._` files and `__MACOSX` folders (that `os.walk` is the module's only use of `os`).
 - **Suggested fix:** filter the walk in `extract`, and tolerate files that vanish during it:

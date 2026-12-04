@@ -21,7 +21,7 @@ the MCU deployment and measurement code behind the MobiSys 2027 submission.
 | LITEWAY-Light (fastest baseline) | 79.0 | 2.65x the latency |
 
 The kernel cost model predicts the kernel latency of unseen models with a median error of 4.5 %, against 46 % for
-MACs. Details, per-dataset numbers and every decision are logged in [docs/findings.md](docs/findings.md).
+MACs. Details, per-dataset numbers and every decision are logged in [docs/notes/findings.md](docs/notes/findings.md).
 
 ## Models
 
@@ -49,7 +49,7 @@ classifier       (B, n_classes)
 ```
 
 Every block maps to one CMSIS-NN operator with BN folded and ReLU fused. The deployed model uses a folded memory
-layout; see [docs/architecture-next.md](docs/architecture-next.md) and [docs/architecture.md](docs/architecture.md)
+layout; see [docs/notes/architecture-next.md](docs/notes/architecture-next.md) and [docs/architecture.md](docs/architecture.md)
 (NanoHAR).
 
 ## Usage
@@ -132,6 +132,26 @@ group `cluster`). The runs have the same format as local ones. See [cluster/READ
 - `src/micro_har/latency.py` is the kernel cost model, fitted with `mcu/fit_latency.py`.
 - `scripts/paper_*.py` and `mcu/paper_mcu.py` write the paper's tables and LaTeX variables
   (`--paper-dir` points at the paper repository).
+
+## Data release and dependencies
+
+Run results, board measurements and the paper's MicroHAR checkpoints are too large for git and are released as
+archives (DOI: TODO). Unpack them at the repository root; the paper scripts then find them where they expect:
+
+```bash
+tar xzf results.tar.gz       # runs/*/result.json, train.log
+tar xzf board.tar.gz         # mcu/tflm_results/main: board results, int8 models
+tar xzf checkpoints.tar.gz   # runs/<MicroHAR variants>/model_split_*.pt
+```
+
+`scripts/pack_release.py` builds these archives. The deployment pipeline (`mcu/tflm`, `mcu/ptq`) uses
+[HARena](https://github.com/tk-king/HAR-Benchmarking) for TFLite export, int8 quantization and the TFLite Micro
+firmware: clone it next to this repository as `../harena-benchmarking` (tested at commit `9082e70`) or set
+`HARENA=<path>`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
 
 ## References
 

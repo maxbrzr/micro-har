@@ -1,7 +1,7 @@
 """Per-class F1 of MicroHAR minus LITEWAY-Light, grouped by activity type (paper Sec. 6.2, Fig. activity).
 
     uv run --group plots python scripts/paper_activity.py --paper-dir ../NanoHAR \
-        --datasets-dir "/Volumes/Samsung SSD/nano-har/datasets"
+        --datasets-dir datasets
 
 Class names come from the whar-datasets metadata (cached in --datasets-dir), per-class F1 from the pooled confusion
 matrices of the runs (summed over folds, per seed, then averaged over seeds). Every class is assigned by name to one of
@@ -249,7 +249,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--paper-dir", type=Path, default=Path("../NanoHAR"))
     ap.add_argument("--runs-dir", type=Path, default=Path("runs"))
-    ap.add_argument("--datasets-dir", type=Path, default=Path("/Volumes/Samsung SSD/nano-har/datasets"))
+    ap.add_argument("--datasets-dir", type=Path, default=Path("datasets"))
     ap.add_argument("--seeds", default="0,1,2")
     ap.add_argument("--from-csv", action="store_true",
                     help="keep the rows of the existing figures/activity.csv and compute only the datasets missing from it, "
