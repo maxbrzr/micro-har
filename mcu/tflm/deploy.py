@@ -11,7 +11,7 @@ so the switch between them is a reshape (verified on the exported operator list,
 Pooling is a max pool over the whole view (MAX_POOL_2D), as in the deployment layout. For the ablations, the model
 may have one view (multi_scale=False: the short view alone with n_mix=1, the long view alone otherwise) or attention
 pooling on the long view (view_pool="attention"), or mean pooling of both views (view_pool="mean", AVERAGE_POOL_2D): a 1x1 score conv, SOFTMAX over time, and the weighted sum as one
-BATCH_MATMUL (1 x t) x (t x g), which has a CMSIS-NN kernel (findings 10.3).
+BATCH_MATMUL (1 x t) x (t x g), which has a CMSIS-NN kernel.
 """
 from __future__ import annotations
 

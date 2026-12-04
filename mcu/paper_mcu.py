@@ -78,7 +78,7 @@ def validation(v: dict[str, str]) -> list[dict]:
     cyc = {}
     for name in ("nrf5340_cmsisnn_micro.csv", "nrf5340_cmsisnn_baselines.csv", "nrf5340_cmsisnn_full.csv"):
         if not (RESULTS / name).exists():
-            continue  # nrf5340_cmsisnn_full.csv: MicroHAR with full mixing, `gen_ops.py --set full` (findings 14.15)
+            continue  # nrf5340_cmsisnn_full.csv: MicroHAR with full mixing, `gen_ops.py --set full`
         cyc.update({(r["model"], r["dataset"], r["name"]): int(r["median_cycles"]) for r in rows_of(RESULTS / name)})
     totals, op_err, n_ops = {}, [], 0
     points: list[dict] = []  # predicted against measured latency of whole models, for the kernel figure
@@ -148,7 +148,7 @@ def tflm(v: dict[str, str]) -> None:
     cyc = {}
     for name in ("nrf5340_cmsisnn_micro.csv", "nrf5340_cmsisnn_baselines.csv", "nrf5340_cmsisnn_full.csv"):
         if not (RESULTS / name).exists():
-            continue  # nrf5340_cmsisnn_full.csv: MicroHAR with full mixing, `gen_ops.py --set full` (findings 14.15)
+            continue  # nrf5340_cmsisnn_full.csv: MicroHAR with full mixing, `gen_ops.py --set full`
         cyc.update({(r["model"], r["dataset"], r["name"]): int(r["median_cycles"]) for r in rows_of(RESULTS / name)})
     names = {d.id: d.name for d in ALL}
     ms, arena, flash, over = defaultdict(dict), defaultdict(dict), defaultdict(dict), defaultdict(dict)
@@ -199,7 +199,7 @@ def tflm(v: dict[str, str]) -> None:
     budget = 1500.0  # half of a 3 s window (50 % overlap), Sec. 5.4
     late = [names[d] for d in ms["lw"] if ms["lw"][d] > budget]
     v["mcu/tflm/lw/late"] = ", ".join(late) or "none"
-    # LITEWAY-Light as compared in the paper: in the folded layout (fold.py, findings 18.1). The keys above stay on
+    # LITEWAY-Light as compared in the paper: in the folded layout (fold.py). The keys above stay on
     # the released export, which the kernel measurements and the HARENA comparison use.
     fold_ms = {d.id: load("liteway-light-fold", d.id)["mean_ms"] for d in ALL}
     v["mcu/tflm/lwfold/late"] = ", ".join(names[d] for d in fold_ms if fold_ms[d] > budget) or "none"
@@ -207,7 +207,7 @@ def tflm(v: dict[str, str]) -> None:
         v[f"mcu/tflm/lwfold/{d}/ms"] = fmt(fold_ms[d])
     v["mcu/tflm/mh/late/n"] = str(sum(x > budget for x in ms["mh"].values()))
     # The other neural baselines: on how many datasets they fit the board (RAM and flash) and meet the budget.
-    # Folded where it lowers latency (LITEWAY, TinierHAR, TinyHAR), as in paper_results.py (findings 18.1).
+    # Folded where it lowers latency (LITEWAY, TinierHAR, TinyHAR), as in paper_results.py.
     for tag, model in (("lwfull", "liteway-fold"), ("cnn", "cnn-har"), ("tinier", "tinierhar-fold"),
                        ("tiny", "tinyhar-fold"), ("mlp", "mlp-har")):
         res = {d.id: load(model, d.id) for d in ALL}
@@ -218,8 +218,7 @@ def tflm(v: dict[str, str]) -> None:
         v[f"mcu/tflm/{tag}/late/n"] = str(len(late_b))
         v[f"mcu/tflm/{tag}/ms/min"] = fmt(min(r["mean_ms"] for r in ok.values()), 0)
         v[f"mcu/tflm/{tag}/ms/max"] = fmt(max(r["mean_ms"] for r in ok.values()), 0)
-    # The random forest: plain C firmware, not TFLM, int8 like the networks (mcu/forest/run_all.sh, findings 11.13 to
-    # 11.16). A paper dataset missing from the CSV did not fit the flash.
+    # The random forest: plain C firmware, not TFLM, int8 like the networks (mcu/forest/run_all.sh). A paper dataset missing from the CSV did not fit the flash.
     import csv
     forest = {r["dataset"]: r for r in csv.DictReader((RESULTS / "nrf5340_forest.csv").open())}
     forest = {d: r for d, r in forest.items() if d in names}
@@ -555,7 +554,7 @@ def main() -> None:
     args = ap.parse_args()
 
     grid = measured(RESULTS / "nrf5340_cmsisnn_grid.csv", gen_ops.grid())
-    grid += measured(RESULTS / "nrf5340_cmsisnn_stemgrid.csv", gen_ops.stemgrid())  # findings 14.16
+    grid += measured(RESULTS / "nrf5340_cmsisnn_stemgrid.csv", gen_ops.stemgrid())
     ops = rows_of(RESULTS / "nrf5340_cmsisnn_ops.csv")
     v: dict[str, str] = {}
 

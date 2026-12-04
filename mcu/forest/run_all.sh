@@ -1,6 +1,6 @@
 #!/bin/sh
 # Measure every paper dataset's forest on the board (seed 1, fold 0; seed 0 lacks trees for PAMAP2, SAD, UMAFall).
-# Int8 forest (findings 11.13), calibrated on the fold's training windows, so the datasets are needed.
+# Int8 forest, calibrated on the fold's training windows, so the datasets are needed.
 # Writes mcu/results/nrf5340_forest.csv: the firmware's F, line plus the build's FLASH and RAM totals.
 # (The uint8-leaves forest with float features is kept in nrf5340_forest_uint8_leaves.csv.)
 #     DATASETS_DIR=datasets sh mcu/forest/run_all.sh [dataset ...]

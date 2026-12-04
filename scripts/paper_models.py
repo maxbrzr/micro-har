@@ -1,4 +1,4 @@
-"""The two MicroHAR variants of the paper and the run names behind them (findings 14.14).
+"""The two MicroHAR variants of the paper and the run names behind them.
 
 MicroHAR (MAIN) has full k x 1 convolutions in the mixing blocks; MicroHAR-Fast (FAST) has depthwise-separable ones.
 Both have a ReLU after Stem 1. Until every run, board deployment and PTQ result of a ReLU variant exists, the

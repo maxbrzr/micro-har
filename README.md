@@ -21,7 +21,7 @@ the MCU deployment and measurement code behind the MobiSys 2027 submission.
 | LITEWAY-Light (fastest baseline) | 79.0 | 2.65x the latency |
 
 The kernel cost model predicts the kernel latency of unseen models with a median error of 4.5 %, against 46 % for
-MACs. Details, per-dataset numbers and every decision are logged in [docs/notes/findings.md](docs/notes/findings.md).
+MACs. Per-dataset numbers are in the paper's appendix.
 
 ## Models
 
@@ -49,8 +49,7 @@ classifier       (B, n_classes)
 ```
 
 Every block maps to one CMSIS-NN operator with BN folded and ReLU fused. The deployed model uses a folded memory
-layout; see [docs/notes/architecture-next.md](docs/notes/architecture-next.md) and [docs/architecture.md](docs/architecture.md)
-(NanoHAR).
+layout (paper, Sec. 4.7).
 
 ## Usage
 

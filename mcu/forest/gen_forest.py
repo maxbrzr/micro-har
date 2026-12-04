@@ -1,7 +1,7 @@
 """Write mcu/forest/src/forest_gen.h: one fitted random forest from a run's checkpoint, quantized to int8, plus a test window.
 
 The forest comes from a `random-forest` run (micro_har.baselines.random_forest saves its trees in the checkpoint) and
-is quantized as in the int8 evaluation (mcu/ptq/run.py, findings 11.13): calibrated on the same training windows of
+is quantized as in the int8 evaluation (mcu/ptq/run.py): calibrated on the same training windows of
 the fold, int8 input, integer features requantized to int8, int8 thresholds, uint8 leaves. The reference is
 micro_har.baselines.random_forest.predict_int8, which the firmware matches bit for bit.
 

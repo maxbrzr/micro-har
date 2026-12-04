@@ -5,7 +5,7 @@ shapes of one dataset, in NHWC: H = time, W = sensor axes, C = maps. The firmwar
 random data and prints cycles, so per-operator latency can be compared between models and kernel choices.
 
     uv run python mcu/gen_ops.py --set grid     # kernel grid for the latency model -> mcu/bench/src/ops_gen.h
-    uv run python mcu/gen_ops.py --set models   # the model operator lists of docs/notes/findings.md section 8
+    uv run python mcu/gen_ops.py --set models   # the model operator lists of the paper's Appendix A.1
     uv run python mcu/gen_ops.py --set micro    # MicroHAR on all 16 datasets, deployment and direct layout
     uv run python mcu/gen_ops.py --set baselines  # FC grid, LITEWAY-Light, and CNN-HAR on all 16 datasets
     uv run python mcu/gen_ops.py --set full     # MicroHAR with full mixing convolutions (paper's MicroHAR), all 16
@@ -297,7 +297,7 @@ def grid() -> list[Op]:
 
 
 def models() -> list[Op]:
-    """Every model operator list measured so far (sections 8 and 8.1 of docs/notes/findings.md)."""
+    """Every model operator list measured so far (paper, Appendix A.1)."""
     by_id = {d.id: d for d in DATASETS + EXTRA_DATASETS}  # the kernel benchmark set predates the 2026-11-19 swap
     ops: list[Op] = []
     for i in BENCH_DATASETS:
@@ -323,7 +323,7 @@ def from_latency(model: str, ds, ops) -> list[Op]:
 
 
 def baselines() -> list[Op]:
-    """Re-measurement of the fully connected grid (firmware fix of findings 8.3), LITEWAY-Light in both layouts and
+    """Re-measurement of the fully connected grid (after a firmware fix), LITEWAY-Light in both layouts and
     CNN-HAR on every paper dataset, all as the latency model lists them. CNN-HAR operators that do not fit the
     96 KB buffers are left out (and are too large for the board's RAM in practice)."""
     from micro_har import latency
@@ -345,7 +345,7 @@ def micro() -> list[Op]:
 
 def stemgrid() -> list[Op]:
     """Grid extension for depthwise convolutions with a channel multiplier and a kernel along time on one input map
-    per channel, the shape of MicroHAR's Stem 1, which the original grid covers only at 150 steps (findings 14.16)."""
+    per channel, the shape of MicroHAR's Stem 1, which the original grid covers only at 150 steps."""
     ops = []
     g = "stemgrid"
     for mult in (4, 8):
@@ -359,7 +359,7 @@ def stemgrid() -> list[Op]:
 
 
 def full() -> list[Op]:
-    """MicroHAR with full mixing convolutions (the paper's MicroHAR since findings 14.14; the ReLU after Stem 1 is fused
+    """MicroHAR with full mixing convolutions (the paper's MicroHAR; the ReLU after Stem 1 is fused
     and adds no operator) as the latency model lists it, on every paper dataset, plus the separable MicroHAR on three
     datasets as a control for drift against the earlier micro run."""
     from micro_har import latency

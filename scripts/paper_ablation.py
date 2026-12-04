@@ -5,7 +5,7 @@ macro-F1 is pooled over the subjects of a run and averaged over the seeds, as in
 
 Every variant is compared with MicroHAR (full mixing convolutions, ReLU after Stem 1, scripts/paper_models.py) once
 its runs and MicroHAR's are complete. Until then it falls back to the same change on MicroHAR-Fast's stand-in, the
-linear-stem depthwise-separable model the ablations were first trained on (findings 14.12, 14.14), and its keys
+linear-stem depthwise-separable model the ablations were first trained on, and its keys
 abl/<tag>/base say which model the row is on. The mixing row is MicroHAR-Fast against MicroHAR. The fusion width
 (r = 8) is compared on the wide datasets (C >= 16) only.
 
@@ -66,7 +66,7 @@ from micro_har.train import run_name  # noqa: E402
 TFLM = ROOT / "mcu" / "tflm_results" / "main" / "experiments"
 WIDE = {"dsads", "mhealth", "motion_sense", "pamap2", "sad", "uma_fall", "up_fall"}  # C >= 16, where r = 8 applies
 SEEDS = (0, 1, 2)
-NOISY = "w_har"  # the one dataset where variants gain markedly, with a wide seed spread (findings 14.8); also reported without it
+NOISY = "w_har"  # the one dataset where variants gain markedly, with a wide seed spread; also reported without it
 
 # tag, table label, option (added to the base model), section ("signal" or "hardware"), in the table?
 VARIANTS = [

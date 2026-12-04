@@ -7,7 +7,7 @@ W = sensor axes, C = maps). Each operator's cycles come from a per-kernel model 
 
 The kernel type matters more than the MAC count on this target: depthwise convs cost about 18-22 cycles per MAC,
 regular and 1x1 convs about 2, and every output pixel and element carries a fixed cost. Measurements, the kernel
-grid, and the validation are in docs/notes/findings.md (section 8) and mcu/ (firmware and raw data).
+grid, and the validation are in the paper (Sec. 3.2, Appendix A.1) and mcu/ (firmware and raw data).
 
 The estimate covers the kernels only: no TFLite Micro interpreter overhead per operator, weights in RAM.
 """
@@ -70,7 +70,7 @@ class Op:
         if self.kind == "DW":
             if self.mult % 4 == 0 and self.kw == 1 and self.kh > 1:
                 # Kernel along time only (Stem 1): CMSIS-NN loops over kernel rows outside and columns inside, so
-                # every tap pays the outer-loop overhead; fitted on its own grid (findings 14.16).
+                # every tap pays the outer-loop overhead; fitted on its own grid.
                 return "DW mult4k time"
             return "DW mult1" if self.mult == 1 else ("DW mult4k" if self.mult % 4 == 0 else "DW multX")
         if self.kind == "CONV":

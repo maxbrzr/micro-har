@@ -95,7 +95,7 @@ def test_estimates_reproduce_the_measured_model_latency():
     with (MCU / "results" / "nrf5340_cmsisnn_ops.csv").open() as f:
         for r in csv.DictReader(f):
             o = ops[(r["model"], r["dataset"], r["name"])]
-            if o.model in ("probe", "king"):  # King's measurements used the buggy FC (findings 8.3)
+            if o.model in ("probe", "king"):  # King's measurements used the buggy FC
                 continue
             op = latency.Op(**{k: v for k, v in vars(o).items() if k in names})
             totals[(o.model, o.dataset)][0] += int(r["median_cycles"])
@@ -113,7 +113,7 @@ def test_folded_export_is_faster_and_nano_har_beats_liteway():
 
 
 def test_estimates_match_the_held_out_measurements():
-    """MicroHAR, LITEWAY-Light (both layouts), and CNN-HAR measured on all datasets (findings 8.4, 8.5)."""
+    """MicroHAR, LITEWAY-Light (both layouts), and CNN-HAR measured on all datasets."""
     cyc = {}
     for name in ("nrf5340_cmsisnn_micro.csv", "nrf5340_cmsisnn_baselines.csv"):
         with (MCU / "results" / name).open() as f:
@@ -136,5 +136,5 @@ def test_estimates_match_the_held_out_measurements():
             assert abs(predicted / measured - 1) < 0.16, (model, d.id, measured, predicted)
             n += 1
     # 54 shapes, plus WEAR, SAD, HHAR (2026-11-19): MicroHAR and both LW layouts 3 each, CNN-HAR 2; since the r = 4
-    # cap (findings 14.6) MicroHAR has 7 new shapes, and its 8 earlier r = 8 shapes stay as microhar_r8
+    # cap MicroHAR has 7 new shapes, and its 8 earlier r = 8 shapes stay as microhar_r8
     assert n == 72

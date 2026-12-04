@@ -109,7 +109,7 @@ class WharData:
                  val_fraction: float = 0.15, subject_map: dict | None = None):
         """subject_map: renames subject ids before the folds are drawn, to reproduce the folds of a run trained on
         another download of the dataset, whose ids whar-datasets assigned in another file-listing order
-        (findings 11.15; see subject_counts)."""
+       ."""
         cfg = whar_config(dataset, datasets_dir, window_time, seed, num_folds)
         self.cfg = cfg
         self.n_classes = cfg.num_of_activities

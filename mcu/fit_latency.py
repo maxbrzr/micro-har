@@ -5,7 +5,7 @@
 
 cycles = fixed + a * output pixels + b * output elements + c * MACs per kernel type, fitted with non-negative
 least squares on relative error (each operator weighted by 1 / measured cycles), so small and large operators count
-alike. Validation: the model operator lists of docs/notes/findings.md section 8, which the fit never sees.
+alike. Validation: the model operator lists of the paper's Appendix A.1, which the fit never sees.
 """
 from __future__ import annotations
 
@@ -75,7 +75,7 @@ def main() -> None:
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args()
     grid = measured(RESULTS / "nrf5340_cmsisnn_grid.csv", gen_ops.grid())
-    # Stem-1-shaped depthwise layers (multiplier, kernel along time), findings 14.16.
+    # Stem-1-shaped depthwise layers (multiplier, kernel along time).
     grid += measured(RESULTS / "nrf5340_cmsisnn_stemgrid.csv", gen_ops.stemgrid())
     coeffs = fit(grid)
     print(f"{'kernel':18s} {'fixed':>8s} {'/pixel':>8s} {'/element':>9s} {'/MAC':>7s}")

@@ -1,4 +1,4 @@
-"""Int8 post-training quantization: macro-F1 of every trained fold model after quantization (findings 11.11).
+"""Int8 post-training quantization: macro-F1 of every trained fold model after quantization.
 
 For each dataset, seed, and fold, this loads the fold's data as training did (WharData, same seed and folds), takes
 CALIBRATION training windows for calibration, and hands the fold's models to mcu/ptq/worker.py in HARena's litert
@@ -76,7 +76,7 @@ def run_dataset(ds_id: str, seed: int, models: list[str], folds: list[int] | Non
     runs = {m: REPO / "runs" / f"{m}_{ds_id}_seed{seed}_window3s" for m in models}
     cfg = json.loads((runs[models[0]] / "result.json").read_text())["config"]
     data = WharData(ds_id, datasets_dir, cfg["window_time"], cfg["seed"], cfg["num_folds"], cfg["val_fraction"])
-    # Runs trained on another download with other subject ids (MHEALTH, findings 11.15) get the data with their ids.
+    # Runs trained on another download with other subject ids (MHEALTH) get the data with their ids.
     groups: dict[str, list[str]] = {}
     for m in models:
         groups.setdefault(json.dumps(subject_map(data.subject_counts(), runs[m])), []).append(m)
